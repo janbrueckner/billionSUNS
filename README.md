@@ -42,7 +42,7 @@ Optionen: `?musik=mix|music|hum` · `&vol=0.7` · `&halt=5` (Galaxien je Einordn
 4. `tools/livestream-start.cmd` startet OBS mit laufendem Stream und startet es neu, falls es beendet wurde.
 
 **In die YouTube-Beschreibung gehören** (Quellen und Lizenzen):
-„Musik: billionSUNS, eigene Kompositionen. Klänge aus Sonatina Symphonic Orchestra (Mattias Westlund / Peter Eastman), Creative Commons Sampling Plus 1.0.
+„Musik: billionSUNS, eigene Kompositionen. Klänge aus Sonatina Symphonic Orchestra (Mattias Westlund / Peter Eastman), Creative Commons Sampling Plus 1.0 (https://creativecommons.org/licenses/sampling+/1.0/), neu arrangiert und gerendert.
 Daten: Local Volume Database (Pace 2025), 2MASS Redshift Survey (Huchra et al. 2012), ESA/Planck Collaboration, NASA Exoplanet Archive. Texte teils nach Wikipedia.
 Galaxien im Bild sind Modelle, keine Aufnahmen.“
 
