@@ -9,11 +9,11 @@ export const PIECES = [
   { id: 'station', title: 'Ferne Station', dur: 181 },
   { id: 'orbit', title: 'Langsamer Orbit', dur: 153 },
   { id: 'heliopause', title: 'Heliopause', dur: 198 },
-  { id: 'welt', title: 'Kleine Welt', dur: 135 },
+  { id: 'welt', title: 'Kleine Welt', dur: 136 },
   { id: 'europa', title: 'Dämmerung auf Europa', dur: 164 },
   { id: 'erdlicht', title: 'Erdlicht', dur: 174 },
   { id: 'sternwarte', title: 'Sternwarte', dur: 162 },
-  { id: 'zwerg', title: 'Weißer Zwerg', dur: 187 },
+  { id: 'zwerg', title: 'Weißer Zwerg', dur: 188 },
   { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 157 },
 ].map(p => ({ ...p, src: `music/${p.id}.mp3` }));
 
@@ -139,6 +139,13 @@ export class Music {
     else { if (this.phase.kind === 'piece') this.fadeOutPiece(1.2); this.startHum(); }
   }
   next() { this.pieces = true; if (!this.on) return this.start(); this.startPiece(.25); }
+  // Bestimmtes Stück sofort spielen (Stückliste in den Einstellungen)
+  play(id) {
+    const p = PIECES.find(x => x.id === id); if (!p) return;
+    this.pieces = true; this.want = p;
+    if (!this.on) { this.phase = null; return this.start(); }
+    this.startPiece(this.phase && this.phase.kind === 'piece' ? .25 : 0);
+  }
   ramp(p, x, tau) { const now = this.c.currentTime; p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.setTargetAtTime(x, now, tau); }
   fadeOutPiece(tau) {
     this.ramp(this.mg.gain, 0, tau);
@@ -146,6 +153,7 @@ export class Music {
     setTimeout(() => { if (this.el.src === src && !(this.phase && this.phase.kind === 'piece')) this.el.pause(); }, tau * 5000);
   }
   pick() {
+    if (this.want) { const p = this.want; this.want = null; this.bag = this.bag.filter(x => x.id !== p.id); this.lastId = p.id; return p; }
     if (!this.bag.length) {
       const a = PIECES.slice();
       for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -186,7 +194,7 @@ export class Music {
   }
   state() {
     const k = this.phase ? this.phase.kind : null;
-    return { on: this.on, pieces: this.pieces, kind: k, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? 'Schiffsbrummen' : '' };
+    return { on: this.on, pieces: this.pieces, kind: k, id: k === 'piece' ? this.phase.piece.id : null, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? 'Schiffsbrummen' : '' };
   }
   emit() { this.onState(this.state()); }
 }

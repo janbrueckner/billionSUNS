@@ -6,15 +6,15 @@ Aufnahmen echter Instrumente:
   (keine Anschläge, langsam atmend), dazu analoge Synth-Drones (additiv, ohne Aliasing) und Sub-Bass.
 - Melodien: gebundene Linien ohne neue Ansätze – Tonhöhe gleitet zwischen den Tönen, Vibrato setzt verzögert
   ein, Lautstärke schwillt mit der Phrase.
-- Flügel (Salamander Grand Piano, Yamaha C5) leise angeschlagen, gedämpft, mit Ping-Pong-Echo und weitem Raum.
+- Kein Klavier mehr (ab v1.23): Bewegung kommt aus weichen Modular-Synth-Arpeggios mit Ping-Pong-Echo und aus der Harfe.
 - Texturen: gestrichenes Becken, Gong, Weingläser, Paukenwirbel – gedehnt, rückwärts, tiefer gestimmt.
 - Zwei Hallräume (Saal und weiter Raum), Bus-Kompression, Lautheit −18 LUFS.
 
-Quellen (Proben): Sonatina Symphonic Orchestra (CC Sampling Plus 1.0), Salamander Grand Piano (CC BY 3.0,
-Alexander Holm), VSCO 2 Community Edition und VCSL (beide CC0, Versilian Studios).
+Quellen (Proben): Sonatina Symphonic Orchestra (CC Sampling Plus 1.0), VSCO 2 Community Edition und VCSL
+(beide CC0, Versilian Studios).
 
 Aufruf:
-  python3 cine.py <sso> <salamander> <vsco2> <vcsl> <Ausgabeordner> [Stück …]
+  python3 cine.py <sso> <vsco2> <vcsl> <Ausgabeordner> [Stück …]
   <sso> ist der Ordner „Sonatina Symphonic Orchestra“, die anderen sind die Wurzeln der jeweiligen Repositories.
 """
 import json
@@ -266,44 +266,6 @@ def line(part, text, t0, spb, dyn=.5, vel=.6, tr=0, glide=.06, vib=0, rel=.8, sw
     return res
 
 
-SAL_C = list(range(21, 109, 3))
-NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-
-
-def piano(k, vel, dur, tail=5.0, att=.014):
-    """Flügel (Salamander) gebunden gespielt: der Ton klingt mit gehaltenem Pedal natürlich aus, bis nach `dur`
-    die Dämpfer weich fallen (über `tail`). Leise Anschlagsstufen, Anschlag leicht gerundet und je nach Stärke
-    abgedunkelt wie mit weichen Hämmern – kein spitzes, kurzes Anschlagen."""
-    k = key_num(k) if isinstance(k, str) else k
-    c = min(SAL_C, key=lambda c: abs(c - k))
-    layer = 1 if vel < .2 else 3 if vel < .34 else 5 if vel < .5 else 7 if vel < .7 else 9
-    f = os.path.join(ROOT['sal'], 'Samples', f'{NAMES[c % 12]}{c // 12 - 1}v{layer}.flac')
-    x = pitched(f, (k - c) * 100)
-    a = np.abs(x).max(axis=1)
-    i0 = max(0, int(np.argmax(a > a.max() * .03)) - 80)
-    x = x[i0:i0 + S(dur + tail)]
-    n = len(x)
-    t = np.arange(n) / SR
-    e = np.where(t < dur, 1.0, np.exp(-(t - dur) / (tail / 5)))
-    e[:S(att)] *= np.sin(np.pi / 2 * np.arange(S(att)) / S(att)) ** 2
-    x = lp(x * e[:, None].astype(np.float32), 1600 + 5200 * min(1, vel * 1.4))
-    return x * (.4 + .6 * vel)
-
-
-def bloom(chord, dur, vel=.3, seed=0, fade=None):
-    """Pedal-Resonanz: der angeschlagene Akkord ohne Anschlag, zu einem leisen Nachklingen gedehnt.
-    Hält die Harmonie zusammen, damit das Klavier nicht abreißt."""
-    ks = chord.split()
-    mix = np.zeros((S(4.5), 2), np.float32)
-    for i, k in enumerate(ks):
-        y = piano(k, vel, 4, 0.5)[:len(mix)]
-        mix[:len(y)] += y * pan_g((i / max(1, len(ks) - 1) - .5) * .8)
-    src = mix[S(.35):S(4.0)]
-    y = paulstretch(src, (dur + 1.5) / (len(src) / SR), .35, seed)[:S(dur)]
-    f = fade if fade is not None else min(3, dur / 3)
-    return y * curve(len(y), [(0, 0), (f, 1), (dur - f, 1), (dur, 0)])[:, None]
-
-
 def sample(lib, rel, semis=0, rev=False, stretch=None, dur=None, seed=0, amp=None):
     """Textur-Aufnahme: optional tiefer/höher, rückwärts oder gedehnt."""
     x = pitched(os.path.join(ROOT[lib], rel), semis * 100)
@@ -502,6 +464,60 @@ def master(out, pid, title, outdir):
 
 
 # ---------------- Hilfen für die Stücke ----------------
+def pluck(k, vel=.5, dur=2.6, bright=1.0, seed=0):
+    """Weicher Modular-Synth-Ton: zwei leicht verstimmte Oszillatoren (rund, wenig Obertöne),
+    Filter öffnet kurz und schließt langsam; klingt lang aus. Additiv erzeugt, ohne Aliasing."""
+    k = key_num(k) if isinstance(k, str) else k
+    n = S(dur)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(seed + k)
+    f0 = 440 * 2 ** ((k - 69) / 12)
+    fc = 260 + 2200 * bright * (.35 + .65 * vel) * np.exp(-t / .45)
+    out = np.zeros((n, 2), np.float32)
+    for ch, det in ((0, -4), (1, 4)):
+        ph = 2 * np.pi * f0 * 2 ** (det / 1200) * t + rng.uniform(0, 6.3)
+        mono = np.zeros(n)
+        for h in range(1, int(min(40, 9000 / f0)) + 1):
+            g = (1 / h ** 1.6) / np.sqrt(1 + (h * f0 / fc) ** 4)
+            if g.max() < 1e-3:
+                break
+            mono += g * np.sin(h * ph)
+        out[:, ch] = mono
+    env = (1 - np.exp(-t / .012)) * np.exp(-t / (dur / 3.2))
+    env[-S(.05):] *= np.linspace(1, 0, S(.05))
+    return out * (env * (.35 + .65 * vel))[:, None].astype(np.float32)
+
+
+def syn_arp(m, stem, t, chord, pat, spb, vel=.4, bright=.8, rng=None, dur=3.0):
+    ks = chord.split()
+    for b, i, d, *w in pat:
+        v = vel * (w[0] if w else 1) * (rng.uniform(.9, 1.06) if rng is not None else 1)
+        m.add(stem, t + b * spb, pluck(ks[i], v, dur, bright, int(b * 10)))
+
+
+def harp_arp(m, stem, t, chord, pat, spb, vel=.35, rng=None, part='hp'):
+    ks = chord.split()
+    for b, i, d, *w in pat:
+        v = vel * (w[0] if w else 1) * (rng.uniform(.9, 1.06) if rng is not None else 1)
+        y = render_note(get(part), key_num(ks[i]), max(1.5, d * spb), vel=v, dyn=v, release=3)
+        if y is not None:
+            m.add(stem, t + b * spb + (rng.normal(0, .008) if rng is not None else 0), y)
+
+
+def harp_roll(m, stem, t, chord, gap=.35, vel=.35, part='hp'):
+    for i, k in enumerate(chord.split()):
+        y = render_note(get(part), key_num(k), 6, vel=vel, dyn=vel, release=4)
+        if y is not None:
+            m.add(stem, t + i * gap, y)
+
+
+def ens(m, stem, text, t, spb, dyn=.4, tr=0, lo_part='vla', lo_tr=-12, lo_g=.45, **kw):
+    """Melodie für Streicher-Ensemble: 1. Violinen, eine Oktave tiefer leise die Bratschen."""
+    m.lines(stem, line('vln1', text, t, spb, dyn=dyn, vib=0, tr=tr, glide=.09, attack=.3, **kw))
+    if lo_part:
+        m.lines(stem, line(lo_part, text, t, spb, dyn=dyn * .9, vib=0, tr=tr + lo_tr, glide=.09, attack=.3, **kw), lo_g)
+
+
 def pads(m, stem, seq, t0, each, dyn=.35, over=4.0, seed=0, ch=None, ch_stem='choir', ch_dyn=.35):
     """Akkordfolge als gedehnte Flächen mit weichen Übergängen; optional eigene Chor-Fläche."""
     for i, v in enumerate(seq):
@@ -510,40 +526,6 @@ def pads(m, stem, seq, t0, each, dyn=.35, over=4.0, seed=0, ch=None, ch_stem='ch
         m.add(stem, t - over / 2, pad(v, d + over, dyn, seed + i, fade=over * .75))
         if ch:
             m.add(ch_stem, t - over / 2, pad(dict(ch=ch[i]), d + over, ch_dyn, seed + 50 + i, fade=over * .8))
-
-
-def pno_arp(m, stem, t, chord, pat, spb, vel=.35, rng=None, tail=4.0, hold=None):
-    """Gebrochener Akkord mit Pedal: jeder Ton klingt bis zum Ende des Akkords (`hold` Schläge) und etwas darüber."""
-    ks = chord.split()
-    hold = hold or max(b + d for b, i, d, *w in pat)
-    st = 1 + (rng.normal(0, .02) if rng is not None else 0)   # Rubato: dieser Takt etwas schneller oder langsamer
-    for b, i, d, *w in pat:
-        j = (rng.normal(0, .008) if rng is not None else 0) + b * spb * (st - 1)
-        v = vel * (w[0] if w else 1) * (rng.uniform(.94, 1.04) if rng is not None else 1)
-        m.add(stem, t + b * spb + j, piano(ks[i], v, (hold - b) * spb + .35, tail))
-
-
-def pno_mel(m, stem, t, text, spb, vel=.45, tr=0, rng=None, tail=4.0, arc=.25):
-    """Gesungene Klavierlinie: jeder Ton bleibt liegen, bis der nächste kommt (und etwas darüber),
-    die Stärke folgt dem Bogen der Phrase statt jeden Ton gleich zu betonen."""
-    notes, ln = parse(text)
-    ph, cur = [], []
-    for nt in notes:
-        if cur and nt[0] > cur[-1][0] + cur[-1][2] + 1e-6:
-            ph.append(cur)
-            cur = []
-        cur.append(nt)
-    if cur:
-        ph.append(cur)
-    for p in ph:
-        p0, p1 = p[0][0], p[-1][0] + p[-1][2]
-        for i, (b, k, d, w) in enumerate(p):
-            j = rng.normal(0, .01) if rng is not None else 0
-            u = (b - p0) / max(p1 - p0, 1e-6)
-            shape = 1 - arc + arc * 1.25 * np.sin(np.pi * min(1, u * 1.15)) if len(p) > 2 else 1
-            hold = d * spb + (.3 if i < len(p) - 1 else .6)
-            m.add(stem, t + b * spb + j, piano(k + tr, vel * w * shape * (rng.uniform(.95, 1.04) if rng is not None else 1), hold, tail))
-    return ln
 
 
 # ---------------- Die ersten sechs Stücke ----------------
@@ -556,7 +538,9 @@ def lichtminuten():
     T = 8 + 4 * 32 + 26
     m = Mix(T + 12)
     rng = np.random.default_rng(1)
-    m.stem('pno', 0, pan=.05, hall=.3, space=.45, lo=6500)
+    m.stem('arp', -9, width=1.3, hall=.25, space=.55, lo=5000, echo=(.75, .42, .3))
+    m.stem('lead', -2, hall=.3, space=.45)
+    m.stem('hp', -8, pan=-.3, hall=.3, space=.5)
     m.stem('str', -6, width=1.3, hall=.3, space=.35)
     m.stem('choir', -9, width=1.4, hall=.2, space=.55)
     m.stem('fl', -2, pan=-.1, hall=.35, space=.35)
@@ -573,7 +557,7 @@ def lichtminuten():
     for L in range(4):
         t = t0 + L * 32
         for k, c in enumerate(P1_LH):
-            pno_arp(m, 'pno', t + k * bar, c, A if L in (0, 3) else B, spb, vel=.3 if L != 2 else .26, rng=rng)
+            syn_arp(m, 'arp', t + k * bar, c, A if L in (0, 3) else B, spb, vel=.4 if L != 2 else .34, bright=.7, rng=rng, dur=3.5)
         dyn = [.25, .32, .42, .55][L]
         seq = [P1_PAD[k] if L else dict(vc=P1_PAD[k]['vc'], vla=P1_PAD[k]['vla']) for k in range(8)]
         if L == 3:
@@ -581,21 +565,21 @@ def lichtminuten():
         pads(m, 'str', seq, t, bar, dyn=dyn, over=3, seed=10 * L,
              ch=[f"{v['vla'].split()[-1]} {v['vln2']}" for v in P1_PAD] if L >= 1 else None, ch_dyn=.3 + .05 * L)
         if L == 1:
-            pno_mel(m, 'pno', t, P1_B, spb, vel=.42, rng=rng)
+            ens(m, 'lead', P1_B, t, spb, dyn=.38)
         if L == 2:
             m.lines('fl', line('afl', P1_C, t, spb, dyn=.45, vib=0, tr=-12))
             m.add('fx', t + 32 - 14, swell_cymbal(14, 3))
             m.add('low', t + 22, timp_roll(1, 10, 0), .5)
         if L == 3:
-            pno_mel(m, 'pno', t, P1_B2, spb, vel=.5, rng=rng)
+            ens(m, 'lead', P1_B2, t, spb, dyn=.48)
+            m.lines('lead', line('hn', P1_B2, t, spb, dyn=.4, vib=0, tr=-12, glide=.1, attack=.35), .35)
             m.add('fx', t - .2, gong('p', -2), .6)
             for k in (0, 4):
                 m.add('brass', t + k * bar - 1, pad(dict(hn='g3 c4' if k == 0 else 'a3 c4'), 17, .3, 70 + k, fade=5))
     te = t0 + 128
     m.add('str', te - 1.5, pad(dict(cb='c2', vc='g2 e3', vla='b3 d4', vln2='g4'), 24, .3, 90, fade=6))
     m.add('choir', te - 1, pad(dict(ch='e4 g4 d5'), 22, .3, 91, fade=6))
-    for i, k in enumerate('c2 g2 e3 b3 d4 g4 e5'.split()):
-        m.add('pno', te + i * .45 + rng.normal(0, .02), piano(k, .3, 10, 8))
+    harp_roll(m, 'hp', te, 'c3 g3 e4 b4 d5 g5', .45, .32)
     m.add('air', te + 2, glass('d5', 20, 5))
     m.add('air', te + 4, glass('b4', 18, 6), .7)
     return 'lichtminuten', 'Lichtminuten', m
@@ -713,7 +697,7 @@ def heliopause():
     m.stem('pulse', -10, hall=.25, space=.3, lo=500)
     m.stem('brass', -6, pan=-.15, hall=.35, space=.45)
     m.stem('fx', -11, width=1.5, hall=.2, space=.55)
-    m.stem('pno', -3, hall=.3, space=.55, lo=6500)
+    m.stem('high', -4, width=1.2, hall=.3, space=.6)
     m.add('drone', 0, drone('c2 g2', T, [(0, 150), (t0 + cyc, 320), (t0 + 2 * cyc, 650), (t0 + 2.8 * cyc, 1600), (t0 + 3.2 * cyc, 500), (T, 160)], 2,
                             amp=[(0, 0), (10, 1), (T - 10, 1), (T, 0)]))
     m.add('fx', 0, gong('p', -7), .9)
@@ -741,9 +725,8 @@ def heliopause():
             m.add('pulse', t + cyc / 2 - 10, timp_roll(2, 10, -4), 1.3)
             m.add('fx', t + cyc / 2, gong('f', -5), .6)
         if L == 3:
-            rng = np.random.default_rng(4)
-            pno_mel(m, 'pno', t, P4_P, spb, vel=.32, rng=rng, tail=6)
-            pno_mel(m, 'pno', t, P4_P, spb, vel=.2, tr=-12, rng=rng, tail=6)
+            m.lines('high', line('vln1', P4_P, t, spb, dyn=.3, vib=0, glide=.1, attack=1.2, rel=2.5))
+            m.lines('high', line('vln2', P4_P, t, spb, dyn=.25, vib=0, tr=-12, glide=.1, attack=1.2, rel=2.5), .5)
     te = t0 + 4 * cyc
     m.add('str', te - 2, pad(dict(cb='c2', vc='c3 g3', vla='eb4'), 24, .25, 99, fade=8))
     m.add('choir', te - 1, pad(dict(ch='g3 c4 eb4'), 22, .25, 98, fade=8))
@@ -758,7 +741,8 @@ def welt():
     T = t0 + 5 * cyc + 20
     m = Mix(T + 12)
     rng = np.random.default_rng(5)
-    m.stem('pno', 0, hall=.28, space=.4, lo=6500)
+    m.stem('hp', -3, pan=-.15, hall=.3, space=.45, echo=(2 * spb, .3, .14))
+    m.stem('lead', -2, hall=.3, space=.45)
     m.stem('str', -7, width=1.3, hall=.3, space=.35)
     m.stem('choir', -12, width=1.5, hall=.2, space=.55)
     m.stem('cl', -2, pan=.15, hall=.35, space=.35)
@@ -771,24 +755,23 @@ def welt():
     for L in range(5):
         t = t0 + L * cyc
         for k, c in enumerate(P5_LH):
-            pno_arp(m, 'pno', t + k * 3 * spb, c, W2 if L in (0, 4) else W, spb, vel=.28, rng=rng)
+            harp_arp(m, 'hp', t + k * 3 * spb, c, W2 if L in (0, 4) else W, spb, vel=.32, rng=rng)
         if L >= 1:
             seq = [P5_PAD[k] if L in (2, 3) else dict(vla=P5_PAD[k]['vla']) for k in range(8)]
             pads(m, 'str', seq, t, 3 * spb, dyn=[0, .25, .32, .38, .22][L], over=2.5, seed=L * 13,
                  ch=[P5_PAD[k]['vla'] for k in range(8)] if L == 3 else None, ch_dyn=.3)
             m.add('low', t, sub('f2', cyc, [(0, .5), (cyc, .5)]))
         if L in (1, 3):
-            pno_mel(m, 'pno', t, P5_A, spb, vel=.42, rng=rng)
+            (ens(m, 'lead', P5_A, t, spb, dyn=.38) if L == 1 else m.lines('lead', line('ob', P5_A, t, spb, dyn=.42, vib=0)))
         if L == 2:
             m.lines('cl', line('cl', P5_B, t, spb, dyn=.42, vib=0))
         if L == 3:
             m.lines('fl', line('fl', P5_B, t, spb, dyn=.4, vib=0), .8)
         if L == 4:
-            pno_mel(m, 'pno', t, P5_A, spb, vel=.3, tr=12, rng=rng)
+            m.lines('fl', line('fl', P5_A, t, spb, dyn=.36, vib=0), .8)
             m.add('air', t, glass('a4', 22, 3))
     te = t0 + 5 * cyc
-    for i, k in enumerate('f2 c3 a3 e4 g4 c5'.split()):
-        m.add('pno', te + i * .4, piano(k, .28, 9, 8))
+    harp_roll(m, 'hp', te, 'f2 c3 a3 e4 g4 c5', .4, .3)
     m.add('str', te - 1, pad(dict(vc='f2 c3', vla='a3 e4'), 18, .22, 90, fade=6))
     m.add('air', te + 2, glass('e5', 18, 4))
     return 'welt', 'Kleine Welt', m
@@ -801,7 +784,9 @@ def europa():
     T = t0 + 8 * cyc + 24
     m = Mix(T + 12)
     rng = np.random.default_rng(6)
-    m.stem('pno', -1, hall=.28, space=.5, lo=6500)
+    m.stem('arp', -9, width=1.3, hall=.25, space=.55, lo=5000, echo=(.75 * spb, .42, .3))
+    m.stem('lead', -2, hall=.3, space=.45)
+    m.stem('hp', -8, pan=-.3, hall=.3, space=.5)
     m.stem('str', -6, width=1.35, hall=.3, space=.4)
     m.stem('choir', -8, width=1.5, hall=.2, space=.55)
     m.stem('solo', -1, pan=.08, hall=.35, space=.4)
@@ -819,7 +804,7 @@ def europa():
     for L in range(8):
         t = t0 + L * cyc
         for k, c in enumerate(P6_LH):
-            pno_arp(m, 'pno', t + k * 4 * spb, c, [[0, 0, 4], [2, 2, 2, .65]] if L in (0, 7) else pat, spb, vel=.3, rng=rng)
+            syn_arp(m, 'arp', t + k * 4 * spb, c, [[0, 0, 4], [2, 2, 2, .65]] if L in (0, 7) else pat, spb, vel=.4, bright=.75, rng=rng, dur=3.5)
         if 1 <= L <= 6:
             dyn = [0, .25, .3, .35, .42, .5, .32][L]
             seq = P6_PAD if L < 5 else [dict(v, vln1=c) for v, c in zip(P6_PAD, ['g4', 'eb4', 'eb4', 'f4'])]
@@ -830,7 +815,7 @@ def europa():
         if L == 3:
             m.lines('solo', line('vln1', P6_M[2], t, spb, dyn=.42, vib=0))
         if L == 4:
-            pno_mel(m, 'pno', t, P6_M[0], spb, vel=.45, rng=rng)
+            ens(m, 'lead', P6_M[0], t, spb, dyn=.42)
             m.add('fx', t + cyc - 12, swell_cymbal(12, 4))
             m.add('low', t + cyc - 10, timp_roll(3, 10, -2), .9)
         if L == 5:
@@ -841,15 +826,14 @@ def europa():
         if L == 6:
             m.lines('solo', line('fl', P6_M[0], t, spb, dyn=.4, vib=0))
     te = t0 + 8 * cyc
-    for i, k in enumerate('eb2 bb2 g3 d4 f4 bb4'.split()):
-        m.add('pno', te + i * .42, piano(k, .3, 10, 8))
+    harp_roll(m, 'hp', te, 'eb2 bb2 g3 d4 f4 bb4', .42, .32)
     m.add('str', te - 2, pad(dict(cb='eb2', vc='bb2 g3', vla='d4'), 22, .25, 90, fade=7))
     m.add('choir', te - 1, pad(dict(ch='g4 bb4'), 20, .25, 91, fade=7))
     m.add('air', te + 3, glass('d5', 20, 9))
     return 'europa', 'Dämmerung auf Europa', m
 
 
-# ---------------- Neue Stücke (ab v1.18): Klavier gebunden, mit Pedal ----------------
+# ---------------- Stücke 7–10 ----------------
 P7_LH = ['g2 d3 b3', 'f#2 d3 b3', 'e2 b2 g3', 'c3 g3 e4', 'a2 e3 c4', 'g2 e3 b3', 'c3 g3 d4', 'd3 a3 c4']
 P7_PAD = [dict(vc='g2 d3', vla='b3'), dict(vc='f#2 d3', vla='b3'), dict(vc='e2 b2', vla='g3'), dict(vc='c3 g3', vla='e4'),
           dict(vc='a2 e3', vla='c4'), dict(vc='g2 e3', vla='b3'), dict(vc='c3 g3', vla='d4'), dict(vc='d3 a3', vla='c4')]
@@ -865,8 +849,10 @@ def erdlicht():
     T = t0 + 4 * cyc + 24
     m = Mix(T + 12)
     rng = np.random.default_rng(7)
-    m.stem('pno', 0, pan=.03, hall=.3, space=.5, lo=6500)
-    m.stem('bloom', -13, width=1.4, hall=.1, space=.5, lo=5000)
+    m.stem('arp', -9, width=1.3, hall=.25, space=.55, lo=5000, echo=(1.5 * spb, .42, .3))
+    m.stem('lead', -1, hall=.3, space=.45)
+    m.stem('hp', -8, pan=-.3, hall=.3, space=.5)
+    m.stem('drone', -14, width=1.4, hall=.1, space=.45)
     m.stem('str', -7, width=1.3, hall=.3, space=.4)
     m.stem('choir', -10, width=1.5, hall=.2, space=.6)
     m.stem('solo', -1, pan=.1, hall=.35, space=.4)
@@ -874,29 +860,28 @@ def erdlicht():
     m.stem('low', -18, space=.15, lo=170)
     m.add('air', 0, glass('d5', 22, 1))
     m.add('low', 0, sub('g2', T, [(0, 0), (8, .6), (T - 20, .7), (T - 6, .3), (T, 0)]))
+    m.add('drone', 0, drone('g1 d2', T, [(0, 160), (t0 + 2 * cyc, 700), (t0 + 3 * cyc, 400), (T, 150)], 12, amp=[(0, 0), (8, 1), (T - 10, 1), (T, 0)]))
     LH = [[0, 0, 4], [1, 1, 3, .8], [2, 2, 2, .78]]
     for L in range(4):
         t = t0 + L * cyc
         for k, c in enumerate(P7_LH):
-            pno_arp(m, 'pno', t + k * bar, c, LH, spb, vel=.24, rng=rng, tail=2.5)
-            m.add('bloom', t + k * bar - .5, bloom(c, bar + 2, .25, 10 * L + k, fade=1.2))
-        if L >= 1:
+            syn_arp(m, 'arp', t + k * bar, c, LH, spb, vel=.36, bright=.65, rng=rng, dur=4)
+        if True:
             pads(m, 'str', [dict(v, vln2=P7_LH[i].split()[-1]) if L == 2 else P7_PAD[i] for i, v in enumerate(P7_PAD)], t, bar,
-                 dyn=[0, .24, .34, .22][L], over=3, seed=20 + L * 9,
+                 dyn=[.2, .26, .34, .22][L], over=3, seed=20 + L * 9,
                  ch=[v['vla'] for v in P7_PAD] if L == 2 else None, ch_dyn=.3)
         if L == 0:
-            pno_mel(m, 'pno', t, P7_A, spb, vel=.36, rng=rng, tail=3)
+            m.lines('lead', line('afl', P7_A, t, spb, dyn=.42, vib=0))
         if L == 1:
-            pno_mel(m, 'pno', t, P7_B, spb, vel=.38, rng=rng, tail=3)
+            ens(m, 'lead', P7_B, t, spb, dyn=.38)
         if L == 2:
             m.lines('solo', line('vcs', P7_A, t, spb, dyn=.5, vib=5, tr=-12, glide=.1))
             m.add('air', t + cyc - 6, glass('b4', 20, 4), .7)
         if L == 3:
-            pno_mel(m, 'pno', t, P7_A, spb, vel=.3, tr=12, rng=rng, tail=4)
+            m.lines('lead', line('hn', P7_A, t, spb, dyn=.4, vib=0, tr=-12, glide=.1, attack=.35))
+            m.lines('lead', line('fl', P7_A, t, spb, dyn=.34, vib=0), .55)
     te = t0 + 4 * cyc
-    for i, k in enumerate('g2 d3 b3 d4 a4 b4'.split()):
-        m.add('pno', te + i * .55, piano(k, .24, 12, 6))
-    m.add('bloom', te, bloom('g2 d3 b3 d4 a4', 18, .25, 99, fade=5))
+    harp_roll(m, 'hp', te, 'g2 d3 b3 d4 a4 b4', .5, .3)
     m.add('str', te - 1.5, pad(dict(vc='g2 d3', vla='b3 d4'), 20, .22, 90, fade=6))
     m.add('air', te + 3, glass('d5', 18, 8))
     return 'erdlicht', 'Erdlicht', m
@@ -919,8 +904,8 @@ def sternwarte():
     rng = np.random.default_rng(8)
     m.stem('drone', -12, width=1.4, hall=.1, space=.45)
     m.stem('low', -17, space=.15, lo=180)
-    m.stem('pno', -2, hall=.3, space=.55, lo=6000)
-    m.stem('bloom', -12, width=1.4, hall=.1, space=.5, lo=5000)
+    m.stem('hp', -5, pan=-.2, hall=.3, space=.55, echo=(1.5, .35, .2))
+    m.stem('arp', -11, width=1.3, hall=.25, space=.55, lo=5000, echo=(1.0, .42, .3))
     m.stem('str', -7, width=1.3, hall=.3, space=.4)
     m.stem('choir', -9, width=1.5, hall=.2, space=.55)
     m.stem('solo', -1, pan=.06, hall=.35, space=.4)
@@ -938,11 +923,10 @@ def sternwarte():
         t = t0 + L * cyc
         for k, c in enumerate(P8_PNO):
             ks = c.split()
-            for i, key in enumerate(ks):   # sanft gerollt, alles liegt bis zum Akkordwechsel
-                m.add('pno', t + k * 8 * spb + i * .16 + rng.normal(0, .01), piano(key, .22 + .03 * (i == len(ks) - 1), 8 * spb - i * .16 + .4, 2.5))
+            harp_roll(m, 'hp', t + k * 8 * spb, c, .3, .3)
             if L in (1, 2):
-                m.add('pno', t + k * 8 * spb + 4 * spb, piano(ks[-1] if L == 1 else ks[-2], .18, 4 * spb + .4, 2.5))
-            m.add('bloom', t + k * 8 * spb - .5, bloom(c, 8 * spb + 2, .24, 30 + 4 * L + k, fade=1.5))
+                for b, i in ((2, 3), (3.5, 2), (5, 3), (6.5, 1)):
+                    m.add('arp', t + k * 8 * spb + b * spb, pluck(ks[i], .32, 3.5, .6, L * 10 + k))
         if L >= 1:
             pads(m, 'str', P8_PAD if L != 3 else [dict(vc=v['vc'], vla=v['vla']) for v in P8_PAD], t, 8 * spb,
                  dyn=[0, .26, .36, .26][L], over=4, seed=L * 7 + 40,
@@ -958,9 +942,7 @@ def sternwarte():
             m.add('fx', t, gong('p', -4), .6)
             m.lines('solo', line('afl', P8_A, t, spb, dyn=.42, vib=0))
     te = t0 + 4 * cyc
-    for i, k in enumerate('a2 e3 b3 c4 e4'.split()):
-        m.add('pno', te + i * .3, piano(k, .22, 12, 6))
-    m.add('bloom', te, bloom('a2 e3 b3 e4', 18, .24, 98, fade=5))
+    harp_roll(m, 'hp', te, 'a2 e3 b3 c4 e4', .35, .3)
     m.add('str', te - 2, pad(dict(vc='a2 e3', vla='b3 e4'), 22, .24, 97, fade=7))
     m.add('choir', te - 1, pad(dict(ch='e4 b4'), 20, .24, 96, fade=7))
     return 'sternwarte', 'Sternwarte', m
@@ -984,8 +966,9 @@ def zwerg():
     rng = np.random.default_rng(9)
     m.stem('drone', -13, width=1.4, hall=.1, space=.45)
     m.stem('low', -16, space=.15, lo=170)
-    m.stem('pno', 0, hall=.3, space=.5, lo=6000)
-    m.stem('bloom', -12, width=1.4, hall=.1, space=.5, lo=5000)
+    m.stem('arp', -9, width=1.3, hall=.25, space=.55, lo=5000, echo=(1.5 * spb, .42, .3))
+    m.stem('lead', -1, hall=.3, space=.45)
+    m.stem('hp', -8, pan=-.3, hall=.3, space=.5)
     m.stem('str', -6, width=1.3, hall=.3, space=.4)
     m.stem('choir', -9, width=1.5, hall=.2, space=.55)
     m.stem('solo', -1, pan=.1, hall=.35, space=.4)
@@ -999,15 +982,14 @@ def zwerg():
     for L in range(4):
         t = t0 + L * cyc
         for k, c in enumerate(P9_LH):
-            pno_arp(m, 'pno', t + k * bar, c, LH if L in (1, 2) else LH[:3], spb, vel=.24, rng=rng, tail=2.5)
-            m.add('bloom', t + k * bar - .5, bloom(c, bar + 2, .25, 60 + 10 * L + k, fade=1.2))
+            syn_arp(m, 'arp', t + k * bar, c, LH if L in (1, 2) else LH[:3], spb, vel=.36, bright=.55, rng=rng, dur=4.5)
             if L >= 1:
                 m.add('low', t + k * bar - .3, sub(P9_BASS[k], bar + .6, [(0, 0), (.3, .6), (bar + .3, .6), (bar + .6, 0)]))
-        if L >= 1:
-            pads(m, 'str', P9_PAD, t, bar, dyn=[0, .24, .36, .26][L], over=3, seed=70 + L * 9,
+        if True:
+            pads(m, 'str', P9_PAD, t, bar, dyn=[.18, .24, .36, .26][L], over=3, seed=70 + L * 9,
                  ch=[v['vla'] for v in P9_PAD] if L >= 2 else None, ch_dyn=.3)
         if L == 1:
-            pno_mel(m, 'pno', t, P9_A, spb, vel=.36, rng=rng, tail=3)
+            ens(m, 'lead', P9_A, t, spb, dyn=.38)
             for k in range(4):
                 m.add('pulse', t + k * 2 * bar, timp_hit('b1', .3))
         if L == 2:
@@ -1020,11 +1002,9 @@ def zwerg():
             m.add('fx', t, gong('f', -6), .5)
             for k, v in enumerate(['d4 f#4', 'b3 d4', 'a3 d4', 'a3 c#4', 'g3 b3', 'f#3 b3', 'e3 g3', 'f#3 a#3']):
                 m.add('brass', t + k * bar - 1.5, pad(dict(hn=v), bar + 3, .38, 80 + k, fade=2))
-            pno_mel(m, 'pno', t, P9_B, spb, vel=.38, tr=12, rng=rng, tail=3.5)
+            m.lines('lead', line('ch', P9_B, t, spb, dyn=.48, vib=0, glide=.09, swell=.25, attack=.45))
     te = t0 + 4 * cyc
-    for i, k in enumerate('b1 f#2 d3 f#3 c#4 d4'.split()):
-        m.add('pno', te + i * .5, piano(k, .24, 12, 6))
-    m.add('bloom', te, bloom('b2 f#3 d4 c#5', 18, .24, 99, fade=5))
+    harp_roll(m, 'hp', te, 'b1 f#2 d3 f#3 c#4 d4', .5, .3)
     m.add('str', te - 2, pad(dict(vc='b2 f#3', vla='d4'), 22, .24, 98, fade=7))
     m.add('choir', te - 1, pad(dict(ch='f#4 b4'), 20, .22, 97, fade=7))
     return 'zwerg', 'Weißer Zwerg', m
@@ -1046,8 +1026,8 @@ def leuchtfeuer():
     T = t0 + 4 * cyc + 22
     m = Mix(T + 12)
     rng = np.random.default_rng(10)
-    m.stem('pno', 0, pan=-.03, hall=.3, space=.45, lo=6500)
-    m.stem('bloom', -13, width=1.4, hall=.1, space=.5, lo=5000)
+    m.stem('harp', -3, pan=-.1, hall=.3, space=.45, echo=(1.5, .3, .14))
+    m.stem('lead', -2, hall=.3, space=.45)
     m.stem('str', -7, width=1.3, hall=.3, space=.4)
     m.stem('choir', -11, width=1.5, hall=.2, space=.6)
     m.stem('cl', -2, pan=.15, hall=.35, space=.4)
@@ -1060,29 +1040,26 @@ def leuchtfeuer():
     for L in range(4):
         t = t0 + L * cyc
         for k, c in enumerate(P10_LH):
-            pno_arp(m, 'pno', t + k * bar, c, LH, spb, vel=.25, rng=rng, tail=2.5)
-            m.add('bloom', t + k * bar - .5, bloom(c, bar + 2, .25, 110 + 10 * L + k, fade=1.2))
+            harp_arp(m, 'harp', t + k * bar, c, LH, spb, vel=.32, rng=rng)
             if L == 2:
                 for i, key in enumerate(P10_HP[k].split()):
                     y = render_note(get('hp'), key_num(key), 2, vel=.35, dyn=.35, release=3)
                     m.add('hp', t + k * bar + 2 * spb + i * .5 * spb, y)
-        if L >= 1:
-            pads(m, 'str', P10_PAD, t, bar, dyn=[0, .24, .32, .22][L], over=3, seed=120 + L * 9,
+        if True:
+            pads(m, 'str', P10_PAD, t, bar, dyn=[.2, .24, .32, .22][L], over=3, seed=120 + L * 9,
                  ch=[v['vla'] for v in P10_PAD] if L == 2 else None, ch_dyn=.28)
             m.add('low', t, sub('bb1', cyc, [(0, .5), (cyc, .5)]))
         if L == 0:
-            pno_mel(m, 'pno', t, P10_A, spb, vel=.36, rng=rng, tail=3)
+            m.lines('lead', line('fl', P10_A, t, spb, dyn=.4, vib=0))
         if L == 1:
             m.lines('cl', line('cl', P10_B, t, spb, dyn=.42, vib=0))
         if L == 2:
-            m.lines('fl', line('fl', P10_A, t, spb, dyn=.4, vib=0))
+            m.lines('fl', line('ob', P10_A, t, spb, dyn=.4, vib=0))
         if L == 3:
-            pno_mel(m, 'pno', t, P10_B, spb, vel=.32, rng=rng, tail=4)
+            ens(m, 'lead', P10_B, t, spb, dyn=.36)
             m.add('air', t + 8, glass('f#4', 22, 5), .6)
     te = t0 + 4 * cyc
-    for i, k in enumerate('bb1 f2 d3 a3 c4 d4'.split()):
-        m.add('pno', te + i * .5, piano(k, .24, 12, 6))
-    m.add('bloom', te, bloom('bb2 f3 d4 c5', 18, .24, 99, fade=5))
+    harp_roll(m, 'harp', te, 'bb1 f2 d3 a3 c4 d4', .5, .3)
     m.add('str', te - 1.5, pad(dict(vc='bb2 f3', vla='d4'), 20, .22, 98, fade=6))
     m.add('air', te + 3, glass('d5', 18, 11))
     return 'leuchtfeuer', 'Leuchtfeuer', m
@@ -1091,9 +1068,9 @@ def leuchtfeuer():
 PIECES = [lichtminuten, station, orbit, heliopause, welt, europa, erdlicht, sternwarte, zwerg, leuchtfeuer]
 
 if __name__ == '__main__':
-    ROOT.update(sso=sys.argv[1], sal=sys.argv[2], vsco=sys.argv[3], vcsl=sys.argv[4])
-    outdir = sys.argv[5]
-    only = set(sys.argv[6:])
+    ROOT.update(sso=sys.argv[1], vsco=sys.argv[2], vcsl=sys.argv[3])
+    outdir = sys.argv[4]
+    only = set(sys.argv[5:])
     res = []
     for fn in PIECES:
         if only and fn.__name__ not in only:

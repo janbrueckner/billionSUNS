@@ -7,12 +7,12 @@ import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 import { minorPositions } from './minor.js';
 import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
-import { Music } from './music.js';
+import { Music, PIECES } from './music.js';
 
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.22.2';
+export const APP_VERSION = '1.23.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -577,6 +577,10 @@ function musicState(st) {
   $('btnMusic').title = pieces && st.kind === 'piece' ? 'Musik – ' + st.title : 'Musik';
   $('musToggle').textContent = pieces ? 'Musik anhalten' : 'Musik starten';
   $('musNext').disabled = !pieces;
+  for (const b of document.querySelectorAll('#musList button')) {
+    const cur = on && S.music.on && st.kind === 'piece' && st.id === b.dataset.id;
+    b.classList.toggle('on', cur); b.setAttribute('aria-pressed', cur);
+  }
   $('musNow').textContent = !on ? (S.music.sound && !music ? 'Ton startet mit der ersten Berührung.' : 'Ton aus.') : !S.music.on ? 'Nur Schiffsbrummen.' : st.kind === 'piece' ? `Läuft: „${st.title}“` : st.kind === 'rest' ? 'Ruhephase: nur Schiffsbrummen' : 'Gleich folgt das nächste Stück.';
 }
 function ensureMusic() {
@@ -603,6 +607,14 @@ function bindMusic() {
   const toggle = () => piecesOn(!(music && music.on && S.music.on));
   $('btnMusic').onclick = toggle; $('musToggle').onclick = toggle;
   $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); };
+  const mmss = d => Math.floor(d / 60) + ':' + String(Math.round(d % 60)).padStart(2, '0');
+  $('musList').innerHTML = PIECES.map(p => `<button data-id="${p.id}"><span>${p.title}</span><span class="muted">${mmss(p.dur)}</span></button>`).join('');
+  $('musList').onclick = e => {
+    const b = e.target.closest('button'); if (!b || !ensureMusic()) return;
+    S.music.on = true; S.music.sound = true; save();
+    music.play(b.dataset.id);
+    toast(`♪ „${PIECES.find(p => p.id === b.dataset.id).title}“`, 2500);
+  };
   $('musMode').value = S.music.mode;
   $('musMode').onchange = e => { S.music.mode = e.target.value; save(); if (music) music.setMode(S.music.mode); };
   const vo = () => { $('musVolOut').textContent = Math.round(S.music.vol * 100) + ' %'; };
@@ -613,7 +625,7 @@ function bindMusic() {
   // Ist der Ton an, startet er mit der ersten Bedienung (Browser erlauben Ton erst danach).
   if (S.music.sound) {
     const off = () => { removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true); };
-    const go = e => { off(); if (e.target.closest && e.target.closest('#btnSound,#btnMusic,#musToggle')) return; if (!(music && music.on)) soundOn(true); };
+    const go = e => { off(); if (e.target.closest && e.target.closest('#btnSound,#btnMusic,#musToggle,#musList')) return; if (!(music && music.on)) soundOn(true); };
     addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
   }
 }

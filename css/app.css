@@ -457,3 +457,8 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .svBrand b{font-weight:600;color:var(--accent2)}
 .svBrand i{font:500 10px var(--mono);font-style:normal;letter-spacing:.12em;text-transform:uppercase;margin-left:12px;padding:3px 6px;border:1px solid var(--line2);color:var(--accent)}
 #saver.stream .svBrand{display:flex}
+
+/* Stückliste (Einstellungen → Musik) */
+.muslist{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.muslist button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%}
+.muslist button.on{border-color:var(--accent,currentColor);color:var(--accent,inherit)}

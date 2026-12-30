@@ -26,7 +26,7 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) zehn eigene ruhige Stücke als filmische
   Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.
   Die Stücke liegen als MP3 in `music/` und werden mit `tools/music/cine.py` gerendert: Akkorde aus echten Orchester- und
-  Chorproben werden zu Flächen gedehnt (Paulstretch), Melodien als gebundene Linien gespielt, dazu Flügel mit Pedal (gebunden, nicht abgerissen), Gong, gestrichenes
+  Chorproben werden zu Flächen gedehnt (Paulstretch), Melodien als gebundene Linien gespielt (Streicher, Holzbläser, Hörner, Chor), dazu Harfe, weiche Modular-Synth-Arpeggios, Gong, gestrichenes
   Becken, Weingläser, analoge Synth-Drones, zwei Hallräume; Lautheit −18 LUFS. (Partituren: Stücke 1–6 in `tools/music/render.py`, 7–10 in `cine.py`.)
 
 ## Quellen (in der App ein- und ausschaltbar)
@@ -54,6 +54,5 @@ Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
 Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge aus
 [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (Mattias Westlund, weiterentwickelt im Repository peastman/sso,
 [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/)),
-[Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) (Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)),
 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) und [VCSL](https://github.com/sgossner/VCSL) (Versilian Studios, CC0).
 Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012, über VizieR), Planck PR3 CMB (ESA/Planck, über CDS HiPS), bestätigte Exoplaneten aus dem NASA Exoplanet Archive (Tabelle pscomppars, Stand 30.12.2026, `tools/cosmos_exo.py`).
