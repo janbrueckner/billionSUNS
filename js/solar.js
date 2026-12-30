@@ -65,6 +65,7 @@ export class SolarView {
     // Startansicht: innere Planeten schräg von oben
     this.camera.position.copy(ECL_N.clone().multiplyScalar(Math.sin(0.6)).add(new THREE.Vector3(1, 0, 0).multiplyScalar(Math.cos(0.6))).normalize().multiplyScalar(3.4));
     this.focus('Sun', { instant: true });
+    this.ready = true;
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
@@ -260,9 +261,10 @@ export class SolarView {
     const t = performance.now();
     if (t - this.lastEmpty < 380) { this.lastEmpty = 0; this.onEmptyDouble && this.onEmptyDouble(); } else this.lastEmpty = t;
   }
-  start() { if (this.running) return; this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
+  start() { if (this.running) return; this.running = true; const loop = () => { if (!this.running) return; try { this.frame(); } catch (e) { if (!this.loopErr) { this.loopErr = true; console.error(e); } } requestAnimationFrame(loop); }; loop(); }
   stop() { this.running = false; }
   frame() {
+    if (!this.ready) return;   // erst nach init() zeichnen
     const cam = this.camera, c = this.controls, f = this.fly, fo = this.byId.get(this.focusId);
     if (f) {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);

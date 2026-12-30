@@ -165,6 +165,7 @@ export class CosmosView {
     cam.position.set(...lbVec(-150, 38)).multiplyScalar(this.fitDist(22));
     this.controls.target.set(0, 0, 0);
     this.focus('mw', { instant: true });
+    this.ready = true;
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
@@ -419,9 +420,10 @@ export class CosmosView {
     const t = performance.now();
     if (t - this.lastEmpty < 380) { this.lastEmpty = 0; this.onEmptyDouble && this.onEmptyDouble(); } else this.lastEmpty = t;
   }
-  start() { if (this.running) return; this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
+  start() { if (this.running) return; this.running = true; const loop = () => { if (!this.running) return; try { this.frame(); } catch (e) { if (!this.loopErr) { this.loopErr = true; console.error(e); } } requestAnimationFrame(loop); }; loop(); }
   stop() { this.running = false; }
   frame() {
+    if (!this.ready) return;   // erst nach init() zeichnen
     const cam = this.camera, c = this.controls, f = this.fly;
     if (f) {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);

@@ -331,7 +331,7 @@ export class Orrery {
       this.follow = null; this.fly = null; this.controls.minDistance = 1.25;
     }
     if (!keepView) this.view('earth', true);
-    if (!this.running) { this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
+    if (!this.running) { this.running = true; const loop = () => { if (!this.running) return; try { this.frame(); } catch (e) { if (!this.loopErr) { this.loopErr = true; console.error(e); } } requestAnimationFrame(loop); }; loop(); }
   }
   // Kamera-Richtung und Abstand der drei festen Ansichten
   viewPose(kind) {

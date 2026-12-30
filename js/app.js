@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.12.1';
+export const APP_VERSION = '1.12.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -783,18 +783,26 @@ const SOL_CHIPS = [['overview', 'Übersicht'], ['Sun', 'Sonne'], ['Mercury', 'Me
 const solDays = v => Math.sign(v) * Math.pow(Math.abs(v) / 1000, 3) * 3650;   // Regler: fein um „jetzt“, ±10 Jahre am Rand
 const solSlider = d => Math.sign(d) * Math.cbrt(Math.min(1, Math.abs(d) / 3650)) * 1000;
 const solDate = () => new Date(now().getTime() + solOffset * 86400000);
-async function openSolar(focusId) {
-  let m;
-  try { await ensure3D(); m = solMod || (solMod = await import('./solar.js')); } catch (e) { toast('Sonnensystem konnte nicht geladen werden.'); return; }
-  $('solar').hidden = false; $('solMenu').hidden = true; $('btnSolar').classList.add('on');
-  if (!solar) {
-    solar = new m.SolarView($('solHost'), $('solLabels'), minorList, catalog);
-    solar.onFocus = o => { renderSolInfo(o); document.querySelectorAll('#solChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === o.id && !(o.id === 'Sun' && solar.overview))); };
-    solar.onEmptyDouble = () => solOverview();
-    solar.onFrame = solTick;
+let solLoading = null;
+function loadSolar() {
+  if (!solLoading) solLoading = (async () => {
+    await ensure3D(); const m = solMod || (solMod = await import('./solar.js'));
+    const v = new m.SolarView($('solHost'), $('solLabels'), minorList, catalog);
+    v.onFocus = o => { renderSolInfo(o); document.querySelectorAll('#solChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === o.id && !(o.id === 'Sun' && v.overview))); };
+    v.onEmptyDouble = () => solOverview();
+    v.onFrame = solTick;
     buildSolChips();
-    await solar.init(solDate());
-  } else solar.setTime(solDate());
+    try { await v.init(solDate()); } catch (e) { v.renderer.domElement.remove(); $('solLabels').innerHTML = ''; throw e; }
+    solar = v; return v;
+  })().catch(e => { solLoading = null; throw e; });
+  return solLoading;
+}
+async function openSolar(focusId) {
+  $('solar').hidden = false; $('solMenu').hidden = true; $('btnSolar').classList.add('on');
+  const had = !!solar;
+  try { await loadSolar(); } catch (e) { console.error(e); toast('Sonnensystem konnte nicht geladen werden.'); closeSolar(); return; }
+  if ($('solar').hidden) return;   // inzwischen geschlossen
+  if (had) solar.setTime(solDate());
   solar.setOpts(S.sol); syncSolMenu(); solTimeUi();
   if (focusId && solar.byId.has(focusId)) solar.focus(focusId);
   solar.start(); renderSolInfo(solar.byId.get(solar.focusId));
@@ -815,6 +823,7 @@ function solTimeUi() {
 }
 function solSetOffset(days) {
   solOffset = Math.max(-3650, Math.min(3650, days));
+  if (!solar) { solTimeUi(); return; }
   solar.setTime(solDate()); solTimeUi();
   const t = performance.now(); if (t - solInfoT > 250) { solInfoT = t; renderSolInfo(solar.byId.get(solar.focusId)); }
 }
@@ -891,18 +900,27 @@ const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Ce
   ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
   ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
   ['coma', 'Coma-Haufen'], ['shapley', 'Shapley'], ['web', 'Kosmisches Netz'], ['univ', 'Hintergrundstrahlung']];
-async function openCosmos(focusId) {
-  let m;
-  try { m = cosMod || (cosMod = await import('./cosmos.js')); cosText = cosText || (await import('./cosmostext.js')).COS_TEXT; } catch (e) { toast('Kosmos konnte nicht geladen werden.'); return; }
-  $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
-  if (!cosmos) {
-    cosmos = new m.CosmosView($('cosHost'), $('cosLabels'));
-    cosmos.onFocus = o => { renderCosInfo(o); document.querySelectorAll('#cosChips [data-cf]').forEach(b => b.classList.toggle('on', b.dataset.cf === o.id)); const b = document.querySelector(`#cosChips [data-cf="${CSS.escape(o.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
-    cosmos.onEmptyDouble = () => { const p = cosmos.parentOf(cosmos.focusId); if (p) cosmos.focus(p); };
-    cosmos.onFrame = cosTick;
+// Laden genau einmal, auch wenn der Reiter während des Ladens erneut angetippt oder geschlossen wird
+let cosLoading = null;
+function loadCosmos() {
+  if (!cosLoading) cosLoading = (async () => {
+    const m = cosMod || (cosMod = await import('./cosmos.js'));
+    cosText = cosText || (await import('./cosmostext.js')).COS_TEXT;
+    const v = new m.CosmosView($('cosHost'), $('cosLabels'));
+    v.onFocus = o => { renderCosInfo(o); document.querySelectorAll('#cosChips [data-cf]').forEach(b => b.classList.toggle('on', b.dataset.cf === o.id)); const b = document.querySelector(`#cosChips [data-cf="${CSS.escape(o.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
+    v.onEmptyDouble = () => { const p = v.parentOf(v.focusId); if (p) v.focus(p); };
+    v.onFrame = cosTick;
     $('cosChips').innerHTML = COS_CHIPS.map(([id, n]) => `<button data-cf="${esc(id)}">${esc(n)}</button>`).join('');
-    try { await cosmos.init('./'); } catch (e) { console.error(e); toast('Kosmos-Daten konnten nicht geladen werden.'); return; }
-  }
+    try { await v.init('./'); } catch (e) { v.renderer.domElement.remove(); $('cosLabels').innerHTML = ''; throw e; }
+    cosmos = v; return v;
+  })().catch(e => { cosLoading = null; throw e; });
+  return cosLoading;
+}
+async function openCosmos(focusId) {
+  $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
+  if (!cosmos) $('cosHud').textContent = 'Lade Kosmos-Daten …';
+  try { await loadCosmos(); } catch (e) { console.error(e); toast('Kosmos konnte nicht geladen werden.'); closeCosmos(); return; }
+  if ($('cosmos').hidden) return;   // inzwischen geschlossen
   cosmos.setOpts(S.cos); syncCosMenu();
   if (focusId && cosmos.byId.has(focusId)) cosmos.focus(focusId);
   cosmos.start(); renderCosInfo(cosmos.byId.get(cosmos.focusId));
