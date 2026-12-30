@@ -1,4 +1,4 @@
-/* SUNS – Konsolen-Design: dunkel, Haarlinien, Türkis + Bernstein */
+/* billionSUNS – Konsolen-Design: dunkel, Haarlinien, Türkis + Bernstein */
 @font-face{font-family:"Barlow Condensed";font-weight:400;font-display:swap;src:url(../vendor/fonts/barlow-condensed-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(../vendor/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(../vendor/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
@@ -374,6 +374,13 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .cosHead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cosMore{flex:none;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);border:1px solid var(--line);padding:3px 8px;border-radius:3px}
 .fold:not(.open) .cosBody{display:none}
+/* v1.12: Exoplaneten-Liste */
+.exoList{display:flex;flex-direction:column;gap:5px;margin:6px 0}
+.exoPl{display:grid;grid-template-columns:22px 1fr;gap:0 8px;font:11.5px var(--mono);color:var(--ink);border-left:1px solid var(--line);padding:2px 0 2px 8px}
+.exoPl b{grid-row:span 3;font:600 15px var(--cond);color:var(--accent2);text-transform:none}
+.exoPl span{min-width:0}
+.exoPl .muted{font-size:10px}
+.clab.exo i{border-radius:50%}
 .fold:not(.open) .solFacts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:16px;margin:2px 0 0;scrollbar-width:none}
 .fold:not(.open) .solFacts::-webkit-scrollbar{display:none}
 .fold:not(.open) .solFacts div{flex:none;flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap}

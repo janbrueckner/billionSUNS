@@ -94,6 +94,24 @@ function circlePts(c, r, n, N = 160) {
 const LINE = 0x46d6e6, FOCUS = 0xffb547;
 const COL = { sun: '#ffe3a3', bh: '#ffb547', mw: '#d4f3f6', arm: '#46d6e6', gc: '#8fc9d1', gal: '#46d6e6', group: '#46d6e6', cluster: '#46d6e6', scl: '#46d6e6', web: '#46d6e6', univ: '#46d6e6' };
 const GLOW = { spiral: '#c4dcff', ell: '#ffe2b8', dwarf: '#a9c3cc' };
+COL.exo = '#46d6e6';
+// Bekannte Planetensysteme: deutscher Name und Wikipedia-Artikel (sonst Name aus dem NASA Exoplanet Archive)
+export const EXO_FAMOUS = {
+  'Proxima Cen': ['Proxima Centauri', 'Proxima Centauri'], "Barnard's star": ['Barnards Pfeilstern', 'Barnards Pfeilstern'],
+  'eps Eri': ['Epsilon Eridani', 'Epsilon Eridani'], 'tau Cet': ['Tau Ceti', 'Tau Ceti'], 'Ross 128': ['Ross 128', 'Ross 128'],
+  "Teegarden's Star": ['Teegardens Stern', 'Teegardens Stern'], 'Kapteyn': ['Kapteyns Stern', 'Kapteyns Stern'], 'eps Ind A': ['Epsilon Indi A', 'Epsilon Indi'],
+  'GJ 581': ['Gliese 581', 'Gliese 581'], 'GJ 667 C': ['Gliese 667 C', 'Gliese 667'], 'GJ 876': ['Gliese 876', 'Gliese 876'], 'GJ 1214': ['Gliese 1214', 'Gliese 1214 b'],
+  'TRAPPIST-1': ['TRAPPIST-1', 'Trappist-1'], '51 Peg': ['51 Pegasi', 'Dimidium'], '55 Cnc': ['55 Cancri', '55 Cancri'], 'bet Pic': ['Beta Pictoris', 'Beta Pictoris'],
+  'HR 8799': ['HR 8799', 'HR 8799'], 'PSR B1257+12': ['PSR B1257+12 (Lich)', 'Lich (Pulsar)'], 'KOI-351': ['Kepler-90', 'Kepler-90'],
+  'Kepler-186': ['Kepler-186', 'Kepler-186'], 'Kepler-452': ['Kepler-452', 'Kepler-452'], 'Kepler-22': ['Kepler-22', 'Kepler-22'], 'Kepler-16': ['Kepler-16', 'Kepler-16'],
+  'Kepler-10': ['Kepler-10', 'Kepler-10'], 'Kepler-444': ['Kepler-444', 'Kepler-444'], 'CoRoT-7': ['CoRoT-7', 'CoRoT-7'], 'HD 209458': ['HD 209458', 'HD 209458 b'],
+  'HD 189733': ['HD 189733', 'HD 189733 b'], 'WASP-39': ['WASP-39', 'WASP-39 b'], 'K2-18': ['K2-18', 'K2-18 b'], 'TOI-700': ['TOI-700', 'TOI-700'],
+  'LHS 1140': ['LHS 1140', 'LHS 1140'], 'AU Mic': ['AU Microscopii', 'AU Microscopii'], 'OGLE-2005-BLG-390L': ['OGLE-2005-BLG-390L', 'OGLE-2005-BLG-390Lb'],
+  'HD 10180': ['HD 10180', 'HD 10180'], 'Wolf 1061': ['Wolf 1061', 'Wolf 1061'], 'YZ Cet': ['YZ Ceti', 'YZ Ceti'], 'GJ 1061': ['Gliese 1061', 'Gliese 1061'],
+};
+export const METH_DE = { 'Transit': 'Transit', 'Radial Velocity': 'Radialgeschwindigkeit', 'Microlensing': 'Mikrolinseneffekt', 'Imaging': 'direkte Abbildung',
+  'Transit Timing Variations': 'Transit-Zeitvariationen', 'Astrometry': 'Astrometrie', 'Eclipse Timing Variations': 'Bedeckungs-Zeitvariationen',
+  'Orbital Brightness Modulation': 'Helligkeitsmodulation', 'Pulsar Timing': 'Pulsar-Timing', 'Pulsation Timing Variations': 'Pulsations-Zeitvariationen', 'Disk Kinematics': 'Scheibenkinematik' };
 const C_LSS0 = new THREE.Color(0x2fa9b8), C_INK = new THREE.Color(0xd4f3f6), C_AMB = new THREE.Color(FOCUS);
 const isEll = t => t && /^(E|cE|cD|S0|dSph|dE)/.test(t);
 
@@ -124,15 +142,18 @@ export class CosmosView {
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { mw: true, arms: true, gcs: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true };
+    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true };
     this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
   }
   async init(base) {
     const lv = await fetch(base + 'data/cosmos/lv.json').then(r => r.json());
     let lss = null;
     try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
+    let exo = null;
+    try { exo = await fetch(base + 'data/cosmos/exo.json').then(r => r.ok ? r.json() : null); } catch { exo = null; }
     this.lv = lv; this.lss = lss;
     this.buildMilkyWay();
+    if (exo) this.buildExo(exo);
     this.buildLocal(lv);
     this.buildLarge(lss, base);
     this.buildScale();
@@ -225,6 +246,29 @@ export class CosmosView {
     this.add({ id: 'mw', name: 'Milchstraße', kind: 'mw', pos: [0, 0, 0], r: 13.5, view: 22, parent: 'lg', color: COL.mw, labR: 160, prio: 98, up: 'gal' });
     this.add({ id: 'sun', name: 'Sonne', kind: 'sun', pos: SUN.slice(), r: 0.05, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
     this.add({ id: 'sgra', name: 'Sagittarius A*', kind: 'bh', pos: [0, 0, 0], r: 0.05, view: 4, parent: 'mw', color: COL.bh, labR: 2.2, prio: 96, up: 'gal' });
+  }
+  // ---------- Exoplaneten (NASA Exoplanet Archive) ----------
+  buildExo(ex) {
+    this.exo = ex; const n = ex.sys.length, pos = new Float32Array(n * 3), size = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color(FOCUS);
+    for (let i = 0; i < n; i++) {
+      const s = ex.sys[i], p = worldRD(s[1], s[2], s[3] / 1000), b = Math.min(1, 0.55 + 0.09 * s[10].length);
+      pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2]; size[i] = 0.0002;
+      col[i * 3] = cc.r * b; col[i * 3 + 1] = cc.g * b; col[i * 3 + 2] = cc.b * b;
+    }
+    this.exoPos = pos;
+    this.exoMat = glowMaterial({ minPx: 2.6, maxPx: 8, gain: 1, floor: 0.95 }); this.mats.push(this.exoMat);
+    this.exoPts = points(pos, size, col, this.exoMat); this.scene.add(this.exoPts);
+    this.add({ id: 'exoall', name: 'Exoplaneten', kind: 'exoall', pos: SUN.slice(), r: 0.35, view: 1.3, parent: 'mw', color: COL.exo, labR: 1e-6, prio: 84, wiki: 'Exoplanet', up: 'gal' });   // Name nur im Fokus (liegt auf der Sonne)
+    // Bekannte, sehr nahe und planetenreiche Systeme sofort, alle übrigen erst beim Antippen
+    for (let i = 0; i < n; i++) { const s = ex.sys[i]; if (EXO_FAMOUS[s[0]] || s[3] < 6 || s[10].length >= 5) this.addExo(i); }
+  }
+  addExo(i, late) {
+    const s = this.exo.sys[i], id = 'exo:' + s[0]; if (this.byId.has(id)) return this.byId.get(id);
+    const f = EXO_FAMOUS[s[0]], p = [this.exoPos[i * 3], this.exoPos[i * 3 + 1], this.exoPos[i * 3 + 2]];
+    const o = this.add({ id, name: f ? f[0] : s[0], kind: 'exo', sys: s, pos: p, r: 0.00002, view: 0.005, parent: 'exoall', color: COL.exo,
+      labR: f ? 0.03 : 0.004, prio: f ? 74 : 30 + s[10].length, wiki: f ? f[1] : s[0], up: 'gal', pick: true });
+    if (late) { o.lw = o.name.length * 7 + 24; const k = this.order.findIndex(x => x.prio < o.prio); this.order.splice(k < 0 ? this.order.length : k, 0, o); }
+    return o;
   }
   // ---------- Nachbarschaft: LVDB ----------
   buildLocal(lv) {
@@ -321,7 +365,7 @@ export class CosmosView {
   // Maßstabsringe um die Sonne (Zehnerpotenzen)
   buildScale() {
     this.scaleRings = [];
-    for (let e = -1; e <= 7; e++) {
+    for (let e = -2; e <= 7; e++) {
       const r = Math.pow(10, e), g = new THREE.Group();
       const nG = fatLine(circlePts(SUN, r, [0, 0, 1], 180), 0x46d6e6, 0.8, 0.22), nS = fatLine(circlePts(SUN, r, SG_N.toArray(), 180), 0x46d6e6, 0.8, 0.22);
       g.add(nG, nS); g.userData = { r, nG, nS }; this.scene.add(g);
@@ -363,6 +407,14 @@ export class CosmosView {
       const score = d - (o.shown ? 4 : 0);
       if (d < lim && score < bd) { bd = score; best = o; }
     }
+    if (!best && this.exoPts && this.exoPts.visible) {   // übrige Exoplaneten-Systeme: nur beim Antippen anlegen
+      const v = new THREE.Vector3(), cam = this.camera, P = this.exoPos; let bi = -1, bdd = 14;
+      for (let i = 0; i < P.length / 3; i++) {
+        v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (v.distanceTo(cam.position) < cam.near) continue; v.project(cam); if (v.z > 1) continue;
+        const d = Math.hypot((v.x + 1) / 2 * this.w - x, (1 - v.y) / 2 * this.h - y); if (d < bdd) { bdd = d; bi = i; }
+      }
+      if (bi >= 0) best = this.addExo(bi, true);
+    }
     if (best) { this.focus(best.id); return; }
     const t = performance.now();
     if (t - this.lastEmpty < 380) { this.lastEmpty = 0; this.onEmptyDouble && this.onEmptyDouble(); } else this.lastEmpty = t;
@@ -390,12 +442,17 @@ export class CosmosView {
     // Sichtbarkeit der Ebenen
     const dMw = cam.position.length();
     const mwPx = 15 / dMw * kPx;
-    this.mw.visible = this.opts.mw && mwPx > 3;
+    // Das Milchstraßen-Modell löst keine Einzelsterne auf: in der Sternnachbarschaft (unter ~300 pc) ausblenden
+    const mwNear = Math.min(1, Math.max(0, (Math.log10(dist) + 1.3) / 0.8)); this.mwMat.uniforms.uOpacity.value = mwNear;
+    this.mw.visible = this.opts.mw && mwPx > 3 && mwNear > 0.01;
     this.mwGlow.visible = this.opts.galaxies || this.opts.mw;
     this.mwGlowMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (60 - mwPx) / 40));
     this.armLines.visible = this.opts.arms && mwPx > 40;
     // Nahe Galaxien (LVDB) blenden ab ~40 Mpc Kameraabstand aus, damit 2MRS das Bild bestimmt
     const gA = Math.min(1, Math.max(0, (5.2 - Math.log10(dist)) / 0.6)); this.galMat.uniforms.uOpacity.value = gA;
+    // Exoplaneten liegen fast alle innerhalb weniger kpc um die Sonne: ab ~20 kpc Kameraabstand ausblenden
+    const exoA = Math.min(1, Math.max(0, (Math.log10(60) - Math.log10(dist)) / 0.5));
+    if (this.exoPts) { this.exoMat.uniforms.uOpacity.value = exoA; this.exoPts.visible = this.opts.exo && exoA > 0.01; }
     this.gals.visible = this.opts.galaxies && gA > 0.01; this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;
@@ -428,18 +485,21 @@ export class CosmosView {
       const s = o.scr || (o.scr = {});
       s.x = (v.x + 1) / 2 * w; s.y = (1 - v.y) / 2 * h; s.front = v.z < 1 && depth > cam.near; s.on = s.front && Math.abs(v.x) < 1.02 && Math.abs(v.y) < 1.02;
       s.pr = o.r / depth * kPx; s.lab = o.labR / depth * kPx; s.depth = depth;
-      if (o.pick) s.on = s.on && (o.kind === 'gc' ? this.gcs.visible : this.gals.visible);
+      if (o.pick) s.on = s.on && (o.kind === 'gc' ? this.gcs.visible : o.kind === 'exo' ? !!(this.exoPts && this.exoPts.visible) : this.gals.visible);
     }
     // Beschriftungen: Fokus zuerst, dann nach Bedeutung, ohne Überlappung
-    const placed = []; let nGc = 0;
+    const placed = []; let nGc = 0, nExo = 0;
     const fo = this.byId.get(this.focusId), seq = fo ? [fo, ...this.order.filter(x => x !== fo)] : this.order;   // Fokus zuerst
+    const exoFoc = !!fo && (fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible);
     for (const o of seq) {
       const s = o.scr, foc = o === fo;
       let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42));
       if (show && !foc) {
         if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
         else if (o.kind === 'gc') show = this.gcs.visible && nGc < 14;
-        else if (o.kind === 'gal') show = this.opts.galaxies && gA > 0.4;
+        else if (o.kind === 'exo') show = !!(this.exoPts && this.exoPts.visible) && exoA > 0.4 && nExo < 16;
+        else if (o.kind === 'exoall') show = !!(this.exoPts && this.exoPts.visible) && exoA > 0.4;
+        else if (o.kind === 'gal') show = this.opts.galaxies && gA > 0.4 && !exoFoc;   // bei Sternsystemen keine fernen Galaxiennamen
         else if (o.kind === 'mw') show = s.pr < minWH * 0.3;
         else if (o.kind === 'univ') show = s.pr < minWH * 0.5;
       }
@@ -447,7 +507,7 @@ export class CosmosView {
         const ring = Math.min(240, Math.max(o.kind === 'gc' ? 8 : 12, 2 * s.pr + 10)), r = [ring > 30 ? s.x + ring / 2 : s.x - ring / 2, s.y - 9, s.x + ring / 2 + o.lw - 14, s.y + 9];   // große Ringe: nur der Text zählt
         const crowd = placed.some(q => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]);
         if (crowd && !foc && o.kind !== 'mw') show = false;
-        else { placed.push(r); o.el.style.setProperty('--d', ring.toFixed(1) + 'px'); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; s.ring = ring; o.el.classList.toggle('crowd', !this.opts.labels && !foc); if (o.kind === 'gc') nGc++; }
+        else { placed.push(r); o.el.style.setProperty('--d', ring.toFixed(1) + 'px'); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; s.ring = ring; o.el.classList.toggle('crowd', !this.opts.labels && !foc); if (o.kind === 'gc') nGc++; if (o.kind === 'exo') nExo++; }
       }
       if (show !== o.shown) { o.shown = show; o.el.hidden = !show; }
     }
@@ -474,6 +534,7 @@ export function distUnit(kpc) {
 }
 export function lyText(kpc) {
   const ly = kpc * LY;
+  if (ly < 10) return ly.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' Lichtjahre';
   if (ly < 1e4) return Math.round(ly).toLocaleString('de-DE') + ' Lichtjahre';
   if (ly < 1e6) return fmt(ly / 1e3) + ' Tsd. Lichtjahre';
   if (ly < 1e9) return fmt(ly / 1e6) + ' Mio. Lichtjahre';

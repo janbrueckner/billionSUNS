@@ -9,13 +9,13 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.11.0';
+export const APP_VERSION = '1.12.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -44,7 +44,7 @@ async function init() {
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
   if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
-  $('ver').textContent = 'SUNS v' + APP_VERSION; $('verAbout').textContent = 'SUNS · Version ' + APP_VERSION;
+  $('ver').textContent = 'billionSUNS v' + APP_VERSION; $('verAbout').textContent = 'billionSUNS · Version ' + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
   requestAnimationFrame(loop);
@@ -882,7 +882,7 @@ function bindSolar() {
 }
 // ---------- Kosmos ----------
 let cosMod = null, cosmos = null, cosText = null, cosHudT = 0;
-const COS_CHIPS = [['sun', 'Sonne'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
+const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
   ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
   ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
   ['coma', 'Coma-Haufen'], ['shapley', 'Shapley'], ['web', 'Kosmisches Netz'], ['univ', 'Hintergrundstrahlung']];
@@ -908,7 +908,7 @@ function cosTick(dist, fo) {
   const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
   $('cosHud').innerHTML = `Fokus <b>${esc(fo.name)}</b> · Kamera ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj'))}`;
 }
-const COS_KIND = { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft' };
+const COS_KIND = { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
 function galType(g) {
   const t = g.t || '', base = /^dSph/.test(t) ? 'Zwerg-Sphäroidalgalaxie' : /^(E|cE|cD)/.test(t) ? 'Elliptische Galaxie' : /^S0/.test(t) ? 'Linsenförmige Galaxie' : /^SB|^SAB|^\(R\)SAB/.test(t) ? 'Balkenspiralgalaxie' : /^S|^\(R\)S/.test(t) ? 'Spiralgalaxie' : /^I/.test(t) ? 'Irreguläre Galaxie' : '';
   if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
@@ -926,6 +926,7 @@ function renderCosInfo(o) {
   if (!o || !cosmos) return;
   const M = cosMod, f = cosmos.facts(o), facts = [], g = o.gal;
   const both = k => `${M.lyText(k)} · ${M.distUnit(k)}`;
+  if (o.kind === 'exo' || o.kind === 'exoall') return renderExoInfo(o);
   if (o.kind === 'sun') facts.push(['Abstand zum Zentrum', both(f.dGc)]);
   else if (o.kind === 'mw') facts.push(['Sonne – Zentrum', both(f.dSun)]);
   else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? 'Mittelpunkt entfernt' : ['group', 'scl'].includes(o.kind) ? 'Zentrum entfernt' : 'Entfernung', o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · gemessen` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? ' (aus z)' : '')]);
@@ -963,6 +964,50 @@ function renderCosInfo(o) {
   $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="Am Himmel zeigen">Himmel</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
+    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p></div>`;
+  $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
+}
+// Exoplaneten: Daten aus dem NASA Exoplanet Archive (data/cosmos/exo.json, siehe tools/cosmos_exo.py)
+const M_JUP = 317.83, R_JUP = 11.209;
+function exoPlanet(p, ex) {
+  const [l, mi, yr, fi, per, a, r, m, mp, teq, ecc, contro, calc] = p, part = [];
+  if (m != null) { const pre = mp === 2 || calc & 4 ? '≈ ' : '', mm = m >= 50 ? fmtNum(m / M_JUP, m / M_JUP < 10 ? 2 : 1) + ' Mᴊ' : fmtNum(m, m < 10 ? 2 : 1) + ' M⊕'; part.push(pre + mm + (mp === 1 ? ' (min.)' : '')); }
+  if (r != null) part.push((calc & 1 ? '≈ ' : '') + (r >= 6 ? fmtNum(r / R_JUP, 2) + ' Rᴊ' : fmtNum(r, 2) + ' R⊕'));
+  const orb = [];
+  if (per != null) orb.push(per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 1000 ? fmtNum(per, per < 10 ? 2 : 1) + ' Tage' : fmtNum(per / 365.25, per < 36525 ? 1 : 0) + ' Jahre');
+  if (a != null) orb.push(fmtNum(a, a < 0.1 ? 3 : a < 10 ? 2 : 0) + ' AE');
+  if (teq != null) orb.push((calc & 2 ? '≈ ' : '') + fmtNum(teq, 0) + ' K');
+  if (ecc) orb.push('e = ' + fmtNum(ecc, 2));
+  const meth = cosMod.METH_DE[ex.meth[mi]] || ex.meth[mi];
+  return `<div class="exoPl"><b>${esc(l)}</b><span>${esc(part.join(' · ') || 'Masse/Radius unbekannt')}</span><span>${esc(orb.join(' · '))}</span>` +
+    `<span class="muted">${yr} · ${esc(meth)} · ${esc(ex.fac[fi])}${contro ? ' · <i>umstritten</i>' : ''}</span></div>`;
+}
+function renderExoInfo(o) {
+  const M = cosMod, ex = cosmos.exo, facts = [], dt = ex.date.split('-').reverse().join('.');
+  let type = COS_KIND[o.kind], body = '', text = '', wiki = o.wiki;
+  if (o.kind === 'exoall') {
+    const near = ex.sys[0], far = ex.sys[ex.sys.length - 1], fam = M.EXO_FAMOUS[near[0]];
+    facts.push(['Bestätigte Planeten', fmtNum(ex.n, 0)], ['Sterne im Bild', fmtNum(ex.sys.length, 0)], ['Stand', dt],
+      ['Nächstes System', `${fam ? fam[0] : near[0]} · ${M.lyText(near[3] / 1000)}`], ['Fernstes System', `${far[0]} · ${M.lyText(far[3] / 1000)}`]);
+    body = `<div class="solFacts">${Object.entries(ex.methN).map(([k, v]) => `<div><span class="k">${esc(M.METH_DE[k] || k)}</span><b>${fmtNum(v, 0)}</b></div>`).join('')}</div>`;
+    text = cosText.exoall;
+  } else {
+    const [, , , d, sp, teff, ms, rs, vm, ns, P] = o.sys;
+    const first = P.reduce((x, p) => p[2] < x[2] ? p : x, P[0]);
+    facts.push(['Entfernung', `${M.lyText(d / 1000)} · ${fmtNum(d, d < 10 ? 2 : d < 100 ? 1 : 0)} pc`], ['Planeten', String(P.length)]);
+    const st = [sp, teff ? fmtNum(teff, 0) + ' K' : '', ms ? fmtNum(ms, 2) + ' M☉' : '', rs ? fmtNum(rs, 2) + ' R☉' : ''].filter(Boolean);
+    if (st.length) facts.push(['Stern', st.join(' · ')]);
+    if (ns > 1) facts.push(['Sterne im System', String(ns)]);
+    if (vm != null) facts.push(['Helligkeit', 'V = ' + fmtNum(vm, 1) + ' mag' + (vm <= 6 ? ' · bloßes Auge' : '')]);
+    facts.push(['Erste Entdeckung', `${first[2]} · ${M.METH_DE[ex.meth[first[1]]] || ex.meth[first[1]]}`]);
+    if (d < 1000) facts.push(['Licht unterwegs', fmtNum(d * 3.26156, d < 10 ? 1 : 0) + ' Jahre']);
+    body = `<div class="exoList">${P.map(p => exoPlanet(p, ex)).join('')}</div>`;
+    text = cosText[o.id] || cosText.exo;
+  }
+  const src = `Daten: NASA Exoplanet Archive (Caltech/IPAC), Tabelle „Planetary Systems Composite Parameters“, Stand ${dt}; nur bestätigte Planeten, ${fmtNum(ex.noDist, 0)} ohne Entfernungsangabe fehlen. „≈“: vom Archiv berechnet statt gemessen, „min.“: Mindestmasse. Der Punkt markiert den Stern; die Planeten sind in diesem Maßstab unsichtbar klein.`;
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span><b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>${body}` +
     `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p></div>`;
   $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }
