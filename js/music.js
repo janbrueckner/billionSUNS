@@ -11,6 +11,10 @@ export const PIECES = [
   { id: 'heliopause', title: 'Heliopause', dur: 198 },
   { id: 'welt', title: 'Kleine Welt', dur: 135 },
   { id: 'europa', title: 'Dämmerung auf Europa', dur: 164 },
+  { id: 'erdlicht', title: 'Erdlicht', dur: 174 },
+  { id: 'sternwarte', title: 'Sternwarte', dur: 162 },
+  { id: 'zwerg', title: 'Weißer Zwerg', dur: 187 },
+  { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 157 },
 ].map(p => ({ ...p, src: `music/${p.id}.mp3` }));
 
 // ---------- Schiffsbrummen ----------
