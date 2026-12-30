@@ -37,9 +37,12 @@
 <div id="hud">
   <span id="dirLabel"></span>
   <span id="sunInfo"></span>
+  <span id="ver"></span>
 </div>
+<button id="lockChip" class="chip" hidden></button>
 
 <div id="zoomBtns">
+  <button id="btnFreeze" aria-label="Bild anhalten" title="Bild anhalten" hidden>❚❚</button>
   <button id="zIn" aria-label="Hineinzoomen">+</button>
   <button id="zOut" aria-label="Herauszoomen">−</button>
 </div>
@@ -155,6 +158,7 @@
   <div class="row"><button id="btnScanRemove">Scan entfernen</button></div>
 
   <h2>Über</h2>
+  <p class="muted small" id="verAbout"></p>
   <p class="muted small">Sterndaten: Yale/HYG über d3-celestial (BSD-Lizenz). Positionen von Sonne, Mond und Planeten: Astronomy Engine (MIT). 3D: three.js (MIT). Teleskop-Viewer: Aladin Lite (CDS Straßburg). Bilder: jeweils angegebene Quelle; NASA-Bilder sind in der Regel gemeinfrei, Rechte Dritter sind beim Bild vermerkt.</p>
 </aside>
 

@@ -15,7 +15,7 @@ export function getPosition() {
 // r = Bildschirm rechts, u = Bildschirm oben.
 export class Orientation {
   constructor(onUpdate) {
-    this.onUpdate = onUpdate; this.active = false; this.offset = 0;
+    this.onUpdate = onUpdate; this.active = false; this.offset = 0; this.fov = 70; this.frozen = false;
     this.basis = null; this.hasAbsolute = false; this.headingCorr = null;
     this._h = e => this.handle(e, false);
     this._ha = e => this.handle(e, true);
@@ -47,17 +47,27 @@ export class Orientation {
       // iOS: alpha ist relativ, Kompasskurs liefert Nordbezug -> Korrektur glätten
       const c = ((360 - e.webkitCompassHeading) - e.alpha + 720) % 360;
       if (this.headingCorr == null) this.headingCorr = c;
-      else { let d = ((c - this.headingCorr + 540) % 360) - 180; this.headingCorr = (this.headingCorr + d * 0.05 + 360) % 360; }
+      else { let d = ((c - this.headingCorr + 540) % 360) - 180; this.headingCorr = (this.headingCorr + d * 0.05 * this.zoomFactor() + 360) % 360; }
       alpha = e.alpha + this.headingCorr;
     }
     alpha += this.offset;
     const b = this.toBasis(alpha * D2R, e.beta * D2R, e.gamma * D2R);
-    if (this.basis) { // Tiefpass
-      const k = 0.25, mix = (p, q) => norm(p.map((x, i) => x + (q[i] - x) * k));
+    if (this.basis) {
+      // Adaptive Glättung: je stärker gezoomt, desto ruhiger. Schnelle, bewusste
+      // Schwenks werden trotzdem sofort übernommen; Zittern unterhalb einer
+      // Totzone (abhängig vom Bildfeld) wird ganz ignoriert.
+      const ang = Math.acos(Math.max(-1, Math.min(1, dot(this.basis.f, b.f)))) * 180 / Math.PI;
+      const fov = this.fov, dead = fov * 0.012;
+      if (ang < dead && Math.acos(Math.max(-1, Math.min(1, dot(this.basis.u, b.u)))) * 180 / Math.PI < 1.5) { this.raw = b; return; }
+      const speed = Math.min(1, ang / (fov * 0.35));
+      const k = Math.min(0.6, 0.25 * this.zoomFactor() + 0.55 * speed * speed);
+      const mix = (p, q) => norm(p.map((x, i) => x + (q[i] - x) * k));
       this.basis = { f: mix(this.basis.f, b.f), r: mix(this.basis.r, b.r), u: mix(this.basis.u, b.u) };
     } else this.basis = b;
-    this.onUpdate(this.basis);
+    this.raw = b;
+    if (!this.frozen) this.onUpdate(this.basis);
   }
+  zoomFactor() { return Math.max(0.05, Math.min(1, this.fov / 70)); }
   toBasis(a, b, g) {
     // R = Rz(alpha) * Rx(beta) * Ry(gamma); Gerät -> Erde (x Ost, y Nord, z oben)
     const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
@@ -73,4 +83,5 @@ export class Orientation {
     return { f: col(0, 0, -1), r: col(...sx), u: col(...sy) };
   }
 }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 function norm(v) { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }

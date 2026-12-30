@@ -4,6 +4,7 @@ import { getPosition, Orientation } from './sensors.js';
 import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 
 const $ = id => document.getElementById(id);
+export const APP_VERSION = '1.2.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -37,6 +38,7 @@ async function init() {
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
   if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
+  $('ver').textContent = 'v' + APP_VERSION; $('verAbout').textContent = 'Version ' + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
   requestAnimationFrame(loop);
@@ -128,7 +130,39 @@ function bindSky() {
     if (e.key === 'Escape') ['info', 'explore', 'settings', 'lightbox'].forEach(closeSheet);
   });
 }
-function setFov(f) { sky.view.fov = Math.max(0.3, Math.min(200, f)); dirty = true; scopeTick(); }
+function setFov(f) { sky.view.fov = Math.max(0.3, Math.min(200, f)); if (orient) orient.fov = sky.view.fov; dirty = true; scopeTick(); }
+
+// ---------- Stabilisierung im AR-Modus ----------
+// Einrasten: Steht ein Objekt beim Heranzoomen ruhig im Fadenkreuz, hält die
+// Ansicht es fest in der Bildmitte, bis das Gerät deutlich wegschwenkt.
+let lock = null, lockCand = null, lockSuppress = null;
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+function applyLock(b) {
+  if (!lock) return b;
+  const v = objData(lock.obj).v;
+  const ang = Math.acos(Math.max(-1, Math.min(1, v[0] * b.f[0] + v[1] * b.f[1] + v[2] * b.f[2]))) * 180 / Math.PI;
+  if (ang > Math.max(1.2, sky.view.fov * 0.75)) { releaseLock(true); return b; }
+  lock.t = Math.min(1, lock.t + 0.08); // weich einrasten
+  const f = nrm(b.f.map((x, i) => x + (v[i] - x) * lock.t));
+  const r = nrm(cross(f, b.u)), u = cross(r, f);
+  return { f, r, u };
+}
+function releaseLock(auto) {
+  if (lock && !auto) lockSuppress = lock.key;
+  lock = null; $('lockChip').hidden = true; dirty = true;
+}
+function lockTick(o, key) {
+  if (!arOn || sky.view.fov > 25 || !o) { lockCand = null; if (!o) lockSuppress = null; if (lock && (!arOn || sky.view.fov > 25)) releaseLock(true); return; }
+  if (lock) return;
+  if (key === lockSuppress) return;
+  if (lockCand && lockCand.key === key) {
+    if (performance.now() - lockCand.t > 700) {
+      lock = { obj: o, key, t: 0 };
+      $('lockChip').textContent = `Eingerastet: ${objData(o).label} · lösen`; $('lockChip').hidden = false;
+    }
+  } else lockCand = { key, t: performance.now() };
+}
 
 // ---------- Teleskop-Modus (automatisch beim Heranzoomen) ----------
 const angDist = (ra1, de1, ra2, de2) => { const a = raDecToVec(ra1, de1), b = raDecToVec(ra2, de2); return Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI; };
@@ -146,7 +180,7 @@ function scopeTick() {
   if (!sky || !frame) return;
   const card = $('scopeCard');
   const fov = sky.view.fov;
-  if (!S.autoScope || $('sky').hidden || fov > 25) { card.hidden = true; cardKey = null; return; }
+  if (!S.autoScope || $('sky').hidden || fov > 25) { card.hidden = true; cardKey = null; lockTick(null); return; }
   const rd = frame.enuToRaDec(sky.getBasis().f);
   const t = performance.now();
   if (!lastCenter || angDist(rd.ra, rd.dec, lastCenter.ra, lastCenter.dec) > fov * 0.1) stableSince = t;
@@ -168,8 +202,9 @@ function scopeTick() {
     img.src = hips2fits(layer.hips, rd.ra, rd.dec, needFov, size);
   }
   // Objekt in der Bildmitte
-  const o = sky.centerObject();
+  const o = lock ? lock.obj : sky.centerObject();
   const key = o ? (o.kind + (o.id ?? o.idx)) : 'region';
+  lockTick(o, key);
   card.hidden = false;
   if (key === cardKey) return;
   cardKey = key;
@@ -378,6 +413,13 @@ function bindUI() {
   $('btnScene2D').onclick = close3D;
   $('btnScope').onclick = () => openScope(selected);
   $('btnInfoScope').onclick = () => openScope(selected);
+  $('lockChip').onclick = () => releaseLock(false);
+  $('btnFreeze').onclick = () => {
+    if (!orient) return; orient.frozen = !orient.frozen;
+    $('btnFreeze').classList.toggle('on', orient.frozen); $('btnFreeze').textContent = orient.frozen ? '▶' : '❚❚';
+    if (!orient.frozen && orient.basis) { sky.basis = applyLock(orient.basis); dirty = true; }
+    toast(orient.frozen ? 'Bild angehalten – du kannst das iPhone jetzt bewegen.' : 'Bild folgt wieder dem iPhone.');
+  };
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
   $('zOut').onclick = () => setFov(sky.view.fov * 1.6);
   $('scStrip').addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); if (f) openLightbox($('scStrip')._items[+f.dataset.i]); });
@@ -551,18 +593,18 @@ function close3D() {
 // ---------- AR ----------
 async function toggleAR() {
   if (arOn) {
-    orient.stop(); arOn = false;
+    orient.stop(); arOn = false; orient.frozen = false; releaseLock(true); $('btnFreeze').hidden = true; $('btnFreeze').classList.remove('on'); $('btnFreeze').textContent = '❚❚';
     const c = sky.centerDir(); sky.basis = null; sky.view.az = c.az; sky.view.alt = c.alt;
     if (scene) scene.extLook = false;
     dirty = true; syncDock(); return;
   }
   orient = orient || new Orientation(b => {
-    sky.basis = b; dirty = true;
+    sky.basis = applyLock(b); dirty = true;
     if (scene && scene.first && !$('scene3d').hidden) { scene.extLook = true; scene.setLook(b); }
   });
   orient.offset = S.compassOffset;
   try {
-    await orient.start(); arOn = true; sky.view.fov = Math.min(sky.view.fov, 80);
+    await orient.start(); arOn = true; sky.view.fov = Math.min(sky.view.fov, 80); orient.fov = sky.view.fov; $('btnFreeze').hidden = false;
     toast('AR aktiv: Halte das Gerät in Richtung Himmel. Weicht die Richtung ab, Gerät in einer Acht bewegen oder Kompass-Korrektur nutzen.', 6000);
   } catch (e) { toast(e.message, 6000); }
   syncDock();
