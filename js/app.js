@@ -12,7 +12,7 @@ import { Music } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.20.0';
+export const APP_VERSION = '1.21.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -71,7 +71,11 @@ async function init() {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   }
   restoreScan();
-  if (STREAM) setTimeout(() => { startSaver(); if (S.music.sound) soundOn(true); }, 3000);
+  if (STREAM) {
+    setTimeout(() => { startSaver(); if (S.music.sound) soundOn(true); }, 3000);
+    // Erlaubt der Browser (z. B. die OBS-Browserquelle) keinen Ton ohne Bedienung: ein Klick über „Interagieren“ startet ihn neu
+    addEventListener('pointerdown', () => { if (music && music.c && music.c.state !== 'running') { music.stop(); setTimeout(() => soundOn(true), 300); } }, true);
+  }
 }
 
 async function locate(silent) {

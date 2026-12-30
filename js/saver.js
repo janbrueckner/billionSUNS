@@ -305,11 +305,11 @@ export class Saver {
     }[kind];
     const dur = rnd(55, 75);
     let v, P, o;
-    return {
+    const sh = {
       type: 'cosmos', dur, kicker: D.k, title: D.t || '',
       enter: async () => {
         v = await this.env.cosmos(); if (!v || !v.byId.has(D.id)) return false;
-        o = v.byId.get(D.id); if (!D.t) this.title(o.name);
+        o = v.byId.get(D.id); if (!D.t) sh.title = o.name;
         v.focus(D.id, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
         const base = v.fitDist(o.view);
         P = path(dur, { el0: D.el0, el1: D.el1, d0: base * D.m0, d1: base * D.m1 });
@@ -319,6 +319,7 @@ export class Saver {
       tick: t => { const p = P(t); this.cosPose(v, new THREE.Vector3(...o.pos), this.cosUp, p); },
       data: () => this.cosData(v, o),
     };
+    return sh;
   }
   // Fahrt von einer Größenordnung in die nächste: hier sieht man die Objekte vorbeiziehen
   async tripShot([a, b]) {
