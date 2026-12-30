@@ -12,17 +12,16 @@ Stand OBS Studio 32.1. Die deutschen Menünamen sind sinngemäß übersetzt und 
 - Kanal „billionSUNS“ anlegen und Livestreaming freischalten (Telefonbestätigung; die Freischaltung kann bis zu 24 Stunden dauern).
 - Titel und Beschreibung der Sendung aus `BESCHREIBUNG.txt` übernehmen.
 
-**2. OBS einrichten**
-- Einstellungen → Stream: Dienst „YouTube – RTMPS“, dann „Konto verbinden“ oder Streamschlüssel aus YouTube Studio eintragen.
-- Einstellungen → Ausgabe (Modus „Erweitert“) → Streaming: Bitrate 6000 kbit/s, Bitratenregelung CBR, Keyframe-Intervall 2 s
-  (YouTube: höchstens 4 s). Audio-Bitrate 160 kbit/s.
-- Einstellungen → Video: Basis- und Ausgabeauflösung 1920×1080, 30 Bilder/s.
+**2. OBS einrichten – mit den fertigen Dateien aus `obs/`**
+- OBS Studio installieren (obsproject.com), einmal starten, den Assistenten überspringen.
+- Profil → Importieren → Ordner `obs/profil-billionSUNS` wählen, dann Profil „billionSUNS“ auswählen.
+  Enthält: YouTube – RTMPS, CBR 6000 kbit/s, Keyframe 2 s, 1920×1080 bei 30 Bildern/s, Audio 160 kbit/s, automatisches Neuverbinden.
+- Szenensammlung → Importieren → `obs/billionSUNS-Szenen.json`, dann „billionSUNS“ auswählen.
+  Enthält die Browserquelle mit `?stream`, Ton über OBS, läuft auch unsichtbar weiter.
+- Einstellungen → Stream: „Konto verbinden“ oder Streamschlüssel aus YouTube Studio eintragen. Das ist der einzige Wert, den die Dateien nicht enthalten.
 
-**3. Quelle anlegen**
-- Szene → Quellen → „+“ → Browser.
-- URL `https://janbrueckner.github.io/sternenhimmel/?stream`, Breite 1920, Höhe 1080.
-- „Audio über OBS steuern“ einschalten. „Quelle herunterfahren, wenn nicht sichtbar“ ausschalten.
-- Kein Ton im Audiomixer? Rechtsklick auf die Quelle → „Interagieren“ und einmal ins Bild klicken: das startet den Ton.
+**3. Ton prüfen**
+- Bewegt sich im Audiomixer nichts: Rechtsklick auf die Quelle → „Interagieren“ und einmal ins Bild klicken.
 
 **4. Rechner wach halten**
 - Windows 11: Einstellungen → System → Energie und Akku → Timeouts für Bildschirm und Standby
@@ -32,7 +31,8 @@ Stand OBS Studio 32.1. Die deutschen Menünamen sind sinngemäß übersetzt und 
 - OBS nicht minimieren und nicht hinter anderen Fenstern laufen lassen: Browserquellen können dann ruckeln.
 
 **5. Starten**
-- „Streaming starten“. In YouTube Studio prüfen, ob das Bild ankommt.
+- Doppelklick auf `obs/start-windows.bat` bzw. `obs/start-mac.command`: verhindert den Standby und startet OBS direkt mit der Sendung.
+  Oder in OBS „Streaming starten“. In YouTube Studio prüfen, ob das Bild ankommt.
 
 ## Weg B: Linux-Server (läuft ohne eigenen Rechner)
 Ubuntu oder Debian, x86-64, mindestens 4 vCPU und 4 GB RAM (ohne Grafikkarte zeichnet die CPU).
