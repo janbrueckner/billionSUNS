@@ -2,6 +2,9 @@
 // Welt-Koordinaten = ICRF/J2000 äquatorial, Einheit = Äquatorradius des Planeten.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 const A = window.Astronomy;
 const D2R = Math.PI / 180, AU = 149597870.7, C_KM_S = 299792.458;
@@ -162,18 +165,31 @@ export class SystemScene {
     this.orbitGroup = new THREE.Group(); this.scene.add(this.orbitGroup);
   }
   // Bahnlinien aller Monde; die des gewählten Mondes hervorgehoben
+  // (breite Linien, da WebGL-Linien auf Retina-Displays nur 1 Gerätepixel dünn wären)
   buildOrbits() {
     const g = this.orbitGroup;
     g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); g.clear();
+    this.orbitExt = null;
     if (!this.showOrbits || !this.moonList) return;
-    const R = this.def.r;
+    const R = this.def.r, gv = this.gdir ? v3(this.gdir) : null, ext = [];
+    let ext3 = 0;
     for (const m of this.moonList) {
-      const pts = moonOrbit(this.id, m.name, this.time).map(v => new THREE.Vector3(v[0] / R, v[1] / R, v[2] / R));
-      if (pts.length < 3) continue;
+      const raw = moonOrbit(this.id, m.name, this.time);
+      if (raw.length < 3) continue;
+      const flat = [];
+      let sep = 0;
+      for (const v of [...raw, raw[0]]) {
+        const x = v[0] / R, y = v[1] / R, z = v[2] / R; flat.push(x, y, z);
+        const l2 = x * x + y * y + z * z, d = gv ? x * gv.x + y * gv.y + z * gv.z : 0;
+        sep = Math.max(sep, Math.sqrt(Math.max(0, l2 - d * d))); ext3 = Math.max(ext3, Math.sqrt(l2));
+      }
+      ext.push(sep);
       const on = this.focus === m.name;
-      const mat = new THREE.LineBasicMaterial({ color: on ? 0xffb547 : 0x46d6e6, transparent: true, opacity: on ? 0.95 : 0.42, depthWrite: false });
-      g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat));
+      const mat = new LineMaterial({ color: on ? 0xffb547 : 0x46d6e6, linewidth: on ? 2.4 : 1.4, transparent: true, opacity: on ? 1 : 0.6, depthWrite: false });
+      const line = new Line2(new LineGeometry().setPositions(flat), mat); line.computeLineDistances();
+      g.add(line);
     }
+    this.orbitExt = { earth: ext.sort((a, b) => a - b), pole: ext3 };
   }
   moonMesh(m) {
     let o = this.moons.get(m.name);
@@ -223,9 +239,11 @@ export class SystemScene {
     });
     this.extent = Math.max(1.6, ...this.moonList.map(m => m.distR * 1.08));
     this.buildOrbits();
-    // Ausdehnung im Blick von der Erde (senkrecht zur Sichtlinie)
+    // Ausdehnung im Blick von der Erde (senkrecht zur Sichtlinie); mit Bahnen: ganze Bahnen
     const gv = this.gdir ? v3(this.gdir) : null;
-    const seps = (gv ? this.moonList.map(m => { const d = m.p.dot(gv); return Math.sqrt(Math.max(0, m.p.lengthSq() - d * d)); }) : this.moonList.map(m => m.distR)).sort((a, b) => a - b);
+    const seps = this.orbitExt ? this.orbitExt.earth
+      : (gv ? this.moonList.map(m => { const d = m.p.dot(gv); return Math.sqrt(Math.max(0, m.p.lengthSq() - d * d)); }) : this.moonList.map(m => m.distR)).sort((a, b) => a - b);
+    if (this.orbitExt) this.extent = Math.max(this.extent, this.orbitExt.pole * 1.05);
     // ein einzelner sehr weit entfernter Mond (z. B. Iapetus) bekommt einen Randpfeil statt die Ansicht zu dominieren
     let ext = seps.length ? seps[seps.length - 1] : 0;
     if (seps.length > 2 && ext > 2 * seps[seps.length - 2]) ext = seps[seps.length - 2];
@@ -246,13 +264,20 @@ export class Orrery {
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 5000);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.minDistance = 1.3; this.controls.maxDistance = 2000;
+    this.controls.addEventListener('start', () => { this.userMoved = true; });
     this.onResize = () => this.resize(); window.addEventListener('resize', this.onResize);
-    this.running = false; this.resize();
+    // Größe der Bühne ändert sich mit dem Infotext darunter: Zeichenfläche immer mitführen
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
+    this.running = false; this.viewKind = 'earth'; this.userMoved = false; this.resize();
   }
   resize() {
-    const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight;
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    if (!w || !h) return;
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
     this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.sys && !this.userMoved) this.view(this.viewKind);
   }
   show(sys, keepView) {
     this.labelsEl.innerHTML = '';
@@ -262,11 +287,15 @@ export class Orrery {
       el.onclick = () => this.onPick && this.onPick(m.name);
       this.labelsEl.appendChild(el); this.labels.set(m.name, el);
     }
+    this.lw = new Map([...this.labels].map(([n, el]) => [n, el.offsetWidth]));
+    // Reihenfolge für Namenskollisionen: gewählter Mond, dann große vor kleinen
+    this.order = [...sys.moonList].sort((a, b) => (b.name === sys.focus) - (a.name === sys.focus) || b.r - a.r).map(m => m.name);
     if (!keepView) this.view('earth');
     if (!this.running) { this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
   }
   view(kind) {
     const s = this.sys; if (!s) return;
+    this.viewKind = kind; this.userMoved = false;
     const fovR = this.camera.fov * D2R / 2, fit = Math.min(1, this.camera.aspect);
     const dist = (kind === 'earth' ? s.extentEarth : s.extent) / Math.tan(fovR) / fit * 1.05;
     if (kind === 'pole') { this.camera.up.set(0, 0, 1).copy(v3(s.axes.Y)); this.camera.position.copy(v3(s.axes.Z).multiplyScalar(dist)); }
@@ -278,9 +307,9 @@ export class Orrery {
     const s = this.sys; this.controls.update();
     this.renderer.render(s.scene, this.camera);
     const w = this.renderer.domElement.clientWidth, h = this.renderer.domElement.clientHeight;
-    const camPos = this.camera.position;
-    for (const m of s.moonList) {
-      const el = this.labels.get(m.name); if (!el) continue;
+    const camPos = this.camera.position, placed = [], byName = new Map(s.moonList.map(m => [m.name, m]));
+    for (const name of this.order || []) {
+      const m = byName.get(name), el = this.labels.get(name); if (!m || !el) continue;
       const q = m.p.clone().project(this.camera);
       if (q.z > 1) { el.hidden = true; continue; }
       const off = Math.abs(q.x) > 0.97 || Math.abs(q.y) > 0.93;
@@ -291,7 +320,14 @@ export class Orrery {
       const tc = -camPos.dot(toM), closest = camPos.clone().add(toM.clone().multiplyScalar(tc)).length();
       const hidden = tc > 0 && tc < dM && closest < 1;
       el.hidden = false; el.classList.toggle('behind', hidden);
-      el.style.transform = `translate(${(q.x + 1) / 2 * w}px,${(1 - q.y) / 2 * h}px)`;
+      const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h;
+      // Namen nicht übereinander schreiben: verdeckter Name wird ausgeblendet, der Kreis bleibt
+      const lw = this.lw.get(name) || this.labels.get(name).offsetWidth || 80;
+      const r = [x - 7, y - 9, x - 7 + lw, y + 9];
+      const crowd = placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3]);
+      el.classList.toggle('crowd', crowd);
+      placed.push(crowd ? [x - 8, y - 8, x + 8, y + 8] : r);
+      el.style.transform = `translate(${x}px,${y}px)`;
     }
   }
   stop() { this.running = false; }

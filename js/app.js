@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.8.3';
+export const APP_VERSION = '1.8.4';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -687,9 +687,8 @@ async function openOrrery(id) {
   if (!orrery) { orrery = new m.Orrery($('orHost'), $('orLabels')); orrery.onPick = name => pickMoon(name); }
   orSys = new m.SystemScene(id); orOffset = 0; $('orTime').value = 0;
   applyOrOpts();
-  prepSystem(orSys, now()); orrery.resize(); orrery.show(orSys);
+  prepSystem(orSys, now()); renderOrInfo(); orrery.resize(); orrery.show(orSys);
   document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x.dataset.ov === 'earth'));
-  renderOrInfo();
 }
 function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); }
 function orUpdate(reframe) {
@@ -759,7 +758,7 @@ function bindOrrery() {
   $('orHost').addEventListener('pointerdown', () => { $('orMenu').hidden = true; });
   $('orMenu').onchange = e => {
     const k = e.target.dataset.oo; if (!k) return;
-    S.or = { ...S.or, [k]: e.target.checked }; save(); applyOrOpts(); orUpdate(k === 'boost');
+    S.or = { ...S.or, [k]: e.target.checked }; save(); applyOrOpts(); orUpdate(k !== 'labels');
   };
   $('orInfo').onclick = e => { const c = e.target.closest('[data-moon]'); if (c) pickMoon(c.dataset.moon); };
   $('orTime').oninput = () => { orOffset = +$('orTime').value; orUpdate(false); };
