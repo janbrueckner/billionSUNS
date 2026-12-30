@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.9.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -44,7 +44,7 @@ async function init() {
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
   if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
-  $('ver').textContent = 'v' + APP_VERSION; $('verAbout').textContent = 'Version ' + APP_VERSION;
+  $('ver').textContent = 'SUNS v' + APP_VERSION; $('verAbout').textContent = 'SUNS · Version ' + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
   requestAnimationFrame(loop);

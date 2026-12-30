@@ -1,4 +1,4 @@
-# Sternenhimmel
+# SUNS
 
 Web-App (PWA) für iPhone, iPad, Mac und PC: aktueller Sternenhimmel an deinem Standort, AR-Modus, Zeitreise, Nachtmodus,
 LiDAR-Umgebung und öffentliche Teleskopaufnahmen.

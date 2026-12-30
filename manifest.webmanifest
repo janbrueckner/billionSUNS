@@ -1,6 +1,6 @@
 {
-  "name": "Sternenhimmel",
-  "short_name": "Sternenhimmel",
+  "name": "SUNS",
+  "short_name": "SUNS",
   "description": "Aktueller Sternenhimmel mit AR, Zeitreise, LiDAR-Umgebung und Teleskopaufnahmen",
   "start_url": "./",
   "scope": "./",
