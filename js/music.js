@@ -1,7 +1,8 @@
 // billionSUNS – ruhige Hintergrundmusik
 // Sechs eigene Stücke als filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
 // (Orchester, Chor, Flügel, Gong, Becken; offline gerendert mit tools/music/cine.py) – als MP3 gestreamt, nicht vorab geladen.
-// Zwischen den Stücken liegen Ruhephasen mit tiefem, gleichmäßigem Schiffsbrummen, live mit Web Audio erzeugt.
+// Darunter läuft, solange der Ton an ist, immer leise ein tiefes Schiffsbrummen (live mit Web Audio erzeugt);
+// zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist.
 
 export const PIECES = [
   { id: 'lichtminuten', title: 'Lichtminuten', dur: 162 },
@@ -58,13 +59,14 @@ export function masterChain(c) {
   g.connect(comp).connect(c.destination);
   return g;
 }
-// Pegel: Musikdateien auf −18 LUFS angeglichen; MUSIC so gewählt, dass das Brummen wie in v1.14 gut 6 dB unter der Musik liegt
-export const HUM = .16, MASTER = 1.3, MUSIC = .9;
+// Pegel: Musikdateien auf −18 LUFS angeglichen; das Brummen läuft gleichbleibend leise, gut 12 dB unter der Musik
+export const HUM = .08, MASTER = 1.3, MUSIC = .9;
 
 // ---------- Ablaufsteuerung ----------
-// Modi: 'mix' = Stücke mit Ruhephasen, 'music' = nur Stücke, 'hum' = nur Schiffsbrummen
+// on = Ton an (Brummen läuft immer leise mit), pieces = Musikstücke an.
+// Modi für die Stücke: 'mix' = mit Ruhephasen, 'music' = ohne Ruhephasen
 export class Music {
-  constructor({ onState } = {}) { this.onState = onState || (() => {}); this.vol = .7; this.mode = 'mix'; this.on = false; this.phase = null; this.bag = []; this.lastId = null; this.fails = 0; }
+  constructor({ onState } = {}) { this.onState = onState || (() => {}); this.vol = .7; this.mode = 'mix'; this.pieces = true; this.on = false; this.phase = null; this.bag = []; this.lastId = null; this.fails = 0; }
   static get supported() { return !!(window.AudioContext || window.webkitAudioContext); }
   init() {
     if (this.c) return;
@@ -102,8 +104,9 @@ export class Music {
     this.c.resume().catch(() => {});
     this.on = true;
     this.ramp(this.master.gain, this.vol * MASTER, .5);
+    this.hum.level(HUM, 1.2);
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 500);
-    if (!this.phase) this.mode === 'hum' ? this.startHum() : this.startPiece();
+    if (!this.phase) this.pieces ? this.startPiece() : this.startHum();
     else { if (this.phase.kind === 'piece') this.el.play().catch(() => {}); this.emit(); }
   }
   stop() {
@@ -122,12 +125,16 @@ export class Music {
   setVolume(v) { this.vol = v; if (this.on) this.ramp(this.master.gain, v * MASTER, .15); }
   setMode(m) {
     this.mode = m;
-    if (!this.on || !this.phase) return;
-    if (m === 'hum') { if (this.phase.kind === 'piece') this.fadeOutPiece(1.2); this.startHum(); }
-    else if (this.phase.kind === 'hum') this.startPiece();
-    else if (m === 'music' && this.phase.kind === 'rest') { this.hum.level(0, 1.5); this.phase = { kind: 'gap', end: this.c.currentTime + 3 }; this.emit(); }
+    if (this.on && this.phase && m === 'music' && this.phase.kind === 'rest') { this.phase = { kind: 'gap', end: this.c.currentTime + 3 }; this.emit(); }
   }
-  next() { if (!this.on) return this.start(); if (this.mode === 'hum') return; this.startPiece(.25); }
+  // Musikstücke an/aus; das Brummen bleibt davon unberührt
+  setPieces(on) {
+    this.pieces = on;
+    if (!this.on || !this.phase) return this.emit();
+    if (on) { if (this.phase.kind === 'hum') this.startPiece(); else this.emit(); }
+    else { if (this.phase.kind === 'piece') this.fadeOutPiece(1.2); this.startHum(); }
+  }
+  next() { this.pieces = true; if (!this.on) return this.start(); this.startPiece(.25); }
   ramp(p, x, tau) { const now = this.c.currentTime; p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.setTargetAtTime(x, now, tau); }
   fadeOutPiece(tau) {
     this.ramp(this.mg.gain, 0, tau);
@@ -154,7 +161,6 @@ export class Music {
       el.play().catch(() => {});
     };
     if (fade && !el.paused) { this.ramp(this.mg.gain, 0, fade); setTimeout(go, fade * 4000); } else go();
-    this.hum.level(0, 2.5);
     if ('mediaSession' in navigator && window.MediaMetadata) {
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: p.title, artist: 'billionSUNS' }); } catch (e) { /* egal */ }
     }
@@ -165,8 +171,8 @@ export class Music {
     if (this.mode === 'mix' || this.fails >= 2) this.startRest();
     else { this.phase = { kind: 'gap', end: this.c.currentTime + 5 }; this.emit(); }
   }
-  startRest() { this.phase = { kind: 'rest', end: this.c.currentTime + 50 + Math.random() * 60 }; this.hum.level(HUM, 2.2); this.emit(); }
-  startHum() { this.phase = { kind: 'hum', end: Infinity }; this.hum.level(HUM, 1.2); this.emit(); }
+  startRest() { this.phase = { kind: 'rest', end: this.c.currentTime + 50 + Math.random() * 60 }; this.emit(); }
+  startHum() { this.phase = { kind: 'hum', end: Infinity }; this.emit(); }
   tick() {
     if (!this.on || !this.phase) return;
     if (this.c.currentTime > this.phase.end) {
@@ -176,7 +182,7 @@ export class Music {
   }
   state() {
     const k = this.phase ? this.phase.kind : null;
-    return { on: this.on, kind: k, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? 'Schiffsbrummen' : '' };
+    return { on: this.on, pieces: this.pieces, kind: k, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? 'Schiffsbrummen' : '' };
   }
   emit() { this.onState(this.state()); }
 }

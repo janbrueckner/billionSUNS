@@ -23,6 +23,7 @@
 <canvas id="sky" aria-label="Sternenkarte"></canvas>
 <div id="scene3d" hidden></div>
 
+<button id="btnSound" class="off" title="Ton an" aria-label="Ton an"></button>
 <header id="top">
   <button id="btnLoc" class="chip" title="Standort">
     <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
@@ -261,10 +262,10 @@
   <label class="field">Kompass-Korrektur im AR-Modus <span id="compOut"></span><input id="compassOffset" type="range" min="-45" max="45" step="1"></label>
 
   <h2>Musik</h2>
-  <p class="muted small">Sechs eigene ruhige Stücke als filmische Klanglandschaften: gedehnte Orchester- und Chorflächen, gebundene Solo-Linien, leiser Flügel, Gong und gestrichene Becken – alles aus Aufnahmen echter Instrumente. Zwischen den Stücken liegen Ruhephasen, in denen nur ein tiefes Schiffsbrummen zu hören ist. Die Stücke werden beim Abspielen geladen (je etwa 3 MB). Klänge: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0), Salamander Grand Piano (Alexander Holm, CC BY 3.0), VSCO 2 CE und VCSL (Versilian Studios, CC0).</p>
+  <p class="muted small">Sechs eigene ruhige Stücke als filmische Klanglandschaften: gedehnte Orchester- und Chorflächen, gebundene Solo-Linien, leiser Flügel, Gong und gestrichene Becken – alles aus Aufnahmen echter Instrumente. Darunter läuft immer leise ein tiefes Schiffsbrummen; zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist. Den ganzen Ton schaltest du mit dem Lautsprecher oben rechts an und aus. Die Stücke werden beim Abspielen geladen (je etwa 3 MB). Klänge: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0), Salamander Grand Piano (Alexander Holm, CC BY 3.0), VSCO 2 CE und VCSL (Versilian Studios, CC0).</p>
   <div class="row"><button id="musToggle" class="accent">Musik starten</button><button id="musNext">Nächstes Stück</button></div>
   <p id="musNow" class="muted small"></p>
-  <label class="field">Ablauf<select id="musMode"><option value="mix">Mit Ruhephasen</option><option value="music">Nur Musik</option><option value="hum">Nur Brummen</option></select></label>
+  <label class="field">Ablauf<select id="musMode"><option value="mix">Mit Ruhephasen</option><option value="music">Ohne Ruhephasen</option></select></label>
   <label class="field">Lautstärke <span id="musVolOut"></span><input id="musVol" type="range" min="0.05" max="1" step="0.05"></label>
 
   <h2>Umgebung (LiDAR)</h2>

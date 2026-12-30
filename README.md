@@ -22,8 +22,9 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
   kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
-- **Musik** (Notensymbol in der Leiste): sechs eigene ruhige Stücke als filmische Klanglandschaften, nacheinander in wechselnder
-  Reihenfolge; dazwischen Ruhephasen mit tiefem Schiffsbrummen (live mit Web Audio erzeugt). Ablauf und Lautstärke unter „Quellen“ → Musik.
+- **Ton und Musik**: Lautsprecher oben rechts schaltet den ganzen Ton an/aus. Solange er an ist, läuft immer leise ein tiefes
+  Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) sechs eigene ruhige Stücke als filmische
+  Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.
   Die Stücke liegen als MP3 in `music/` und werden mit `tools/music/cine.py` gerendert: Akkorde aus echten Orchester- und
   Chorproben werden zu Flächen gedehnt (Paulstretch), Melodien als gebundene Linien gespielt, dazu Flügel, Gong, gestrichenes
   Becken, Weingläser, analoge Synth-Drones, zwei Hallräume; Lautheit −18 LUFS. (`tools/music/render.py` enthält die Partituren.)

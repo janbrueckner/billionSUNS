@@ -10,17 +10,19 @@ import { CATS, CAT, dsoCat } from './categories.js';
 import { Music } from './music.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.16.0';
+export const APP_VERSION = '1.17.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { on: false, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
-S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.music = { ...DEFAULTS.music, ...S.music };
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
+if (S.music.v !== 2) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum', mode: S.music.mode === 'music' ? 'music' : 'mix' };
+S.music = { ...DEFAULTS.music, ...S.music };
 const save = () => { try { localStorage.setItem('sternenhimmel', JSON.stringify(S)); } catch (e) { /* privat */ } };
 
 let catalog, minorList = [], sky, frame, bodies = [], moon = { fraction: 0.5 };
@@ -551,37 +553,58 @@ function closeViews(keep) {
   if (keep !== 'cosmos' && !$('cosmos').hidden) closeCosmos();
   if (keep !== 'scope' && !$('scope').hidden) closeScope();
 }
-// ---------- Musik ----------
+// ---------- Ton und Musik ----------
+// Ton an: das Schiffsbrummen läuft immer leise; die Musikstücke lassen sich zusätzlich an- und ausschalten.
 let music = null;
+const SOUND_ON = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function musicState(st) {
-  $('btnMusic').classList.toggle('on', !!st.on);
-  $('btnMusic').title = st.on && st.title ? 'Musik – ' + st.title : 'Musik';
-  $('musToggle').textContent = st.on ? 'Musik anhalten' : 'Musik starten';
-  $('musNext').disabled = !st.on || S.music.mode === 'hum';
-  $('musNow').textContent = !st.on ? 'Aus.' : st.kind === 'piece' ? `Läuft: „${st.title}“` : st.kind === 'rest' ? 'Ruhephase: Schiffsbrummen' : st.kind === 'hum' ? 'Schiffsbrummen' : 'Gleich folgt das nächste Stück.';
+  const on = !!st.on, pieces = on && S.music.on;
+  $('btnSound').innerHTML = on ? SOUND_ON : SOUND_OFF;
+  $('btnSound').classList.toggle('off', !on);
+  $('btnSound').title = on ? 'Ton aus' : 'Ton an';
+  $('btnSound').setAttribute('aria-label', $('btnSound').title);
+  $('btnMusic').classList.toggle('on', pieces);
+  $('btnMusic').title = pieces && st.kind === 'piece' ? 'Musik – ' + st.title : 'Musik';
+  $('musToggle').textContent = pieces ? 'Musik anhalten' : 'Musik starten';
+  $('musNext').disabled = !pieces;
+  $('musNow').textContent = !on ? (S.music.sound && !music ? 'Ton startet mit der ersten Berührung.' : 'Ton aus.') : !S.music.on ? 'Nur Schiffsbrummen.' : st.kind === 'piece' ? `Läuft: „${st.title}“` : st.kind === 'rest' ? 'Ruhephase: nur Schiffsbrummen' : 'Gleich folgt das nächste Stück.';
 }
-function musicOn(on) {
-  if (!Music.supported) { toast('Dieser Browser kann keine Musik erzeugen.'); return; }
-  if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; }
+function ensureMusic() {
+  if (!Music.supported) { toast('Dieser Browser kann keinen Ton erzeugen.'); return false; }
+  if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; music.pieces = S.music.on; }
+  return true;
+}
+function soundOn(on) {
+  if (!ensureMusic()) return;
   if (on) music.start(); else music.stop();
+  S.music.sound = on; save();
+}
+function piecesOn(on) {
+  if (!ensureMusic()) return;
+  const wasOn = music.on;
   S.music.on = on; save();
-  if (on) { const st = music.state(); toast(st.kind === 'piece' ? `♪ „${st.title}“` : '♪ Schiffsbrummen', 2500); }
+  music.setPieces(on);
+  // Musik-Knopf bei ausgeschaltetem Ton: Ton an und gleich ein Stück
+  if (on && !wasOn) { soundOn(true); if (music.state().kind !== 'piece') music.startPiece(); }
+  if (on) { const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); }
 }
 function bindMusic() {
-  const toggle = () => musicOn(!(music && music.on));
+  $('btnSound').onclick = () => soundOn(!(music && music.on));
+  const toggle = () => piecesOn(!(music && music.on && S.music.on));
   $('btnMusic').onclick = toggle; $('musToggle').onclick = toggle;
   $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); };
   $('musMode').value = S.music.mode;
-  $('musMode').onchange = e => { S.music.mode = e.target.value; save(); if (music) music.setMode(S.music.mode); musicState(music ? music.state() : { on: false }); };
+  $('musMode').onchange = e => { S.music.mode = e.target.value; save(); if (music) music.setMode(S.music.mode); };
   const vo = () => { $('musVolOut').textContent = Math.round(S.music.vol * 100) + ' %'; };
   $('musVol').value = S.music.vol; vo();
   $('musVol').oninput = e => { S.music.vol = +e.target.value; vo(); if (music) music.setVolume(S.music.vol); };
   $('musVol').onchange = save;
   musicState({ on: false });
-  // War die Musik zuletzt an, startet sie mit der ersten Bedienung wieder (Browser erlauben Ton erst danach).
-  if (S.music.on) {
+  // Ist der Ton an, startet er mit der ersten Bedienung (Browser erlauben Ton erst danach).
+  if (S.music.sound) {
     const off = () => { removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true); };
-    const go = e => { off(); if (e.target.closest && e.target.closest('#btnMusic,#musToggle')) return; if (!(music && music.on)) musicOn(true); };
+    const go = e => { off(); if (e.target.closest && e.target.closest('#btnSound,#btnMusic,#musToggle')) return; if (!(music && music.on)) soundOn(true); };
     addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
   }
 }

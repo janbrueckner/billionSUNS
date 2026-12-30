@@ -42,7 +42,7 @@ svg{width:20px;height:20px;fill:currentColor;flex:none}
 
 /* Kopfzeile */
 #top{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;align-items:center;
-  padding:calc(var(--safe-t) + 6px) calc(var(--safe-r) + 8px) 6px calc(var(--safe-l) + 8px);z-index:5;
+  padding:calc(var(--safe-t) + 6px) calc(var(--safe-r) + 50px) 6px calc(var(--safe-l) + 8px);z-index:5;
   background:linear-gradient(rgba(2,6,11,.75),rgba(2,6,11,0));transition:transform .25s,opacity .25s}
 .chip{display:flex;gap:6px;align-items:center;background:var(--panel);white-space:nowrap;max-width:38vw;min-height:36px;padding:6px 10px;
   font-family:var(--mono);font-size:12px;letter-spacing:.02em;text-transform:none}
@@ -410,3 +410,11 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 /* Querformat: Kopfleiste beginnt rechts der Seitenleiste, damit sich beide nicht überdecken */
 @media (max-height:500px) and (orientation:landscape){#top{padding-left:calc(var(--safe-l) + var(--dockw) + 2px)}}
 @media (max-height:500px){#cosInfo,#solInfo,#orInfo{max-height:24vh}.fold:not(.open) .solHead span{display:none}}
+
+/* Ton an/aus: immer oben rechts, klein; in den 3D-Ansichten links neben dem Schließen-Kreuz */
+#btnSound{position:fixed;z-index:19;top:calc(var(--safe-t) + 6px);right:calc(var(--safe-r) + 8px);width:36px;height:36px;min-height:0;padding:0;
+  display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--accent);opacity:.85}
+#btnSound svg{width:18px;height:18px;fill:currentColor}
+#btnSound.off{color:var(--muted,#7d93a0);opacity:.7}
+body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope:not([hidden])) #btnSound{top:calc(var(--safe-t) + 8px);right:54px}
+#orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
