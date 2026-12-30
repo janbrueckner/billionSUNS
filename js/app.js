@@ -1,6 +1,6 @@
 import { Frame, PLANETS, moonInfo, riseSet, observeWindow, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
 import { SkyView, DSO_DE } from './sky.js';
-import { describe, wikiLink, moonWiki, BODY_TEXT, MOON_TEXT } from './texts.js';
+import { describe, wikiLink, moonWiki, wikiUrl, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
 import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 import { minorPositions } from './minor.js';
@@ -8,7 +8,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.8.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -137,7 +137,7 @@ function bindSky() {
     const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
-    if (e.key === 'Escape') { if (!$('orrery').hidden) return closeOrrery(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
+    if (e.key === 'Escape') { if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
 }
 let minFov = 0.05;
@@ -393,7 +393,6 @@ function showInfo() {
   $('infoFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('btnInfo3D').hidden = !(o.kind === 'body' && hasModel(o.id));
   $('infoText').textContent = describe(o, conObj ? conObj.de : '');
-  $('btnWiki').href = wikiLink(o);
   loadGallery(o);
 }
 
@@ -499,7 +498,7 @@ function syncTimeInputs() {
 function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
 
 function bindUI() {
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'orrery') return closeOrrery(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'orrery') return closeOrrery(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
   $('btnLoc').onclick = () => locate(false);
   $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
@@ -524,6 +523,9 @@ function bindUI() {
   $('btnScope').onclick = () => openScope(selected);
   $('btnInfoScope').onclick = () => openScope(selected);
   $('btnInfo3D').onclick = () => selected && openOrrery(selected.ref.id);
+  $('btnWiki').onclick = () => selected && openWiki(wikiLink(selected), true);
+  $('wikiBack').onclick = () => { wikiHist.pop(); const q = wikiHist.pop(); if (q) openWiki(q, false); };
+  document.addEventListener('click', e => { const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, false); } });
   bindOrrery();
   $('freezeChip').onclick = () => setFrozen(false);
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
@@ -555,6 +557,32 @@ function setInfoExpanded(on) {
   $('info').classList.toggle('peek', !on); $('infoMore').textContent = on ? 'Weniger ▴' : 'Mehr ▾';
   $('infoMore').setAttribute('aria-expanded', on); if (!on) $('info').scrollTop = 0;
 }
+
+// ---------- Wikipedia-Leser ----------
+let wikiHist = [], wikiTok = 0;
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+async function openWiki(q, fresh) {
+  if (fresh) wikiHist = [];
+  const tok = ++wikiTok, body = $('wikiBody');
+  $('wiki').hidden = false; $('wikiTitle').textContent = q;
+  body.innerHTML = '<p class="muted"><span class="spin"></span> Lade Wikipedia …</p>'; $('wikiFoot').textContent = '';
+  try {
+    const { fetchArticle } = await import('./wiki.js');
+    const a = await fetchArticle(q);
+    if (tok !== wikiTok) return;
+    if (wikiHist[wikiHist.length - 1] !== a.title) wikiHist.push(a.title);
+    $('wikiBack').hidden = wikiHist.length < 2;
+    $('wikiTitle').textContent = a.title;
+    body.innerHTML = ''; body.appendChild(a.node); body.scrollTop = 0;
+    const url = wikiUrl(a.title);
+    $('wikiFoot').innerHTML = `Text aus der Wikipedia, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · ` +
+      (standalone() ? `<span class="mono">${esc(url.replace('https://', ''))}</span>` : `<a href="${esc(url)}" target="_blank" rel="noopener">Original</a>`);
+  } catch (e) {
+    if (tok !== wikiTok) return;
+    body.innerHTML = `<p>Wikipedia ist gerade nicht erreichbar${navigator.onLine === false ? ' (offline)' : ''}. Bitte später noch einmal versuchen.</p>`;
+  }
+}
+function closeWiki() { $('wiki').hidden = true; wikiTok++; wikiHist = []; }
 
 // ---------- 3D-Modell (Planet + Monde) ----------
 const MODEL_IDS = new Set(['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'minor:1']);
@@ -634,13 +662,13 @@ function renderOrInfo() {
   const f = s.focus && moons.find(m => m.name === s.focus);
   const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p>${esc(MOON_TEXT[f.name] || '')}</p>
       <p class="muted small">Durchmesser ${Math.round(f.r * 2).toLocaleString('de-DE')} km · Umlauf ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + ' Tage'} · Abstand ${Math.round(f.distR * def.r).toLocaleString('de-DE')} km · ${st(f)}
-      · <a href="${moonWiki(f.name)}" target="_blank" rel="noopener">Wikipedia ↗</a></p></div>` : '';
+      · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p></div>` : '';
   const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
   const anyApprox = s.moonList.some(m => m.approx);
   $('orInfo').innerHTML =
     `<div class="orObs"><span class="k">Beobachtbar</span> <b>${esc(obsT || '–')}</b><br><span class="muted">${esc(riseT)}</span></div>` +
     (chips ? `<div class="orMoons">${chips}</div>` : '') + focusHtml +
-    `<p class="orText">${esc(BODY_TEXT[s.id] || '')} <a href="${wikiLink({ kind: 'body', id: s.id, label: def.de })}" target="_blank" rel="noopener">Wikipedia ↗</a></p>` +
+    `<p class="orText">${esc(BODY_TEXT[s.id] || '')} <a data-wiki="${esc(wikiLink({ kind: 'body', id: s.id, label: def.de }))}" role="link">Wikipedia</a></p>` +
     `<p class="muted small">Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
     (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
       ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +

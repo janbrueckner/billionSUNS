@@ -261,7 +261,7 @@ body.frozen #freezeFrame{display:block}
 .orMoons span{flex:none}
 #orInfo p{margin:2px 0 0;font-size:11px;line-height:1.4}
 /* v1.8: Infotext, Wikipedia, 3D-Menü */
-a.btn{display:inline-flex;align-items:center;background:rgba(70,214,230,.06);border:1px solid var(--line);border-radius:2px;padding:8px 12px;min-height:40px;
+a.btn-unused{display:inline-flex;align-items:center;background:rgba(70,214,230,.06);border:1px solid var(--line);border-radius:2px;padding:8px 12px;min-height:40px;
   text-transform:uppercase;letter-spacing:.1em;font-size:13px;font-weight:500;color:var(--ink);text-decoration:none;box-sizing:border-box}
 a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #info.peek a.btn{min-height:32px;padding:4px 10px;font-size:11px}
@@ -288,3 +288,34 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .orFocus p{margin:2px 0;font-size:13px;line-height:1.4}
 .orText{font-size:13px;line-height:1.45;margin:4px 0}
 #orInfo a,#infoText a{color:var(--accent)}
+
+/* Wikipedia-Leser */
+#wiki{z-index:12;background:var(--bg,#02060b)}
+#wikiBack{min-height:34px;width:40px;padding:0;font-size:20px;line-height:1}
+#wikiBody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px calc(var(--safe-r) + 16px) 20px calc(var(--safe-l) + 16px);
+  font-size:16px;line-height:1.55;color:var(--ink)}
+#wikiBody>div{max-width:760px;margin:0 auto}
+#wikiBody p{margin:0 0 .8em}
+#wikiBody h2,#wikiBody h3,#wikiBody h4{font-family:var(--cond);font-weight:600;letter-spacing:.06em;color:var(--accent);margin:1.4em 0 .4em;line-height:1.2}
+#wikiBody h2{font-size:21px;text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:4px}
+#wikiBody h3{font-size:18px}
+#wikiBody ul,#wikiBody ol{padding-left:1.3em;margin:0 0 .8em}
+#wikiBody img{max-width:100%;height:auto;vertical-align:middle}
+#wikiBody figure,#wikiBody .thumb,#wikiBody .thumbinner{margin:12px 0;max-width:100%!important;width:auto!important;float:none}
+#wikiBody figcaption,#wikiBody .thumbcaption{font-size:13px;color:var(--muted);margin-top:4px}
+#wikiBody .wtable{overflow-x:auto;margin:10px 0;max-width:100%}
+#wikiBody table{border-collapse:collapse;font-size:13px;min-width:0}
+#wikiBody table.infobox,#wikiBody .wtable:first-of-type table{width:100%}
+#wikiBody th,#wikiBody td{border:1px solid rgba(70,214,230,.16);padding:4px 6px;vertical-align:top;text-align:left}
+#wikiBody th{background:rgba(70,214,230,.07);font-weight:500}
+#wikiBody [data-wiki]{color:var(--accent);cursor:pointer;text-decoration:none;border-bottom:1px dotted rgba(70,214,230,.5)}
+#wikiBody .hatnote,#wikiBody .sieheauch,#wikiBody .dablink{font-size:13px;color:var(--muted);font-style:italic}
+#wikiBody .mw-heading{margin:0}
+#wikiFoot{margin:0;padding:8px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 16px);font-size:11px;color:var(--muted);
+  background:var(--panel);border-top:1px solid var(--line)}
+#wikiFoot a{color:var(--accent)}
+[data-wiki][role=link]{cursor:pointer}
+#orInfo [data-wiki]{color:var(--accent);text-decoration:underline}
+#wikiBody table figcaption{display:none}
+#wikiBody th img,#wikiBody td img{margin:0 auto;display:block}
+#wikiBody th a img,#wikiBody th span img{display:inline-block}

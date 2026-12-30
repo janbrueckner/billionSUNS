@@ -56,14 +56,15 @@ export const GALILEAN_PERIOD = { Io: 1.769138, Europa: 3.551181, Ganymed: 7.1545
 
 const WIKI_BODY = {
   Sun: 'Sonne', Moon: 'Mond', Mercury: 'Merkur (Planet)', Venus: 'Venus (Planet)', Mars: 'Mars (Planet)', Jupiter: 'Jupiter (Planet)',
-  Saturn: 'Saturn (Planet)', Uranus: 'Uranus (Planet)', Neptune: 'Neptun (Planet)', Pluto: 'Pluto (Zwergplanet)',
+  Saturn: 'Saturn (Planet)', Uranus: 'Uranus (Planet)', Neptune: 'Neptun (Planet)', Pluto: 'Pluto',
   'minor:1': '(1) Ceres', 'minor:136199': '(136199) Eris', 'minor:136108': '(136108) Haumea', 'minor:136472': '(136472) Makemake',
   'minor:90377': '(90377) Sedna', 'minor:50000': '(50000) Quaoar', 'minor:225088': '(225088) Gonggong', 'minor:90482': '(90482) Orcus',
   'minor:486958': '(486958) Arrokoth', 'minor:1I': '1I/ʻOumuamua', 'minor:2I': '2I/Borisov', 'minor:3I': '3I/ATLAS',
 };
-// „go" springt direkt zum Artikel, sonst landet man bei den Suchtreffern
-const wiki = q => `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}&go=Artikel`;
-export const moonWiki = name => wiki(`${name} (Mond)`);
+// Suchbegriff bzw. Artikelname; der Leser in wiki.js fällt auf die Volltextsuche zurück
+const wiki = q => q;
+export const moonWiki = name => `${name} (Mond)`;
+export const wikiUrl = title => 'https://de.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
 
 export function wikiLink(o) {
   if (o.kind === 'body') return wiki(WIKI_BODY[o.id] || o.label);
