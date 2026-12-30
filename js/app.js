@@ -6,7 +6,7 @@ import { minorPositions } from './minor.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.4.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -98,7 +98,7 @@ function bindSky() {
   window.addEventListener('resize', () => { sky.resize(); dirty = true; });
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, moved: false };
+    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, basis: sky.basis, moved: false };
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), fov: sky.view.fov }; drag = null; }
   });
   cv.addEventListener('pointermove', e => {
@@ -113,6 +113,10 @@ function bindSky() {
         sky.view.az = ((drag.az - dx * k) % 360 + 360) % 360;
         sky.view.alt = Math.max(-89, Math.min(89, drag.alt + dy * k));
         dirty = true;
+      } else if (drag.moved && arOn && frozen && drag.basis) {
+        // Fixiertes Bild frei verschieben: Blickrichtung um Bildschirmachsen drehen
+        const k = sky.view.fov / Math.min(sky.W, sky.H) * Math.PI / 180;
+        sky.basis = panBasis(drag.basis, dx * k, dy * k); dirty = true;
       }
     }
   });
@@ -144,6 +148,16 @@ function setFov(f) {
 const fmtMag = fov => { const m = 60 / fov; return (m < 10 ? fmtNum(m, 1) : Math.round(m).toLocaleString('de-DE')) + '×'; };
 const fmtFov = f => f >= 1 ? fmtNum(f, f < 10 ? 1 : 0) + '°' : f * 60 >= 1 ? fmtNum(f * 60, f * 60 < 10 ? 1 : 0) + '′' : Math.round(f * 3600) + '″';
 
+function panBasis({ f, r, u }, a, b) {
+  const mix = (p, q, c, s) => p.map((x, i) => x * c + q[i] * s);
+  // waagerecht: Bild folgt dem Finger
+  const ca = Math.cos(a), sa = Math.sin(a);
+  let f1 = mix(f, r, ca, -sa), r1 = mix(r, f, ca, sa);
+  // senkrecht
+  const cb = Math.cos(b), sb = Math.sin(b);
+  const f2 = mix(f1, u, cb, sb), u2 = mix(u, f1, cb, -sb);
+  return { f: f2, r: r1, u: u2 };
+}
 // ---------- Fixieren per Antippen (AR) ----------
 let frozen = false;
 function setFrozen(on) {
