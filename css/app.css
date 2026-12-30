@@ -367,7 +367,18 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 
 /* v1.10: Kosmos */
 #cosStage{background:#010307}
-#cosInfo{max-height:34vh;overflow:auto}
+#cosInfo{max-height:30vh;overflow:auto}
+/* Kompakt (Standard): Name, Typ und eine Zeile Kennzahlen; „Mehr“ klappt Text und Quellen auf */
+.cosHead{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cosHead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cosMore{flex:none;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);border:1px solid var(--line);padding:3px 8px;border-radius:3px}
+#cosInfo:not(.open) .cosBody{display:none}
+#cosInfo:not(.open) .solFacts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:16px;margin:2px 0 0;scrollbar-width:none}
+#cosInfo:not(.open) .solFacts::-webkit-scrollbar{display:none}
+#cosInfo:not(.open) .solFacts div{flex:none;flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap}
+#cosInfo:not(.open) .solFacts div:nth-child(n+4){display:none}
+#cosInfo:not(.open) .solHead{margin:2px 0}
+#cosInfo:not(.open) .solHead h4{font-size:15px;white-space:nowrap}
 .clab span{font-size:10.5px}
 .clab.group span,.clab.cluster span,.clab.scl span,.clab.web span,.clab.univ span,.clab.region span{letter-spacing:.14em;text-transform:uppercase;font:500 10px var(--cond)}
 .clab.scl,.clab.univ{font-size:11px}
@@ -377,4 +388,4 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #cosLabels.nonames .olabel:not(.focus) span{display:none}
 .sring{position:absolute;left:0;top:0;font:9.5px var(--mono);color:rgba(70,214,230,.6);letter-spacing:.08em;white-space:nowrap;margin:-14px 0 0 4px;text-shadow:0 1px 2px #000}
 @media (max-height:430px){#dock button{width:38px;height:38px}#dock{gap:3px}}
-@media (max-height:500px){#cosInfo,#solInfo{max-height:24vh}}
+@media (max-height:500px){#cosInfo,#solInfo{max-height:24vh}#cosInfo:not(.open) .solHead span{display:none}}

@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.10.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -956,12 +956,11 @@ function renderCosInfo(o) {
     : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'
     : 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025); Größen aus Wikipedia-Winkelmaßen. Leuchtflecke zeigen die ungefähre Ausdehnung.';
-  $('cosInfo').innerHTML = `<div class="solHead"><h4>${esc(o.name)}</h4><span>${esc(type)}</span></div>` +
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="Am Himmel zeigen">Himmel</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
-    `<p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
-    (dso ? `<div class="solActs"><button data-ca="sky" data-dso="${esc(dso.id)}">Am Himmel zeigen · ${esc(dso.id)}</button></div>` : '') +
-    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p>`;
-  $('cosInfo').dataset.id = o.id;
+    `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
+    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p></div>`;
+  $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }
 function bindCosmos() {
   $('cosChips').onclick = e => { const b = e.target.closest('[data-cf]'); if (b && cosmos) cosmos.focus(b.dataset.cf); };
@@ -969,7 +968,8 @@ function bindCosmos() {
   $('cosHost').addEventListener('pointerdown', () => { $('cosMenu').hidden = true; });
   $('cosMenu').onchange = e => { const k = e.target.dataset.co; if (!k) return; S.cos = { ...S.cos, [k]: e.target.checked }; save(); cosmos && cosmos.setOpts(S.cos); };
   $('cosInfo').onclick = e => {
-    const a = e.target.closest('[data-ca]'); if (!a) return;
+    const a = e.target.closest('[data-ca]');
+    if (!a) { if (e.target.closest('[data-ci]')) { S.cos = { ...S.cos, infoOpen: !S.cos.infoOpen }; save(); renderCosInfo(cosmos && cosmos.byId.get($('cosInfo').dataset.id)); $('cosInfo').scrollTop = 0; } return; }
     if (a.dataset.ca === 'sky') { closeCosmos(); select({ kind: 'dso', id: a.dataset.dso }, true); }
   };
 }

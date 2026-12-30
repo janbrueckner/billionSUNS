@@ -423,8 +423,9 @@ export class CosmosView {
     }
     // Beschriftungen: Fokus zuerst, dann nach Bedeutung, ohne Überlappung
     const placed = []; let nGc = 0;
-    for (const o of this.order) {
-      const s = o.scr, foc = o.id === this.focusId;
+    const fo = this.byId.get(this.focusId), seq = fo ? [fo, ...this.order.filter(x => x !== fo)] : this.order;   // Fokus zuerst
+    for (const o of seq) {
+      const s = o.scr, foc = o === fo;
       let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42));
       if (show && !foc) {
         if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
