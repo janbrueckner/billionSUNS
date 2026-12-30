@@ -2,6 +2,7 @@
 
 export const BODY_TEXT = {
   Sun: 'Unser Stern: eine Kugel aus heißem Plasma, rund 109-mal so groß wie die Erde, mit etwa 99,8 % der Masse des Sonnensystems. Nie ohne geprüften Sonnenfilter direkt hineinsehen – auch nicht mit Fernglas oder Teleskop.',
+  Earth: 'Unser Heimatplanet, der dritte von der Sonne und der einzige bekannte Ort mit Leben. Rund 71 % der Oberfläche sind von Ozeanen bedeckt; ein Umlauf um die Sonne dauert ein Jahr.',
   Moon: 'Der einzige natürliche Begleiter der Erde, im Mittel 384.400 km entfernt. Durch die gebundene Rotation zeigt er uns immer dieselbe Seite; Krater und die dunklen Mare-Ebenen sieht man schon im Fernglas. Am eindrucksvollsten ist die Schattengrenze zwischen Tag und Nacht.',
   Mercury: 'Der kleinste und sonnennächste Planet, ein Umlauf dauert 88 Tage. Am Himmel entfernt er sich nie mehr als etwa 28° von der Sonne – daher nur kurz in der Abend- oder Morgendämmerung tief am Horizont zu sehen.',
   Venus: 'Fast so groß wie die Erde, aber unter einer dichten Kohlendioxid-Atmosphäre mit Schwefelsäurewolken verborgen; am Boden herrschen rund 460 °C. Nach Sonne und Mond das hellste Objekt am Himmel. Im Fernglas oder Teleskop zeigt sie Phasen wie der Mond.',
@@ -55,7 +56,7 @@ export const MOON_TEXT = {
 export const GALILEAN_PERIOD = { Io: 1.769138, Europa: 3.551181, Ganymed: 7.154553, Kallisto: 16.689017 };
 
 const WIKI_BODY = {
-  Sun: 'Sonne', Moon: 'Mond', Mercury: 'Merkur (Planet)', Venus: 'Venus (Planet)', Mars: 'Mars (Planet)', Jupiter: 'Jupiter (Planet)',
+  Sun: 'Sonne', Earth: 'Erde', Moon: 'Mond', Mercury: 'Merkur (Planet)', Venus: 'Venus (Planet)', Mars: 'Mars (Planet)', Jupiter: 'Jupiter (Planet)',
   Saturn: 'Saturn (Planet)', Uranus: 'Uranus (Planet)', Neptune: 'Neptun (Planet)', Pluto: 'Pluto',
   'minor:1': '(1) Ceres', 'minor:136199': '(136199) Eris', 'minor:136108': '(136108) Haumea', 'minor:136472': '(136472) Makemake',
   'minor:90377': '(90377) Sedna', 'minor:50000': '(50000) Quaoar', 'minor:225088': '(225088) Gonggong', 'minor:90482': '(90482) Orcus',

@@ -19,11 +19,12 @@ export const BODIES = {
   Uranus: { de: 'Uranus', r: 25559, rp: 24973, pole: () => [257.311, -15.175], W: [203.81, -501.1600928], proc: 'uranus', rings: 'uranus', map: 'schematisch' },
   Neptune: { de: 'Neptun', r: 24764, rp: 24341, pole: (T) => { const N = (357.85 + 52.316 * T) * D2R; return [299.36 + 0.70 * Math.sin(N), 43.46 - 0.51 * Math.cos(N)]; }, W: [249.978, 541.1397757], tex: 'neptune', map: 'Voyager 2' },
   Pluto: { de: 'Pluto', r: 1188.3, pole: () => [132.993, -6.163], W: [302.695, 56.3625225], tex: 'pluto', map: 'New Horizons' },
+  Earth: { de: 'Erde', r: 6378.137, rp: 6356.752, pole: (T) => [0.00 - 0.641 * T, 90.00 - 0.557 * T], W: [190.147, 360.9856235], tex: 'earth', map: 'NASA Blue Marble' },
   Moon: { de: 'Mond', r: 1737.4, pole: (T) => [269.9949 + 0.0031 * T, 66.5392 + 0.0130 * T], W: [38.3213, 13.17635815], tex: 'moon', map: 'LRO WAC' },
   'minor:1': { de: 'Ceres', r: 482.1, rp: 445.9, pole: () => [291.418, 66.764], W: [170.650, 952.1532635], tex: 'ceres', map: 'Dawn FC', helio: true },
 };
-const MOON_TEX = { Io: 'io', Europa: 'europa', Ganymed: 'ganymede', Kallisto: 'callisto', Enceladus: 'enceladus' };
-const MOON_COLOR = { Titan: '#d9a35b', Phobos: '#7a6a5c', Deimos: '#8a7a6a', Charon: '#9b9690', Triton: '#cfc4bd', Iapetus: '#b9ab94', Hyperion: '#bfae98' };
+export const MOON_TEX = { Io: 'io', Europa: 'europa', Ganymed: 'ganymede', Kallisto: 'callisto', Enceladus: 'enceladus' };
+export const MOON_COLOR = { Titan: '#d9a35b', Phobos: '#7a6a5c', Deimos: '#8a7a6a', Charon: '#9b9690', Triton: '#cfc4bd', Iapetus: '#b9ab94', Hyperion: '#bfae98' };
 const GALILEAN = [['io', 'Io', 1821.6], ['europa', 'Europa', 1560.8], ['ganymede', 'Ganymed', 2634.1], ['callisto', 'Kallisto', 2410.3]];
 
 export const has3D = id => !!BODIES[id];
@@ -77,7 +78,7 @@ function segICRF(planet, s, jd) {
   const P = moonModel(s.slice(1, 11), jd, s[0]), R = poleRows(...POLE_FIT[planet]);
   return [0, 1, 2].map(i => R[0][i] * P[0] + R[1][i] * P[1] + R[2][i] * P[2]);
 }
-const GAL_P = { io: 1.769138, europa: 3.551181, ganymede: 7.154553, callisto: 16.689017 };
+export const GAL_P = { io: 1.769138, europa: 3.551181, ganymede: 7.154553, callisto: 16.689017 };
 // Eine volle Umlaufbahn um die aktuelle Zeit herum (km, ICRF)
 export function moonOrbit(planet, name, time, N = 200) {
   const pts = [];
@@ -94,7 +95,7 @@ export function moonOrbit(planet, name, time, N = 200) {
 }
 
 // Körperfeste Achsen im ICRF
-function bodyAxes(def, time) {
+export function bodyAxes(def, time) {
   const d = time.tt, T = d / 36525;
   const [ra, dec] = def.pole(T), [x0, y0, Z] = poleRows(ra, dec);
   void x0; void y0;
@@ -105,15 +106,15 @@ function bodyAxes(def, time) {
   const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
   return { X, Y, Z };
 }
-const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+export const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
 
 // ---------- Texturen ----------
 const texLoader = new THREE.TextureLoader(), texCache = {};
-function mapTex(name) {
+export function mapTex(name) {
   if (!texCache[name]) { const t = texLoader.load(`data/tex/${name}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache[name] = t; }
   return texCache[name];
 }
-function procTex(kind) {
+export function procTex(kind) {
   if (texCache['p_' + kind]) return texCache['p_' + kind];
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
   const bands = {
@@ -136,7 +137,7 @@ function ringTex(kind) {
   for (const [a, b, al, col] of prof.z) { g.globalAlpha = al; g.fillStyle = col; g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), 4); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { t, rin: prof.rin, rout: prof.rout };
 }
-function ringMesh(kind, R) {
+export function ringMesh(kind, R) {
   const { t, rin, rout } = ringTex(kind);
   const geo = new THREE.RingGeometry(rin / R, rout / R, 256, 1);
   const pos = geo.attributes.position, uv = geo.attributes.uv;
@@ -187,7 +188,7 @@ export class SystemScene {
       const on = this.focus === m.name;
       const mat = new LineMaterial({ color: on ? 0xffb547 : 0x46d6e6, linewidth: on ? 2.4 : 1.4, transparent: true, opacity: on ? 1 : 0.6, depthWrite: false });
       const line = new Line2(new LineGeometry().setPositions(flat), mat); line.computeLineDistances();
-      g.add(line);
+      line.userData.moon = m.name; g.add(line);
     }
     this.orbitExt = { earth: ext.sort((a, b) => a - b), pole: ext3 };
   }
@@ -253,22 +254,51 @@ export class SystemScene {
   setBoost(b) { this.boost = b; }
 }
 
+// ---------- Bedienung (gemeinsam für Planeten- und Sonnensystemansicht) ----------
+// OrbitControls merkt sich die Drehachse beim Erzeugen; hier wird sie nachträglich gesetzt.
+export function setOrbitUp(controls, up) {
+  controls.object.up.copy(up).normalize();
+  controls._quat.setFromUnitVectors(controls.object.up, new THREE.Vector3(0, 1, 0));
+  controls._quatInverse.copy(controls._quat).invert();
+}
+export const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+export function slerpDir(a, b, e) {
+  const q = new THREE.Quaternion().setFromUnitVectors(a, b);
+  return a.clone().applyQuaternion(new THREE.Quaternion().slerp(q, e)).normalize();
+}
+// Tippen (ohne Ziehen) und Doppeltippen erkennen, ohne die Dreh-/Zoomgesten zu stören
+export function bindTap(el, onTap) {
+  const down = new Map(); let multi = false;
+  el.addEventListener('pointerdown', e => { down.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (down.size > 1) multi = true; });
+  const up = e => {
+    const d = down.get(e.pointerId); down.delete(e.pointerId);
+    if (!d) return;
+    const wasMulti = multi; if (!down.size) multi = false;
+    if (wasMulti || e.type === 'pointercancel') return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 450) return;
+    const r = el.getBoundingClientRect(); onTap(e.clientX - r.left, e.clientY - r.top);
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+
 // ---------- Interaktive Ansicht ----------
 export class Orrery {
   constructor(host, labels) {
     this.host = host; this.labelsEl = labels;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, logarithmicDepthBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0x02060b, 1);
     host.appendChild(this.renderer.domElement);
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 5000);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true; this.controls.dampingFactor = 0.08; this.controls.minDistance = 1.3; this.controls.maxDistance = 2000;
-    this.controls.addEventListener('start', () => { this.userMoved = true; });
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.001, 6000);
+    const c = this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    Object.assign(c, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.75, zoomSpeed: 1.15, enablePan: false, minDistance: 1.25, maxDistance: 2000 });
+    c.addEventListener('start', () => { this.userMoved = true; if (this.fly) this.fly.dir1 = null; });
+    bindTap(this.renderer.domElement, (x, y) => this.tap(x, y));
     this.onResize = () => this.resize(); window.addEventListener('resize', this.onResize);
     // Größe der Bühne ändert sich mit dem Infotext darunter: Zeichenfläche immer mitführen
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
-    this.running = false; this.viewKind = 'earth'; this.userMoved = false; this.resize();
+    this.running = false; this.viewKind = 'earth'; this.userMoved = false; this.fly = null; this.follow = null; this.scr = new Map(); this.lastEmpty = 0;
+    this.resize();
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
@@ -277,57 +307,131 @@ export class Orrery {
     this.w = w; this.h = h;
     this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    if (this.sys && !this.userMoved) this.view(this.viewKind);
+    if (this.sys && !this.userMoved && !this.fly && !this.follow) this.view(this.viewKind, true);
   }
   show(sys, keepView) {
-    this.labelsEl.innerHTML = '';
-    this.sys = sys; this.labels = new Map();
-    for (const m of sys.moonList) {
-      const el = document.createElement('div'); el.className = 'olabel' + (sys.focus === m.name ? ' focus' : ''); el.innerHTML = `<i></i><span>${m.name}</span>`;
-      el.onclick = () => this.onPick && this.onPick(m.name);
-      this.labelsEl.appendChild(el); this.labels.set(m.name, el);
+    const fresh = this.sys !== sys, names = sys.moonList.map(m => m.name).join('|');
+    this.sys = sys;
+    if (fresh || names !== this.names || !this.labels) {
+      // nur bei neuem System neu aufbauen (sonst flackert die Markierung beim Zeitregler)
+      this.labelsEl.innerHTML = ''; this.labels = new Map();
+      for (const m of sys.moonList) {
+        const el = document.createElement('div'); el.className = 'olabel'; el.innerHTML = `<i></i><span>${m.name}</span>`;
+        this.labelsEl.appendChild(el); this.labels.set(m.name, el);
+      }
+      this.lw = new Map([...this.labels].map(([n, el]) => [n, el.querySelector('span').offsetWidth + 22]));
+      this.names = names;
     }
-    this.lw = new Map([...this.labels].map(([n, el]) => [n, el.offsetWidth]));
+    for (const [n, el] of this.labels) el.classList.toggle('focus', sys.focus === n);
     // Reihenfolge für Namenskollisionen: gewählter Mond, dann große vor kleinen
     this.order = [...sys.moonList].sort((a, b) => (b.name === sys.focus) - (a.name === sys.focus) || b.r - a.r).map(m => m.name);
-    if (!keepView) this.view('earth');
+    if (fresh) {
+      // Drehachse = Pol des Planeten: waagerechtes Wischen dreht um die Achse, senkrechtes kippt
+      setOrbitUp(this.controls, v3(sys.axes.Z));
+      this.follow = null; this.fly = null; this.controls.minDistance = 1.25;
+    }
+    if (!keepView) this.view('earth', true);
     if (!this.running) { this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
   }
-  view(kind) {
+  // Kamera-Richtung und Abstand der drei festen Ansichten
+  viewPose(kind) {
+    const s = this.sys, fovR = this.camera.fov * D2R / 2, fit = Math.min(1, this.camera.aspect);
+    const toEarth = v3(s.gdir || s.sunDir.map(x => -x)).negate().normalize(), Z = v3(s.axes.Z);
+    if (kind === 'pole') {
+      // von oben, leicht zur Erde gekippt: die Erde liegt unten im Bild
+      const perp = toEarth.clone().addScaledVector(Z, -toEarth.dot(Z)); if (perp.lengthSq() < 1e-8) perp.set(1, 0, 0);
+      return { dir: Z.clone().multiplyScalar(Math.cos(0.05)).addScaledVector(perp.normalize(), Math.sin(0.05)).normalize(), dist: s.extent / Math.tan(fovR) / fit * 1.05 };
+    }
+    if (kind === 'planet') return { dir: toEarth, dist: 4.5 / Math.tan(fovR) / fit / 1.9 };
+    return { dir: toEarth, dist: s.extentEarth / Math.tan(fovR) / fit * 1.05 };
+  }
+  view(kind, instant) {
     const s = this.sys; if (!s) return;
-    this.viewKind = kind; this.userMoved = false;
-    const fovR = this.camera.fov * D2R / 2, fit = Math.min(1, this.camera.aspect);
-    const dist = (kind === 'earth' ? s.extentEarth : s.extent) / Math.tan(fovR) / fit * 1.05;
-    if (kind === 'pole') { this.camera.up.set(0, 0, 1).copy(v3(s.axes.Y)); this.camera.position.copy(v3(s.axes.Z).multiplyScalar(dist)); }
-    else if (kind === 'planet') { const g = v3(s.gdir || [1, 0, 0]); this.camera.up.set(0, 0, 1); this.camera.position.copy(g.multiplyScalar(-4.5 / Math.tan(fovR) / fit / 1.9)); }
-    else { const g = v3(s.gdir || s.sunDir.map(x => -x)); this.camera.up.set(0, 0, 1); this.camera.position.copy(g.multiplyScalar(-dist)); }
-    this.controls.target.set(0, 0, 0); this.controls.update();
+    this.viewKind = kind; this.userMoved = false; this.follow = null; this.controls.minDistance = 1.25;
+    const { dir, dist } = this.viewPose(kind);
+    if (instant) { this.fly = null; this.controls.target.set(0, 0, 0); this.camera.position.copy(dir).multiplyScalar(dist); this.controls.update(); }
+    else this.flyTo(() => new THREE.Vector3(), dist, dir);
+  }
+  flyTo(goal, dist, dir, dur = 1000) {
+    const c = this.controls, cam = this.camera;
+    this.fly = { t0: performance.now(), dur, from: c.target.clone(), goal, d0: Math.max(1e-6, cam.position.distanceTo(c.target)), d1: dist,
+      dir0: cam.position.clone().sub(c.target).normalize(), dir1: dir ? dir.clone().normalize() : null };
+  }
+  moonWorld(name) { const m = this.sys && this.sys.moonList.find(x => x.name === name); return m ? m.p.clone() : new THREE.Vector3(); }
+  // Mond anfliegen und ihm folgen (auch beim Verschieben der Zeit)
+  focusMoon(name) {
+    const s = this.sys, m = s && s.moonList.find(x => x.name === name); if (!m) return;
+    const sr = (m.r / s.def.r) * s.boost, get = () => this.moonWorld(name);
+    this.controls.minDistance = sr * 1.3;
+    this.flyTo(get, Math.max(sr * 8, 0.002), null, 1200); this.follow = get; this.userMoved = true;
+  }
+  // zurück zum Planeten, Blickrichtung bleibt
+  focusPlanet() {
+    if (!this.sys) return;
+    this.follow = null; this.controls.minDistance = 1.25;
+    this.flyTo(() => new THREE.Vector3(), this.viewPose(this.viewKind).dist, null, 1000);
+  }
+  tap(x, y) {
+    if (!this.sys) return;
+    let best = null, bd = 1e9;
+    for (const [name, p] of this.scr) {
+      if (p.hidden) continue;
+      const d = Math.hypot(p.x - x, p.y - y) + (p.behind ? 12 : 0);
+      if (d < Math.max(26, p.pr + 6) && d < bd) { bd = d; best = name; }
+    }
+    if (best) { this.onPick && this.onPick(best); return; }
+    // Planetenscheibe getroffen?
+    const q = new THREE.Vector3().project(this.camera), dist = this.camera.position.length();
+    const pr = (1 / dist) / Math.tan(this.camera.fov * D2R / 2) * this.h / 2;
+    const px = (q.x + 1) / 2 * this.w, py = (1 - q.y) / 2 * this.h;
+    if (q.z < 1 && Math.hypot(px - x, py - y) < Math.max(pr, 20)) { this.onPick && this.onPick(null); return; }
+    const t = performance.now();
+    if (t - this.lastEmpty < 380) { this.lastEmpty = 0; this.onEmptyDouble && this.onEmptyDouble(); } else this.lastEmpty = t;
   }
   frame() {
-    const s = this.sys; this.controls.update();
-    this.renderer.render(s.scene, this.camera);
-    const w = this.renderer.domElement.clientWidth, h = this.renderer.domElement.clientHeight;
-    const camPos = this.camera.position, placed = [], byName = new Map(s.moonList.map(m => [m.name, m]));
+    const s = this.sys, c = this.controls, cam = this.camera;
+    if (this.fly) {
+      const f = this.fly, t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t), g = f.goal();
+      const tgt = f.from.clone().lerp(g, e), d = Math.exp(Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e);
+      const dir = f.dir1 ? slerpDir(f.dir0, f.dir1, e) : cam.position.clone().sub(c.target).normalize();
+      c.target.copy(tgt); cam.position.copy(tgt).addScaledVector(dir, d);
+      if (t >= 1) this.fly = null;
+    } else if (this.follow) {
+      const dl = this.follow().sub(c.target);
+      if (dl.lengthSq() > 0) { c.target.add(dl); cam.position.add(dl); }
+    }
+    c.update();
+    const dist = cam.position.distanceTo(c.target), near = Math.max(1e-6, dist * 0.004);
+    // Bahn des angeflogenen Mondes aus der Nähe ausblenden (liefe sonst als Strich durch die Kugel)
+    const fm = this.follow && s.focus && s.moonList.find(m => m.name === s.focus), fr = fm ? (fm.r / s.def.r) * s.boost : 0;
+    s.orbitGroup.children.forEach(l => { l.visible = !(fm && l.userData.moon === fm.name && dist < fr * 60); });
+    if (Math.abs(cam.near - near) > near * 0.2) { cam.near = near; cam.updateProjectionMatrix(); }
+    this.renderer.render(s.scene, cam);
+    const w = this.w || 1, h = this.h || 1, camPos = cam.position, placed = [], byName = new Map(s.moonList.map(m => [m.name, m]));
+    const kPx = 1 / Math.tan(cam.fov * D2R / 2) * h / 2;
     for (const name of this.order || []) {
       const m = byName.get(name), el = this.labels.get(name); if (!m || !el) continue;
-      const q = m.p.clone().project(this.camera);
-      if (q.z > 1) { el.hidden = true; continue; }
+      const q = m.p.clone().project(cam);
+      if (q.z > 1) { el.hidden = true; this.scr.set(name, { hidden: true }); continue; }
       const off = Math.abs(q.x) > 0.97 || Math.abs(q.y) > 0.93;
       if (off) { const k = Math.max(Math.abs(q.x) / 0.9, Math.abs(q.y) / 0.86); q.x /= k; q.y /= k; }
       el.classList.toggle('edge', off);
       // vom Planeten verdeckt?
       const toM = m.p.clone().sub(camPos), dM = toM.length(); toM.normalize();
       const tc = -camPos.dot(toM), closest = camPos.clone().add(toM.clone().multiplyScalar(tc)).length();
-      const hidden = tc > 0 && tc < dM && closest < 1;
-      el.hidden = false; el.classList.toggle('behind', hidden);
+      const behind = tc > 0 && tc < dM && closest < 1;
+      el.hidden = false; el.classList.toggle('behind', behind);
       const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h;
+      // Ring passt sich der sichtbaren Mondscheibe an
+      const pr = off ? 0 : ((m.r / s.def.r) * s.boost / dM) * kPx, ring = Math.min(240, Math.max(14, 2 * pr + 12));
+      el.style.setProperty('--d', ring.toFixed(1) + 'px');
       // Namen nicht übereinander schreiben: verdeckter Name wird ausgeblendet, der Kreis bleibt
-      const lw = this.lw.get(name) || this.labels.get(name).offsetWidth || 80;
-      const r = [x - 7, y - 9, x - 7 + lw, y + 9];
+      const lw = this.lw.get(name) || 80, r = [x - ring / 2, y - 9, x + ring / 2 + lw - 14, y + 9];
       const crowd = placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3]);
       el.classList.toggle('crowd', crowd);
       placed.push(crowd ? [x - 8, y - 8, x + 8, y + 8] : r);
       el.style.transform = `translate(${x}px,${y}px)`;
+      this.scr.set(name, { x, y, pr, behind, hidden: false });
     }
   }
   stop() { this.running = false; }

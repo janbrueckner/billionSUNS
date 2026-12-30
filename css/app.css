@@ -245,20 +245,21 @@ body.frozen #freezeFrame{display:block}
 
 /* 3D-Modell */
 #orrery .bar strong{font-size:14px}
-#orStage{flex:1;position:relative;overflow:hidden;background:var(--bg)}
-#orHost{position:absolute;inset:0;touch-action:none}
-#orHost canvas{display:block}
-#orLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.olabel{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;margin:-7px 0 0 -7px;font:500 11px var(--mono);color:var(--accent);white-space:nowrap;text-shadow:0 1px 2px #000}
-.olabel i{width:14px;height:14px;border:1px solid var(--accent);border-radius:50%;flex:none}
+#orStage,#solStage{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#solStage{background:#010409}
+#orHost,#solHost{position:absolute;inset:0;touch-action:none}
+#orHost canvas,#solHost canvas{display:block}
+#orLabels,#solLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.olabel{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;margin:calc(var(--d,14px) / -2) 0 0 calc(var(--d,14px) / -2);font:500 11px var(--mono);color:var(--accent);white-space:nowrap;text-shadow:0 1px 2px #000}
+.olabel i{width:var(--d,14px);height:var(--d,14px);border:1px solid var(--accent);border-radius:50%;flex:none;transition:border-color .2s}
 .olabel.behind{opacity:.3}
 .olabel.crowd span{display:none}
 .olabel.edge i{border-style:dashed}.olabel.edge span::after{content:" ›"}
 #orTools{position:absolute;top:8px;left:calc(var(--safe-l) + 8px);display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 16px)}
 #orTools button{background:var(--panel);min-height:32px;padding:4px 9px;font-size:11px}
-#orFoot{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px calc(var(--safe-b) + 6px)}
-#orFoot .row input{flex:1}
-#orFoot button{min-height:32px;padding:4px 8px;font-size:11px}
+#orFoot,#solFoot{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px calc(var(--safe-b) + 6px)}
+#orFoot .row input,#solFoot .row input{flex:1}
+#orFoot button,#solFoot button{min-height:32px;padding:4px 8px;font-size:11px}
 .mono{font:11px var(--mono);color:var(--muted);min-width:56px;text-align:right}
 .orMoons{display:flex;gap:4px 14px;overflow-x:auto;font:11px var(--mono);white-space:nowrap;padding:4px 0;scrollbar-width:none}
 .orMoons b{color:var(--accent);font-weight:500}
@@ -271,14 +272,15 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #info.peek a.btn{min-height:32px;padding:4px 10px;font-size:11px}
 #infoText{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--ink)}
 #info.peek #infoText{display:none}
-#orMenuBtn{position:absolute;top:8px;right:calc(var(--safe-r) + 8px);background:var(--panel);min-height:36px;width:40px;padding:0;font-size:16px}
-#orMenu.pop{position:absolute;z-index:3;top:52px;right:calc(var(--safe-r) + 8px);width:min(250px,calc(100% - 16px));background:var(--panel2);border:1px solid var(--line);
+#orMenuBtn,#solMenuBtn{position:absolute;top:8px;right:calc(var(--safe-r) + 8px);background:var(--panel);min-height:36px;width:40px;padding:0;font-size:16px}
+#orMenu.pop,#solMenu.pop{position:absolute;z-index:3;top:52px;right:calc(var(--safe-r) + 8px);width:min(250px,calc(100% - 16px));background:var(--panel2);border:1px solid var(--line);
   padding:4px 8px;clip-path:var(--cut);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-#orMenu .frow:first-child{border-top:0}
+#orMenu .frow:first-child,#solMenu .frow:first-child{border-top:0}
 #orTools{max-width:calc(100% - 70px)}
-.olabel{pointer-events:auto;cursor:pointer;padding:4px 0}
-.olabel.focus{color:var(--accent2)}.olabel.focus i{border-color:var(--accent2)}
+.olabel.focus{color:var(--accent2)}.olabel.focus i{border-color:var(--accent2);border-width:1.5px;box-shadow:0 0 10px rgba(255,181,71,.35);animation:lockon .45s ease-out}
+@keyframes lockon{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
 #orInfo{max-height:38vh;overflow:auto}
+#solInfo{max-height:34vh;overflow:auto}
 .orObs{font-size:13px;line-height:1.45;margin:4px 0}
 .orObs .k{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
 .orObs b{font-weight:500;color:var(--accent2)}
@@ -291,7 +293,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .orFocus h4{margin:0;font:600 14px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--accent2)}
 .orFocus p{margin:2px 0;font-size:13px;line-height:1.4}
 .orText{font-size:13px;line-height:1.45;margin:4px 0}
-#orInfo a,#infoText a{color:var(--accent)}
+#orInfo a,#infoText a,#solInfo a{color:var(--accent)}
 
 /* Wikipedia-Leser */
 #wiki{z-index:22;background:var(--bg,#02060b)}
@@ -319,7 +321,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
   background:var(--panel);border-top:1px solid var(--line)}
 #wikiFoot a{color:var(--accent)}
 [data-wiki][role=link]{cursor:pointer}
-#orInfo [data-wiki]{color:var(--accent);text-decoration:underline}
+#orInfo [data-wiki],#solInfo [data-wiki]{color:var(--accent);text-decoration:underline}
 #wikiBody table figcaption{display:none}
 #wikiBody th img,#wikiBody td img{margin:0 auto;display:block}
 #wikiBody th a img,#wikiBody th span img{display:inline-block}
@@ -337,3 +339,28 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #info h2{margin:0 150px 0 0;min-height:40px;display:flex;align-items:center}
 #info:not(.peek) h2{overflow-wrap:anywhere}
+
+/* v1.9: Sonnensystem */
+#solar .bar strong{font-size:14px}
+#solChips{position:absolute;top:8px;left:calc(var(--safe-l) + 8px);right:calc(var(--safe-r) + 58px);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+#solChips::-webkit-scrollbar{display:none}
+#solChips button{flex:none;background:var(--panel);min-height:32px;padding:4px 9px;font-size:11px}
+#solChips button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 10px rgba(255,181,71,.25)}
+#solChips .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
+#solHud{position:absolute;left:calc(var(--safe-l) + 10px);bottom:8px;font:10px/1.5 var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase;pointer-events:none;text-shadow:0 1px 2px #000}
+#solHud b{color:var(--accent2);font-weight:500}
+.slabel{color:var(--c)}.slabel i{border-color:var(--c)}
+.slabel.moon{font-size:10px;opacity:.9}
+.slabel.sun{color:#ffe3a3}
+.slabel.focus{color:var(--accent2)}
+#solPlay{min-width:40px}
+#solPlay.on{border-color:var(--accent2);color:var(--accent2)}
+.solHead{display:flex;align-items:baseline;gap:10px;margin:4px 0 2px}
+.solHead h4{margin:0;font:600 17px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+.solHead span{font:10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.solFacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 14px;margin:4px 0;font-size:12px}
+.solFacts div{display:flex;flex-direction:column}
+.solFacts .k{font:9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.solFacts b{font:500 12.5px var(--mono);color:var(--ink)}
+.solActs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.solActs button{min-height:30px;padding:3px 10px;font-size:11px}

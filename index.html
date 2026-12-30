@@ -82,6 +82,7 @@
 
 <nav id="dock">
   <button id="btnAR" title="AR-Modus"><svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h10V5z"/></svg><span>AR</span></button>
+  <button id="btnSolar" title="Sonnensystem"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path fill-rule="evenodd" transform="rotate(-22 12 12)" d="M1.5 12a10.5 4.4 0 1 0 21 0a10.5 4.4 0 1 0-21 0zm1.7 0a8.8 3 0 1 0 17.6 0a8.8 3 0 1 0-17.6 0z"/><circle cx="20.3" cy="8.6" r="1.7"/></svg><span>Sonnensystem</span></button>
   <button id="btn3D" title="Umgebung (LiDAR)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3 6.5 3.6L12 11.5 5.5 7.9zM5 9.6l6 3.3v6.6l-6-3.3zm8 9.9v-6.6l6-3.3v6.6z"/></svg><span>Umgebung</span></button>
   <button id="btnScope" title="Teleskop-Ansicht"><svg viewBox="0 0 24 24"><path d="m3 14 13-7 2 4-13 7zm14.5-8.2 1.7-.9 2 4-1.7.9zM8 17l-2 5h2l2-4zm4-2 2 7h2l-2-8z"/></svg><span>Teleskop</span></button>
   <button id="btnExplore" title="Entdecken"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8l4-4 3 3 2-2 3 3V7zm10 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Entdecken</span></button>
@@ -129,6 +130,30 @@
   <div id="orFoot">
     <div class="row"><button data-ot="-1">−1 h</button><input id="orTime" type="range" min="-72" max="72" step="0.25" value="0" aria-label="Zeit verschieben"><button data-ot="1">+1 h</button><span id="orTimeLbl" class="mono"></span></div>
     <div id="orInfo"></div>
+  </div>
+</section>
+
+<!-- Sonnensystem -->
+<section id="solar" class="full" hidden>
+  <div class="bar">
+    <strong id="solTitle">Sonnensystem</strong>
+    <button class="close" data-close="solar" aria-label="Schließen">✕</button>
+  </div>
+  <div id="solStage"><div id="solHost"></div><div id="solLabels"></div>
+    <div id="solChips"></div>
+    <button id="solMenuBtn" aria-label="Anzeige-Optionen">☰</button>
+    <div id="solMenu" class="pop" hidden>
+      <label class="frow"><input type="checkbox" data-so="orbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Planeten</span></label>
+      <label class="frow"><input type="checkbox" data-so="moonOrbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Monde</span></label>
+      <label class="frow"><input type="checkbox" data-so="moons"><span class="sw" style="background:#46d6e6"></span><span>Monde</span></label>
+      <label class="frow"><input type="checkbox" data-so="minor"><span class="sw" style="background:#ff8a3d"></span><span>Zwergplaneten &amp; Kleinkörper</span></label>
+      <label class="frow"><input type="checkbox" data-so="labels"><span class="sw" style="background:#ffb547"></span><span>Namen</span></label>
+    </div>
+    <div id="solHud"></div>
+  </div>
+  <div id="solFoot">
+    <div class="row"><button id="solPlay" aria-label="Zeitraffer">▶</button><button data-st="-1">−1 T</button><input id="solTime" type="range" min="-1000" max="1000" step="1" value="0" aria-label="Zeit verschieben"><button data-st="1">+1 T</button><span id="solTimeLbl" class="mono"></span></div>
+    <div id="solInfo"></div>
   </div>
 </section>
 
