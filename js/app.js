@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.12.3';
+export const APP_VERSION = '1.13.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -533,6 +533,23 @@ function closeSheet(id) {
   if (id === 'info') { selected = null; sky.selected = null; sky.track = null; dirty = true; }
   syncDock();
 }
+const VIEWS = ['orrery', 'solar', 'cosmos', 'scope'];
+const anyView = () => VIEWS.some(v => !$(v).hidden);
+function syncViews() {
+  const open = VIEWS.filter(v => !$(v).hidden);
+  document.body.classList.toggle('dock3d', open.length > 0);
+  $('btnSky').classList.toggle('on', !open.length && $('scene3d').hidden);
+  $('btnSolar').classList.toggle('on', open.includes('solar') || open.includes('orrery'));   // Planetenmodell gehört zum Sonnensystem
+  $('btnCosmos').classList.toggle('on', open.includes('cosmos'));
+  $('btnScope').classList.toggle('on', open.includes('scope'));
+}
+// alle Vollbild-Ansichten außer „keep“ schließen
+function closeViews(keep) {
+  if (keep !== 'orrery' && !$('orrery').hidden) closeOrrery();
+  if (keep !== 'solar' && !$('solar').hidden) closeSolar();
+  if (keep !== 'cosmos' && !$('cosmos').hidden) closeCosmos();
+  if (keep !== 'scope' && !$('scope').hidden) closeScope();
+}
 function syncDock() {
   $('btnExplore').classList.toggle('on', !$('explore').hidden);
   $('btnSettings').classList.toggle('on', !$('settings').hidden);
@@ -572,10 +589,13 @@ function bindUI() {
   buildFilter();
   $('btnSettings').onclick = () => $('settings').hidden ? openSheet('settings') : closeSheet('settings');
   $('btnExplore').onclick = () => { if ($('explore').hidden) { openSheet('explore'); showTab(curTab); } else closeSheet('explore'); };
-  $('btnAR').onclick = toggleAR;
-  $('btn3D').onclick = () => $('scene3d').hidden ? open3D() : close3D();
+  // Ansichten wechseln, ohne sie erst zu schließen: die Leiste bleibt überall sichtbar
+  $('btnSky').onclick = () => { closeViews(); if (!$('scene3d').hidden) close3D(); };
+  $('btnAR').onclick = () => { if (anyView()) { closeViews(); if (!arOn) toggleAR(); } else toggleAR(); };
+  $('btn3D').onclick = () => { if (anyView()) { closeViews(); if ($('scene3d').hidden) open3D(); } else $('scene3d').hidden ? open3D() : close3D(); };
+  { const mo = new MutationObserver(syncViews); for (const v of [...VIEWS, 'scene3d']) mo.observe($(v), { attributes: true, attributeFilter: ['hidden'] }); syncViews(); }
   $('btnScene2D').onclick = close3D;
-  $('btnScope').onclick = () => openScope(selected);
+  $('btnScope').onclick = () => $('scope').hidden ? openScope(selected) : closeScope();
   $('btnInfoScope').onclick = () => openScope(selected);
   $('btnInfo3D').onclick = () => selected && openOrrery(selected.ref.id);
   $('btnWiki').onclick = () => selected && openWiki(wikiLink(selected), true);
@@ -697,6 +717,7 @@ function applyOrOpts() {
   document.querySelectorAll('#orMenu [data-oo]').forEach(x => { x.checked = !!o[x.dataset.oo]; });
 }
 async function openOrrery(id, moonName) {
+  closeViews('orrery');
   let m;
   try { m = await ensure3D(); } catch (e) { toast('3D-Modell konnte nicht geladen werden.'); return; }
   $('orrery').hidden = false; $('orMenu').hidden = true;
@@ -807,6 +828,7 @@ function loadSolar() {
   return solLoading;
 }
 async function openSolar(focusId) {
+  closeViews('solar');
   $('solar').hidden = false; $('solMenu').hidden = true; $('btnSolar').classList.add('on');
   const had = !!solar;
   try { await loadSolar(); } catch (e) { console.error(e); toast('Sonnensystem konnte nicht geladen werden.'); closeSolar(); return; }
@@ -926,6 +948,7 @@ function loadCosmos() {
   return cosLoading;
 }
 async function openCosmos(focusId) {
+  closeViews('cosmos');
   $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
   if (!cosmos) $('cosHud').textContent = 'Lade Kosmos-Daten …';
   try { await loadCosmos(); } catch (e) { console.error(e); toast('Kosmos konnte nicht geladen werden.'); closeCosmos(); return; }
@@ -1323,6 +1346,7 @@ function fillSurveySelect() {
   if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
 }
 async function openScope(o) {
+  closeViews('scope');
   let ra, dec, fov, title;
   if (o && o.kind !== 'body') {
     ra = o.ra; dec = o.dec; title = o.label;
