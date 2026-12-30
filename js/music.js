@@ -1,15 +1,15 @@
 // billionSUNS – ruhige Hintergrundmusik
-// Sechs eigene Stücke für Orchester und Chor (Aufnahmen echter Instrumente aus Sonatina Symphonic Orchestra,
-// offline gerendert mit tools/music/render.py) – als MP3 gestreamt, nicht vorab geladen.
+// Sechs eigene Stücke als filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
+// (Orchester, Chor, Flügel, Gong, Becken; offline gerendert mit tools/music/cine.py) – als MP3 gestreamt, nicht vorab geladen.
 // Zwischen den Stücken liegen Ruhephasen mit tiefem, gleichmäßigem Schiffsbrummen, live mit Web Audio erzeugt.
 
 export const PIECES = [
-  { id: 'lichtminuten', title: 'Lichtminuten', dur: 130 },
-  { id: 'station', title: 'Ferne Station', dur: 150 },
-  { id: 'orbit', title: 'Langsamer Orbit', dur: 120 },
-  { id: 'heliopause', title: 'Heliopause', dur: 164 },
-  { id: 'welt', title: 'Kleine Welt', dur: 121 },
-  { id: 'europa', title: 'Dämmerung auf Europa', dur: 133 },
+  { id: 'lichtminuten', title: 'Lichtminuten', dur: 162 },
+  { id: 'station', title: 'Ferne Station', dur: 181 },
+  { id: 'orbit', title: 'Langsamer Orbit', dur: 153 },
+  { id: 'heliopause', title: 'Heliopause', dur: 198 },
+  { id: 'welt', title: 'Kleine Welt', dur: 135 },
+  { id: 'europa', title: 'Dämmerung auf Europa', dur: 164 },
 ].map(p => ({ ...p, src: `music/${p.id}.mp3` }));
 
 // ---------- Schiffsbrummen ----------

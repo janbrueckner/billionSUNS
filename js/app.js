@@ -10,7 +10,7 @@ import { CATS, CAT, dsoCat } from './categories.js';
 import { Music } from './music.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.15.0';
+export const APP_VERSION = '1.16.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
