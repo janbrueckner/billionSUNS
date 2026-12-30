@@ -7,7 +7,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -125,7 +125,7 @@ function bindSky() {
     if (drag && !drag.moved && ptrs.size === 1) {
       const r = cv.getBoundingClientRect(); const o = sky.pick(e.clientX - r.left, e.clientY - r.top);
       if (arOn) { if (frozen && o) select(o, false); else setFrozen(!frozen); }
-      else if (o) select(o, false); else closeSheet('info');
+      else if (o) select(o, false); else if (!$('info').hidden) closeSheet('info'); else toggleClean();
     }
     ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
   };
@@ -329,7 +329,7 @@ const raStr = ra => { const h = ra / 15; return `${Math.floor(h)} h ${fmtNum((h 
 const decStr = d => `${d < 0 ? '−' : '+'}${Math.floor(Math.abs(d))}° ${Math.round((Math.abs(d) % 1) * 60)}′`;
 
 function showInfo() {
-  const o = selected; openSheet('info');
+  const o = selected; openSheet('info'); setInfoExpanded(false);
   $('infoTitle').textContent = o.label;
   const con = constellationAt(o.ra, o.dec);
   const conObj = catalog.cons.find(c => c.id === con);
@@ -473,6 +473,10 @@ function bindUI() {
   $('btnPlay').onclick = () => { if (live) { simTime = new Date(); live = false; } playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : '▶ Zeitraffer'; };
 
   $('btnNight').onclick = () => { S.night = !S.night; document.body.classList.toggle('night', S.night); save(); syncDock(); };
+  $('btnClean').onclick = () => toggleClean();
+  $('infoMore').onclick = () => setInfoExpanded($('info').classList.contains('peek'));
+  $('info').querySelector('.grab').onclick = () => setInfoExpanded(true);
+  if (document.fonts) document.fonts.ready.then(() => { dirty = true; });
   $('btnMenu').onclick = () => { $('filter').hidden = !$('filter').hidden; syncDock(); };
   $('sky').addEventListener('pointerdown', () => { if (!$('filter').hidden) { $('filter').hidden = true; syncDock(); } }, true);
   buildFilter();
@@ -502,6 +506,16 @@ function bindUI() {
     try { const r = await nasaSearch(q); r.forEach(x => (x.src = 'NASA')); renderGallery(g, r); if (!r.length) g.innerHTML = '<p class="muted">Keine Treffer.</p>'; }
     catch (err) { g.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   };
+}
+
+// ---------- Aufgeräumte Ansicht & kompakte Infokarte ----------
+function toggleClean(on = !document.body.classList.contains('clean')) {
+  document.body.classList.toggle('clean', on); $('btnClean').classList.toggle('on', on);
+  if (on) { $('filter').hidden = true; syncDock(); }
+}
+function setInfoExpanded(on) {
+  $('info').classList.toggle('peek', !on); $('infoMore').textContent = on ? 'Weniger ▴' : 'Mehr ▾';
+  $('infoMore').setAttribute('aria-expanded', on); if (!on) $('info').scrollTop = 0;
 }
 
 // ---------- Bahnverlauf ----------

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Sternenhimmel</title>
 <meta name="description" content="Aktueller Sternenhimmel an deinem Standort mit AR-Modus, Zeitreise, LiDAR-Umgebung und öffentlichen Teleskopaufnahmen.">
-<meta name="theme-color" content="#05070f">
+<meta name="theme-color" content="#02060b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,6 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="vendor/fonts/barlow-condensed-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
@@ -47,6 +48,7 @@
   <button id="btnMenu" title="Filter" aria-label="Filter"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
   <button id="zIn" aria-label="Hineinzoomen">+</button>
   <button id="zOut" aria-label="Herauszoomen">−</button>
+  <button id="btnClean" title="Bedienelemente aus-/einblenden" aria-label="Bedienelemente aus- oder einblenden"><svg viewBox="0 0 24 24"><path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/></svg></button>
 </div>
 
 <!-- Teleskop-Modus: erscheint automatisch beim Heranzoomen -->
@@ -88,9 +90,10 @@
 </nav>
 
 <!-- Objekt-Info -->
-<aside id="info" class="sheet" hidden>
+<aside id="info" class="sheet peek" hidden>
   <div class="grab"></div>
   <button class="close" data-close="info" aria-label="Schließen">✕</button>
+  <button id="infoMore" aria-expanded="false">Mehr ▾</button>
   <h2 id="infoTitle"></h2>
   <p id="infoSub" class="muted"></p>
   <dl id="infoFacts"></dl>

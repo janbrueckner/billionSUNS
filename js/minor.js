@@ -29,9 +29,9 @@ export function helioEqj(o, jd) {
 }
 
 const STYLE = {
-  dwarf: { type: 'Zwergplanet', color: '#ff9a4d' },
-  kbo: { type: 'Kuipergürtel-Objekt', color: '#d9775b' },
-  visitor: { type: 'Interstellarer Besucher', color: '#ff5fa2' },
+  dwarf: { type: 'Zwergplanet', color: '#ff8a3d' },
+  kbo: { type: 'Kuipergürtel-Objekt', color: '#e2673f' },
+  visitor: { type: 'Interstellarer Besucher', color: '#ff4f8b' },
 };
 
 export function minorPositions(list, frame) {

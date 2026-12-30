@@ -13,7 +13,7 @@ export const PLANETS = [
   { id: 'Saturn', de: 'Saturn', color: '#f3d98b', type: 'Planet' },
   { id: 'Uranus', de: 'Uranus', color: '#b5ecf2', type: 'Planet' },
   { id: 'Neptune', de: 'Neptun', color: '#8fb0ff', type: 'Planet' },
-  { id: 'Pluto', de: 'Pluto', color: '#ff9a4d', type: 'Zwergplanet', cat: 'dwarf' },
+  { id: 'Pluto', de: 'Pluto', color: '#ff8a3d', type: 'Zwergplanet', cat: 'dwarf' },
 ];
 
 export function altAzToVec(alt, az) {

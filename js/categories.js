@@ -1,15 +1,15 @@
 // Objektkategorien für den Filter, mit Farbcode.
-// Warme Töne: Sonnensystem · kühle Töne: Milchstraße · Violett: außerhalb der Milchstraße
+// Bernstein/Rot: Sonnensystem · Türkis: Milchstraße · Violett: außerhalb der Milchstraße
 export const CATS = [
-  { id: 'sunmoon', group: 'Sonnensystem', name: 'Sonne & Mond', color: '#ffe9a8' },
-  { id: 'planet', group: 'Sonnensystem', name: 'Planeten', color: '#ffcf6b' },
-  { id: 'dwarf', group: 'Sonnensystem', name: 'Zwergplaneten', color: '#ff9a4d' },
-  { id: 'kbo', group: 'Sonnensystem', name: 'Kuipergürtel', color: '#d9775b' },
-  { id: 'visitor', group: 'Sonnensystem', name: 'Interstellare Besucher', color: '#ff5fa2' },
-  { id: 'star', group: 'Milchstraße', name: 'Sterne', color: '#cfe0ff' },
-  { id: 'cluster', group: 'Milchstraße', name: 'Sternhaufen', color: '#6fd3ff' },
-  { id: 'nebula', group: 'Milchstraße', name: 'Nebel', color: '#59e0b0' },
-  { id: 'galaxy', group: 'Außerhalb der Milchstraße', name: 'Galaxien', color: '#b48cff' },
+  { id: 'sunmoon', group: 'Sonnensystem', name: 'Sonne & Mond', color: '#ffe3a3' },
+  { id: 'planet', group: 'Sonnensystem', name: 'Planeten', color: '#ffb547' },
+  { id: 'dwarf', group: 'Sonnensystem', name: 'Zwergplaneten', color: '#ff8a3d' },
+  { id: 'kbo', group: 'Sonnensystem', name: 'Kuipergürtel', color: '#e2673f' },
+  { id: 'visitor', group: 'Sonnensystem', name: 'Interstellare Besucher', color: '#ff4f8b' },
+  { id: 'star', group: 'Milchstraße', name: 'Sterne', color: '#d4f3f6' },
+  { id: 'cluster', group: 'Milchstraße', name: 'Sternhaufen', color: '#46d6e6' },
+  { id: 'nebula', group: 'Milchstraße', name: 'Nebel', color: '#3fe0a0' },
+  { id: 'galaxy', group: 'Außerhalb der Milchstraße', name: 'Galaxien', color: '#a78bff' },
 ];
 export const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 export function dsoCat(type) {

@@ -73,7 +73,7 @@ export class SkyView {
     // Hintergrund nach Sonnenstand
     const t = Math.max(0, Math.min(1, (sunAlt + 18) / 24)); // 0 = Nacht, 1 = Tag
     const lerp = (a, b) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
-    const top = lerp([4, 6, 14], [40, 92, 160]), low = lerp([10, 14, 30], [120, 170, 220]);
+    const top = lerp([1, 5, 10], [22, 64, 96]), low = lerp([4, 14, 22], [70, 120, 150]);
     const g = ctx.createLinearGradient(0, 0, 0, this.H);
     g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${low})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.W, this.H);
@@ -91,7 +91,7 @@ export class SkyView {
 
     // Sternbildlinien
     if (opt.lines) {
-      ctx.strokeStyle = 'rgba(120,150,230,.38)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(70,214,230,.26)'; ctx.lineWidth = 0.8;
       ctx.beginPath();
       for (const c of this.cat.cons) for (const seg of c.lines) {
         let prev = null;
@@ -122,7 +122,7 @@ export class SkyView {
       if (s[2] < 4.5 || s[4]) this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 6), pri: 6 - s[2], obj: { kind: 'star', idx: i } });
       const labelMag = 1.6 + Math.log2(Math.max(1, 100 / this.view.fov)) * 1.2;
       if (opt.names && s[4] && s[2] < labelMag) {
-        ctx.fillStyle = 'rgba(220,228,255,.85)'; ctx.font = '12px system-ui,sans-serif';
+        ctx.fillStyle = 'rgba(212,243,246,.82)'; ctx.font = '500 13px "Barlow Condensed",sans-serif';
         ctx.fillText(s[4], p[0] + r + 4, p[1] + 4);
       }
     }
@@ -130,7 +130,7 @@ export class SkyView {
 
     // Deep-Sky-Objekte
     if (opt.dso) {
-      ctx.lineWidth = 1.2; ctx.font = '11px system-ui,sans-serif';
+      ctx.lineWidth = 1; ctx.font = '500 11px "JetBrains Mono",ui-monospace,monospace';
       for (const d of this.cat.dso) {
         const cat = dsoCat(d.type); if (opt.filter && opt.filter[cat] === false) continue;
         const col = CAT[cat].color;
@@ -176,7 +176,7 @@ export class SkyView {
           r = Math.max(2.5, (4 - (b.mag ?? 3)) * 1.1) * zoomBoost ** 0.4;
           ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.2832); ctx.fill();
         }
-        ctx.fillStyle = CAT[b.cat] ? CAT[b.cat].color : '#ffd98a'; ctx.font = (b.minor ? '500 12px' : '600 13px') + ' system-ui,sans-serif';
+        ctx.fillStyle = CAT[b.cat] ? CAT[b.cat].color : '#ffb547'; ctx.font = (b.minor ? '500 13px' : '600 15px') + ' "Barlow Condensed",sans-serif';
         ctx.fillText(b.de, p[0] + r + 5, p[1] - 4);
         this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 14), pri: b.minor ? 8 : 10, obj: { kind: 'body', id: b.id } });
       }
@@ -185,13 +185,13 @@ export class SkyView {
 
     // Sternbildnamen
     if (opt.lines && opt.names) {
-      ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = 'rgba(140,170,255,.6)'; ctx.textAlign = 'center';
+      ctx.font = '500 12px "Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(70,214,230,.45)'; ctx.textAlign = 'center'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
       for (const c of this.cat.cons) {
         if (this.view.fov > 140 && c.rank > 1) continue;
         const p = this.proj(frame.eqjToEnu(raDecToVec(c.pos[0], c.pos[1]))); if (!this.onScreen(p, 0)) continue;
         ctx.fillText(c.de.toUpperCase(), p[0], p[1]);
       }
-      ctx.textAlign = 'left';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
     }
 
     this.drawGround(sunAlt, opt);
@@ -203,8 +203,12 @@ export class SkyView {
     if (this.selected && this.selected.v) {
       const p = this.proj(this.selected.v);
       if (this.onScreen(p, 0)) {
-        ctx.strokeStyle = '#ffcf6b'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(p[0], p[1], 16, 0, 6.2832); ctx.stroke();
+        // Zielmarkierung: Eckklammern + Kennung
+        const s = 17, k = 7; ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 1.6; ctx.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          ctx.moveTo(p[0] + sx * s, p[1] + sy * (s - k)); ctx.lineTo(p[0] + sx * s, p[1] + sy * s); ctx.lineTo(p[0] + sx * (s - k), p[1] + sy * s);
+        }
+        ctx.stroke();
       } else if (p || this.selected.v) this.drawPointer(this.selected.v, this.selected.label);
     }
   }
@@ -235,7 +239,7 @@ export class SkyView {
       ctx.lineTo(e[0] + 7 * Math.cos(ang + 2.5), e[1] + 7 * Math.sin(ang + 2.5)); ctx.lineTo(e[0] + 7 * Math.cos(ang - 2.5), e[1] + 7 * Math.sin(ang - 2.5)); ctx.fill();
     }
     // Zeitmarken
-    ctx.font = '500 11px system-ui,sans-serif'; ctx.textBaseline = 'middle';
+    ctx.font = '500 11px "JetBrains Mono",ui-monospace,monospace'; ctx.textBaseline = 'middle';
     const span = tr.to - tr.from; let last = null;
     for (const t of trackTicks(tr)) {
       const i = Math.round((t - tr.from) / span * (n - 1)), q = P[i] && P[i].p;
@@ -245,7 +249,7 @@ export class SkyView {
       ctx.globalAlpha = t < tr.t0 ? 0.6 : 1; ctx.fillStyle = col;
       ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 6.2832); ctx.fill();
       const txt = fmtTick(t, span);
-      ctx.fillStyle = 'rgba(6,10,22,.7)'; const w = ctx.measureText(txt).width;
+      ctx.fillStyle = 'rgba(2,8,12,.75)'; const w = ctx.measureText(txt).width;
       ctx.fillRect(q[0] + 6, q[1] - 8, w + 6, 16);
       ctx.fillStyle = col; ctx.fillText(txt, q[0] + 9, q[1]);
     }
@@ -272,7 +276,7 @@ export class SkyView {
   drawReticle(alpha) {
     if (alpha <= 0) return;
     const ctx = this.ctx, r = Math.min(this.W, this.H) * 0.12;
-    ctx.save(); ctx.globalAlpha = Math.min(1, alpha); ctx.strokeStyle = 'rgba(255,207,107,.8)'; ctx.lineWidth = 1.5;
+    ctx.save(); ctx.globalAlpha = Math.min(1, alpha); ctx.strokeStyle = 'rgba(70,214,230,.75)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(this.cx, this.cy, r, 0, 6.2832);
     for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { ctx.moveTo(this.cx + a * r * 0.75, this.cy + b * r * 0.75); ctx.lineTo(this.cx + a * r * 1.2, this.cy + b * r * 1.2); }
     ctx.stroke(); ctx.restore();
@@ -302,7 +306,7 @@ export class SkyView {
     const ctx = this.ctx;
     const night = sunAlt < -6;
     const hasScan = !!this.horizon;
-    ctx.fillStyle = night ? (hasScan ? 'rgba(18,22,34,.93)' : 'rgba(14,20,18,.9)') : 'rgba(40,52,44,.92)';
+    ctx.fillStyle = night ? (hasScan ? 'rgba(3,12,18,.93)' : 'rgba(2,9,12,.9)') : 'rgba(18,40,48,.92)';
     ctx.beginPath();
     for (let az = 0; az < 360; az += 3) {
       const h0 = this.horizonAlt(az), h1 = this.horizonAlt(az + 3);
@@ -327,21 +331,21 @@ export class SkyView {
       ctx.stroke();
     };
     if (hasScan) {
-      line(az => this.horizonAlt(az), 'rgba(170,200,255,.85)', 1.6);
-      line(() => 0, 'rgba(170,200,255,.25)', 1);
-    } else line(() => 0, 'rgba(160,190,160,.7)', 1.4);
+      line(az => this.horizonAlt(az), 'rgba(70,214,230,.85)', 1.4);
+      line(() => 0, 'rgba(70,214,230,.25)', 1);
+    } else line(() => 0, 'rgba(70,214,230,.6)', 1.1);
     // Himmelsrichtungen
-    ctx.font = '700 14px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.font = '500 13px "JetBrains Mono",monospace'; ctx.textAlign = 'center';
     DIRS.forEach((d, i) => {
       const p = this.proj(altAzToVec(-3, i * 45)); if (!this.onScreen(p, 0)) return;
-      ctx.fillStyle = d === 'N' ? '#ff7b6b' : '#ffcf6b'; ctx.fillText(d, p[0], p[1] + 12);
+      ctx.fillStyle = d === 'N' ? '#ff5468' : '#46d6e6'; ctx.fillText(d, p[0], p[1] + 12);
     });
     ctx.textAlign = 'left';
     void opt;
   }
 
   drawGrid() {
-    const ctx = this.ctx; ctx.strokeStyle = 'rgba(120,140,200,.16)'; ctx.lineWidth = 1;
+    const ctx = this.ctx; ctx.strokeStyle = 'rgba(70,214,230,.13)'; ctx.lineWidth = 1;
     const poly = (pts) => { let prev = null; for (const v of pts) { const p = this.proj(v); if (p && prev && Math.abs(p[0] - prev[0]) < this.W / 2) ctx.lineTo(p[0], p[1]); else if (p) ctx.moveTo(p[0], p[1]); prev = p; } };
     ctx.beginPath();
     for (let alt = 15; alt < 90; alt += 15) { const pts = []; for (let az = 0; az <= 360; az += 2) pts.push(altAzToVec(alt, az)); poly(pts); }
@@ -349,7 +353,7 @@ export class SkyView {
     ctx.stroke();
   }
   drawEquatorial(frame) {
-    const ctx = this.ctx; ctx.strokeStyle = 'rgba(255,140,200,.3)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
+    const ctx = this.ctx; ctx.strokeStyle = 'rgba(70,214,230,.3)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]);
     ctx.beginPath(); let prev = null;
     for (let ra = 0; ra <= 360; ra += 2) {
       const p = this.proj(frame.eqjToEnu(raDecToVec(ra, 0)));
@@ -357,7 +361,7 @@ export class SkyView {
     }
     ctx.stroke();
     // Ekliptik (Schiefe 23.44°)
-    ctx.strokeStyle = 'rgba(255,210,120,.35)'; ctx.beginPath(); prev = null;
+    ctx.strokeStyle = 'rgba(255,181,71,.35)'; ctx.beginPath(); prev = null;
     const eps = 23.4393 * D2R;
     for (let l = 0; l <= 360; l += 2) {
       const L = l * D2R, v = [Math.cos(L), Math.sin(L) * Math.cos(eps), Math.sin(L) * Math.sin(eps)];
@@ -376,9 +380,9 @@ export class SkyView {
     const px = this.cx + Math.cos(ang) * R, py = this.cy + Math.sin(ang) * R;
     const ctx = this.ctx;
     ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
-    ctx.fillStyle = '#ffcf6b'; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffb547'; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = '#ffcf6b'; ctx.font = '600 13px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb547'; ctx.font = '600 14px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(label || '', px - Math.cos(ang) * 26, py - Math.sin(ang) * 26 + 4); ctx.textAlign = 'left';
   }
   pick(x, y) {

@@ -37,4 +37,5 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 
 ## Lizenzen
 Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
+Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
