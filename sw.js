@@ -1,0 +1,16 @@
+// Offline-Cache für die App-Hülle. Fremde Quellen (NASA, CDS) werden nie zwischengespeichert.
+const V = 'sternenhimmel-v1';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/astro.js', 'js/sky.js', 'js/sensors.js', 'js/sources.js', 'js/lidar.js',
+  'data/catalog.json', 'vendor/astronomy.browser.min.js', 'vendor/three.module.js', 'vendor/three.core.js',
+  'vendor/addons/loaders/GLTFLoader.js', 'vendor/addons/loaders/OBJLoader.js', 'vendor/addons/loaders/PLYLoader.js',
+  'vendor/addons/controls/OrbitControls.js', 'vendor/addons/utils/BufferGeometryUtils.js', 'vendor/addons/utils/SkeletonUtils.js',
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin || e.request.method !== 'GET') return;
+  // Netz zuerst (immer aktuell), Cache als Rückfall ohne Verbindung
+  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(V).then(c => c.put(e.request, copy)); return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true })));
+});

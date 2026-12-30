@@ -1,0 +1,136 @@
+// Astronomische Berechnungen. Koordinatensystem für alles Lokale: ENU
+// (x = Ost, y = Nord, z = Zenit). Azimut ab Nord über Ost gezählt.
+const A = window.Astronomy;
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+export const PLANETS = [
+  { id: 'Sun', de: 'Sonne', color: '#ffe9a8', type: 'Stern' },
+  { id: 'Moon', de: 'Mond', color: '#f2f2ea', type: 'Mond' },
+  { id: 'Mercury', de: 'Merkur', color: '#c9b9a6', type: 'Planet' },
+  { id: 'Venus', de: 'Venus', color: '#fff4d6', type: 'Planet' },
+  { id: 'Mars', de: 'Mars', color: '#ff8a5c', type: 'Planet' },
+  { id: 'Jupiter', de: 'Jupiter', color: '#ffe2b8', type: 'Planet' },
+  { id: 'Saturn', de: 'Saturn', color: '#f3d98b', type: 'Planet' },
+  { id: 'Uranus', de: 'Uranus', color: '#b5ecf2', type: 'Planet' },
+  { id: 'Neptune', de: 'Neptun', color: '#8fb0ff', type: 'Planet' },
+];
+
+export function altAzToVec(alt, az) {
+  const ca = Math.cos(alt * D2R);
+  return [Math.sin(az * D2R) * ca, Math.cos(az * D2R) * ca, Math.sin(alt * D2R)];
+}
+export function vecToAltAz(v) {
+  const alt = Math.asin(Math.max(-1, Math.min(1, v[2]))) * R2D;
+  let az = Math.atan2(v[0], v[1]) * R2D; if (az < 0) az += 360;
+  return { alt, az };
+}
+export function raDecToVec(raDeg, dec) {
+  const cd = Math.cos(dec * D2R);
+  return [Math.cos(raDeg * D2R) * cd, Math.sin(raDeg * D2R) * cd, Math.sin(dec * D2R)];
+}
+
+// Rechnet einen Zeitpunkt/Ort in eine Rotationsmatrix J2000-Äquator -> ENU um.
+export class Frame {
+  constructor(date, lat, lon) {
+    this.date = date; this.lat = lat; this.lon = lon;
+    this.time = A.MakeTime(date);
+    this.obs = new A.Observer(lat, lon, 0);
+    const r = A.Rotation_EQJ_HOR(this.time, this.obs).rot; // HOR: x=Nord, y=West, z=Zenit
+    // v_hor[j] = sum_i r[i][j] * v[i]  ->  ENU: E=-hor.y, N=hor.x, U=hor.z
+    this.m = [
+      [-r[0][1], -r[1][1], -r[2][1]],
+      [r[0][0], r[1][0], r[2][0]],
+      [r[0][2], r[1][2], r[2][2]],
+    ];
+  }
+  eqjToEnu(v) {
+    const m = this.m;
+    return [m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+            m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+            m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]];
+  }
+  enuToEqj(e) { // Transponierte
+    const m = this.m;
+    return [m[0][0] * e[0] + m[1][0] * e[1] + m[2][0] * e[2],
+            m[0][1] * e[0] + m[1][1] * e[1] + m[2][1] * e[2],
+            m[0][2] * e[0] + m[1][2] * e[1] + m[2][2] * e[2]];
+  }
+  enuToRaDec(e) {
+    const q = this.enuToEqj(e);
+    let ra = Math.atan2(q[1], q[0]) * R2D; if (ra < 0) ra += 360;
+    return { ra, dec: Math.asin(Math.max(-1, Math.min(1, q[2]))) * R2D };
+  }
+  // Sonne, Mond, Planeten: scheinbare Position inkl. Refraktion
+  bodies() {
+    return PLANETS.map(p => {
+      const eq = A.Equator(p.id, this.time, this.obs, true, true);
+      const hor = A.Horizon(this.time, this.obs, eq.ra, eq.dec, 'normal');
+      const j2k = A.Equator(p.id, this.time, this.obs, false, true);
+      let mag = null;
+      try { mag = A.Illumination(p.id, this.time).mag; } catch (e) { /* Sonne */ }
+      return { ...p, kind: 'body', alt: hor.altitude, az: hor.azimuth, v: altAzToVec(hor.altitude, hor.azimuth),
+        ra: j2k.ra * 15, dec: j2k.dec, dist: eq.dist, mag };
+    });
+  }
+}
+
+export function moonInfo(date) {
+  const t = A.MakeTime(date);
+  const ill = A.Illumination('Moon', t);
+  const phase = A.MoonPhase(t); // 0 Neumond, 90 erstes Viertel, 180 Vollmond
+  let name = 'Zunehmender Sichelmond';
+  if (phase < 10 || phase > 350) name = 'Neumond';
+  else if (phase < 80) name = 'Zunehmende Sichel';
+  else if (phase < 100) name = 'Erstes Viertel';
+  else if (phase < 170) name = 'Zunehmender Mond';
+  else if (phase < 190) name = 'Vollmond';
+  else if (phase < 260) name = 'Abnehmender Mond';
+  else if (phase < 280) name = 'Letztes Viertel';
+  else name = 'Abnehmende Sichel';
+  return { fraction: ill.phase_fraction, phase, name };
+}
+
+// Auf-/Untergang und Kulmination. Für Sterne über benutzerdefinierten Stern.
+export function riseSet(target, date, lat, lon) {
+  const obs = new A.Observer(lat, lon, 0);
+  let body = target.id;
+  if (target.kind !== 'body') {
+    A.DefineStar(A.Body.Star1, target.ra / 15, target.dec, 1000);
+    body = A.Body.Star1;
+  }
+  const start = A.MakeTime(new Date(date.getTime() - 12 * 3600e3));
+  const out = {};
+  try { out.rise = A.SearchRiseSet(body, obs, +1, start, 2); } catch (e) { out.rise = null; }
+  try { out.set = A.SearchRiseSet(body, obs, -1, start, 2); } catch (e) { out.set = null; }
+  try { out.transit = A.SearchHourAngle(body, obs, 0, start); } catch (e) { out.transit = null; }
+  // nächste Ereignisse ab jetzt bevorzugen
+  const pick = (dir) => { try { return A.SearchRiseSet(body, obs, dir, A.MakeTime(date), 1.5); } catch (e) { return null; } };
+  out.rise = pick(+1) || out.rise; out.set = pick(-1) || out.set;
+  return {
+    rise: out.rise ? out.rise.date : null,
+    set: out.set ? out.set.date : null,
+    transit: out.transit ? out.transit.time.date : null,
+    transitAlt: out.transit ? out.transit.hor.altitude : null,
+  };
+}
+
+export function constellationAt(raDeg, dec) {
+  try { return A.Constellation(raDeg / 15, dec).symbol; } catch (e) { return ''; }
+}
+
+// Sternfarbe aus B-V-Farbindex
+export function bvColor(bv) {
+  const t = Math.max(-0.4, Math.min(2, bv));
+  const stops = [[-0.4, [155, 176, 255]], [0, [202, 215, 255]], [0.4, [248, 247, 255]], [0.8, [255, 244, 234]], [1.2, [255, 210, 161]], [2, [255, 170, 120]]];
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [a, ca] = stops[i - 1], [b, cb] = stops[i], f = (t - a) / (b - a);
+      return `rgb(${ca.map((c, k) => Math.round(c + (cb[k] - c) * f)).join(',')})`;
+    }
+  }
+  return 'rgb(255,170,120)';
+}
+
+export const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+export function dirName(az) { return DIRS[Math.round(((az % 360) + 360) % 360 / 45) % 8]; }
+export { D2R, R2D };

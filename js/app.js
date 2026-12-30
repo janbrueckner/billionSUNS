@@ -1,0 +1,540 @@
+import { Frame, PLANETS, moonInfo, riseSet, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
+import { SkyView, DSO_DE } from './sky.js';
+import { getPosition, Orientation } from './sensors.js';
+import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
+
+const $ = id => document.getElementById(id);
+
+// ---------- Einstellungen ----------
+const DEFAULTS = {
+  lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
+  magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
+  night: false, scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+};
+let S;
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan };
+const save = () => { try { localStorage.setItem('sternenhimmel', JSON.stringify(S)); } catch (e) { /* privat */ } };
+
+let catalog, sky, frame, bodies = [], moon = { fraction: 0.5 };
+let live = true, simTime = new Date(), playing = false, lastTick = performance.now();
+let dirty = true, selected = null, orient = null, arOn = false;
+let scene = null, scanRaw = null, scanAn = null, placeMode = false;
+
+function toast(msg, ms = 3500) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
+}
+const fmtTime = d => d ? d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–';
+const fmtDate = d => d.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtNum = (x, d = 1) => x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const now = () => live ? new Date() : simTime;
+
+// ---------- Start ----------
+async function init() {
+  if (S.night) document.body.classList.add('night');
+  const r = await fetch('data/catalog.json'); catalog = await r.json();
+  sky = new SkyView($('sky'), catalog);
+  if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
+  if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
+  updateLocLabel(); recompute();
+  bindSky(); bindUI(); buildSettings(); buildSearch();
+  requestAnimationFrame(loop);
+  setInterval(() => { if (live) { recompute(); } }, 1000);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  restoreScan();
+}
+
+async function locate(silent) {
+  try {
+    const p = await getPosition();
+    S.lat = +p.lat.toFixed(4); S.lon = +p.lon.toFixed(4); save(); updateLocLabel(); recompute();
+    if (!silent) toast('Standort aktualisiert.');
+  } catch (e) {
+    toast(e.message + (silent ? ' Es wird die Mitte Deutschlands verwendet; ändern unter „Quellen" → Standort.' : ''), 6000);
+  }
+}
+function updateLocLabel() {
+  $('locLabel').textContent = `${fmtNum(Math.abs(S.lat), 2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${fmtNum(Math.abs(S.lon), 2)}° ${S.lon >= 0 ? 'O' : 'W'}`;
+  $('latIn').value = S.lat; $('lonIn').value = S.lon;
+}
+
+function recompute() {
+  const t = now();
+  frame = new Frame(t, S.lat, S.lon);
+  bodies = frame.bodies();
+  moon = moonInfo(t);
+  if (selected) refreshSelected();
+  const sun = bodies[0];
+  const phase = sun.alt > 0 ? 'Tag' : sun.alt > -6 ? 'Bürgerliche Dämmerung' : sun.alt > -12 ? 'Nautische Dämmerung' : sun.alt > -18 ? 'Astronomische Dämmerung' : 'Astronomische Nacht';
+  $('sunInfo').textContent = `${phase} · Mond: ${moon.name} (${Math.round(moon.fraction * 100)} %)`;
+  $('timeLabel').textContent = live ? 'Jetzt' : fmtDate(t);
+  if (scene && !$('scene3d').hidden) scene.setSky(frame, catalog, bodies);
+  dirty = true;
+}
+
+function loop(ts) {
+  const dt = (ts - lastTick) / 1000; lastTick = ts;
+  if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
+  if (dirty && !$('sky').hidden) {
+    sky.draw(frame, bodies, { ...S.opts, magLimit: S.magLimit, moonFraction: moon.fraction });
+    const c = sky.centerDir();
+    $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${Math.round(sky.view.fov)}°`;
+    dirty = false;
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Bedienung der Karte ----------
+function bindSky() {
+  const cv = $('sky'), ptrs = new Map();
+  let drag = null, pinch = null;
+  window.addEventListener('resize', () => { sky.resize(); dirty = true; });
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, moved: false };
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), fov: sky.view.fov }; drag = null; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()]; setFov(pinch.fov * pinch.d / Math.max(10, Math.hypot(a[0] - b[0], a[1] - b[1])));
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 6) drag.moved = true;
+      if (drag.moved && !arOn) {
+        const k = sky.view.fov / Math.min(sky.W, sky.H);
+        sky.view.az = ((drag.az - dx * k) % 360 + 360) % 360;
+        sky.view.alt = Math.max(-89, Math.min(89, drag.alt + dy * k));
+        dirty = true;
+      }
+    }
+  });
+  const up = e => {
+    if (drag && !drag.moved && ptrs.size === 1) {
+      const r = cv.getBoundingClientRect(); const o = sky.pick(e.clientX - r.left, e.clientY - r.top);
+      if (o) select(o, false); else closeSheet('info');
+    }
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = pinch = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); setFov(sky.view.fov * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.target.matches('input,select,textarea')) return;
+    const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
+    if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
+    if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
+    if (e.key === 'Escape') ['info', 'explore', 'settings', 'lightbox'].forEach(closeSheet);
+  });
+}
+function setFov(f) { sky.view.fov = Math.max(1, Math.min(200, f)); dirty = true; }
+
+// ---------- Objekte ----------
+function objData(o) {
+  if (o.kind === 'body') {
+    const b = bodies.find(x => x.id === o.id);
+    return { ...o, label: b.de, en: b.id === 'Moon' ? 'Moon' : b.id === 'Sun' ? 'Sun' : b.id, type: b.type, ra: b.ra, dec: b.dec, v: b.v, alt: b.alt, az: b.az, mag: b.mag, dist: b.dist };
+  }
+  if (o.kind === 'star') {
+    const s = catalog.stars[o.idx]; const v = frame.eqjToEnu(raDecToVec(s[0], s[1])); const h = vecToAltAz(v);
+    return { ...o, label: s[4] || s[5] || 'HIP ' + s[6], en: s[7] || s[5] || 'HIP ' + s[6], type: 'Stern', ra: s[0], dec: s[1], v, ...h, mag: s[2], bv: s[3], desig: s[5], hip: s[6] };
+  }
+  if (o.kind === 'dso') {
+    const d = catalog.dso.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(d.pos[0], d.pos[1])); const h = vecToAltAz(v);
+    return { ...o, label: d.de ? `${d.de} (${d.id})` : d.id, en: d.en ? `${d.id} ${d.en}` : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || 'Deep-Sky-Objekt',
+      ra: d.pos[0], dec: d.pos[1], v, ...h, mag: d.mag, dim: d.dim, ngc: d.ngc };
+  }
+  if (o.kind === 'con') {
+    const c = catalog.cons.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(c.pos[0], c.pos[1])); const h = vecToAltAz(v);
+    return { ...o, label: c.de, en: c.la + ' constellation', type: 'Sternbild', ra: c.pos[0], dec: c.pos[1], v, ...h, la: c.la, gen: c.gen };
+  }
+}
+function refreshSelected() { const d = objData(selected.ref); Object.assign(selected, d); sky.selected = selected; }
+
+function select(o, center) {
+  selected = { ref: o, ...objData(o) }; sky.selected = selected; dirty = true;
+  if (center && !arOn) { sky.view.az = selected.az; sky.view.alt = Math.max(-89, Math.min(89, selected.alt)); if (o.kind === 'dso') setFov(Math.min(sky.view.fov, 40)); }
+  showInfo();
+}
+
+const raStr = ra => { const h = ra / 15; return `${Math.floor(h)} h ${fmtNum((h % 1) * 60, 1)} min`; };
+const decStr = d => `${d < 0 ? '−' : '+'}${Math.floor(Math.abs(d))}° ${Math.round((Math.abs(d) % 1) * 60)}′`;
+
+function showInfo() {
+  const o = selected; openSheet('info');
+  $('infoTitle').textContent = o.label;
+  const con = constellationAt(o.ra, o.dec);
+  const conObj = catalog.cons.find(c => c.id === con);
+  $('infoSub').textContent = [o.type, o.kind !== 'con' && conObj ? 'im Sternbild ' + conObj.de : '', o.desig, o.ngc].filter(Boolean).join(' · ');
+  const facts = [];
+  const hz = sky.horizonAlt(o.az);
+  let vis = o.alt > 0 ? 'über dem Horizont' : 'unter dem Horizont';
+  if (o.alt > 0 && sky.horizon && o.alt < hz) vis = `verdeckt durch Umgebung (frei ab ${Math.round(hz)}° Höhe)`;
+  facts.push(['Sichtbarkeit', vis]);
+  facts.push(['Position', `${dirName(o.az)} ${Math.round(o.az)}°, Höhe ${fmtNum(o.alt, 1)}°`]);
+  if (o.mag != null && o.kind !== 'con') facts.push(['Helligkeit', fmtNum(o.mag, 1) + ' mag']);
+  if (o.kind === 'body' && o.dist) facts.push(['Entfernung', o.id === 'Moon' ? Math.round(o.dist * 149597870.7).toLocaleString('de-DE') + ' km' : fmtNum(o.dist, 3) + ' AE (' + fmtNum(o.dist * 8.317, 1) + ' Lichtminuten)']);
+  if (o.id === 'Moon') facts.push(['Phase', `${moon.name}, ${Math.round(moon.fraction * 100)} % beleuchtet`]);
+  if (o.dim) facts.push(['Ausdehnung', o.dim + '′']);
+  facts.push(['RA / Dek. (J2000)', `${raStr(o.ra)} / ${decStr(o.dec)}`]);
+  if (o.kind !== 'con') {
+    try {
+      const rs = riseSet(o, now(), S.lat, S.lon);
+      if (!rs.rise && !rs.set) facts.push(['Auf-/Untergang', rs.transitAlt > 0 ? 'zirkumpolar (geht nie unter)' : 'geht heute nicht auf']);
+      else facts.push(['Aufgang', fmtTime(rs.rise)], ['Untergang', fmtTime(rs.set)]);
+      if (rs.transit) facts.push(['Höchststand', `${fmtTime(rs.transit)} (${Math.round(rs.transitAlt)}°)`]);
+    } catch (e) { /* ignorieren */ }
+  }
+  $('infoFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  loadGallery(o);
+}
+
+let galleryToken = 0;
+async function loadGallery(o) {
+  const tok = ++galleryToken, g = $('gallery'), note = $('galleryNote');
+  g.innerHTML = ''; note.textContent = '';
+  const items = [];
+  // Durchmusterungen (nur für feste Himmelsobjekte)
+  if (o.kind !== 'body') {
+    const base = o.kind === 'dso' ? Math.max(0.15, Math.min(4, (parseFloat(o.dim) || 10) * 2.2 / 60)) : o.kind === 'con' ? 30 : 0.35;
+    for (const s of SOURCES.filter(s => s.kind === 'survey' && S.sources[s.id])) {
+      const fov = s.id === 'mellinger' || s.id === 'fermi' || s.id === 'halpha' ? Math.max(base, 3) : Math.min(base, 10);
+      if (o.kind === 'con' && !['mellinger', 'halpha', 'fermi', 'wise'].includes(s.id)) continue;
+      items.push({ thumb: hips2fits(s.hips, o.ra, o.dec, fov, 300), large: hips2fits(s.hips, o.ra, o.dec, fov, 1000), title: s.name,
+        desc: `${s.desc} Bildfeld ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, survey: s.hips });
+    }
+  }
+  renderGallery(g, items);
+  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
+  if (!searches.length && !items.length) { note.textContent = 'Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").'; return; }
+  const loading = document.createElement('div'); loading.className = 'loading'; loading.textContent = 'Lade Aufnahmen aus den Archiven …'; g.after(loading);
+  const seen = new Set(); let errors = 0;
+  await Promise.all(searches.map(async s => {
+    try {
+      const res = await nasaSearch(s.suffix ? `${o.en} ${s.suffix}` : o.en);
+      if (tok !== galleryToken) return;
+      const add = res.filter(r => !seen.has(r.link)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.name; });
+      items.push(...add); renderGallery(g, items);
+    } catch (e) { errors++; }
+  }));
+  loading.remove();
+  if (tok !== galleryToken) return;
+  if (!items.length) note.textContent = 'Keine Aufnahmen gefunden.';
+  if (errors) note.textContent += ` ${errors} Quelle(n) nicht erreichbar – bist du online?`;
+}
+function renderGallery(g, items) {
+  g.innerHTML = items.map((it, i) => `<figure data-i="${i}"><img loading="lazy" src="${esc(it.thumb)}" alt="${esc(it.title)}"><figcaption><b>${esc(it.src || '')}</b> ${esc(it.src === it.title ? '' : it.title)}</figcaption></figure>`).join('');
+  g._items = items;
+  g.querySelectorAll('img').forEach(img => img.addEventListener('error', () => { img.closest('figure').remove(); }, { once: true }));
+}
+function openLightbox(it) {
+  const img = $('lbImg'); img.src = it.large || it.thumb; img.alt = it.title || '';
+  img.onerror = () => { if (img.src !== it.thumb) img.src = it.thumb; };
+  const desc = (it.desc || '').replace(/<[^>]*>/g, '');
+  $('lbCap').innerHTML = `<b>${esc(it.title || '')}</b>${it.date ? ' · ' + esc(it.date) : ''}<br>${esc(desc.length > 600 ? desc.slice(0, 600) + ' …' : desc)}<br>
+    Quelle: ${esc(it.credit || it.src || '')} · <a href="${esc(it.link)}" target="_blank" rel="noopener">Original öffnen</a>`;
+  $('lightbox').hidden = false;
+}
+
+// ---------- Suche ----------
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+let index = [];
+function buildSearch() {
+  index = [
+    ...PLANETS.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + p.id) })),
+    ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: 'Sternbild', keys: norm(c.de + ' ' + c.la + ' ' + c.id) })),
+    ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.ngc} messier ${d.id.slice(1)}`) })),
+    ...catalog.stars.map((s, i) => s[4] || s[7] ? { o: { kind: 'star', idx: i }, name: s[4] || s[7], extra: 'Stern ' + (s[5] || ''), keys: norm(`${s[4]} ${s[7]} ${s[5]}`) } : null).filter(Boolean),
+  ];
+  const inp = $('search'), ul = $('searchResults');
+  let hits = [];
+  inp.addEventListener('input', () => {
+    const q = norm(inp.value.trim());
+    if (!q) { ul.hidden = true; return; }
+    hits = index.filter(x => x.keys.includes(q)).sort((a, b) => (a.keys.startsWith(q) ? 0 : 1) - (b.keys.startsWith(q) ? 0 : 1)).slice(0, 8);
+    ul.innerHTML = hits.map((h, i) => `<li data-i="${i}">${esc(h.name)}<small>${esc(h.extra)}</small></li>`).join('') || '<li class="muted">Nichts gefunden</li>';
+    ul.hidden = false;
+  });
+  const choose = h => { if (!h) return; ul.hidden = true; inp.value = ''; inp.blur(); select(h.o, true); };
+  ul.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) choose(hits[+li.dataset.i]); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') choose(hits[0]); if (e.key === 'Escape') ul.hidden = true; });
+  inp.addEventListener('blur', () => setTimeout(() => (ul.hidden = true), 200));
+}
+
+// ---------- Panels ----------
+function openSheet(id) {
+  ['info', 'explore', 'settings'].forEach(s => { if (s !== id) $(s).hidden = true; });
+  $(id).hidden = false; syncDock();
+}
+function closeSheet(id) {
+  $(id).hidden = true;
+  if (id === 'info') { selected = null; sky.selected = null; dirty = true; }
+  syncDock();
+}
+function syncDock() {
+  $('btnExplore').classList.toggle('on', !$('explore').hidden);
+  $('btnSettings').classList.toggle('on', !$('settings').hidden);
+  $('btnAR').classList.toggle('on', arOn);
+  $('btn3D').classList.toggle('on', !$('scene3d').hidden);
+  $('btnNight').classList.toggle('on', S.night);
+  $('btnTime').classList.toggle('on', !$('timebar').hidden);
+}
+
+function syncTimeInputs() {
+  const t = now();
+  const off = Math.round((t - Date.now()) / 60000);
+  $('timeSlider').value = Math.max(-720, Math.min(720, off));
+  const p = n => String(n).padStart(2, '0');
+  $('dateInput').value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
+
+function bindUI() {
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  $('btnLoc').onclick = () => locate(false);
+  $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
+  document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
+  $('timeSlider').oninput = e => setTime(new Date(Date.now() + +e.target.value * 60000));
+  $('dateInput').onchange = e => { const d = new Date(e.target.value); if (!isNaN(d)) setTime(d); };
+  $('btnNow').onclick = () => { live = true; playing = false; $('btnPlay').textContent = '▶ Zeitraffer'; recompute(); syncTimeInputs(); };
+  $('btnPlay').onclick = () => { if (live) { simTime = new Date(); live = false; } playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : '▶ Zeitraffer'; };
+
+  $('btnNight').onclick = () => { S.night = !S.night; document.body.classList.toggle('night', S.night); save(); syncDock(); };
+  $('btnSettings').onclick = () => $('settings').hidden ? openSheet('settings') : closeSheet('settings');
+  $('btnExplore').onclick = () => { if ($('explore').hidden) { openSheet('explore'); showTab(curTab); } else closeSheet('explore'); };
+  $('btnAR').onclick = toggleAR;
+  $('btn3D').onclick = () => $('scene3d').hidden ? open3D() : close3D();
+  $('btnScene2D').onclick = close3D;
+  $('btnScope').onclick = () => openScope(selected);
+  $('btnInfoScope').onclick = () => openScope(selected);
+  $('btnCenter').onclick = () => { if (selected) { if (arOn) toast('Im AR-Modus folgt die Karte dem Gerät – der gelbe Pfeil zeigt zum Objekt.'); else select(selected.ref, true); } };
+
+  for (const g of [$('gallery'), $('archiveResults'), $('tab-mars'), $('tab-earth')]) {
+    g.addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); const host = e.target.closest('.gallery'); if (f && host) openLightbox(host._items[+f.dataset.i]); });
+  }
+  $('lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') $('lightbox').hidden = true; });
+
+  // Entdecken
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $('archiveForm').onsubmit = async e => {
+    e.preventDefault(); const q = $('archiveQ').value.trim(); if (!q) return;
+    const g = $('archiveResults'); g.innerHTML = '<div class="loading">Suche …</div>';
+    try { const r = await nasaSearch(q); r.forEach(x => (x.src = 'NASA')); renderGallery(g, r); if (!r.length) g.innerHTML = '<p class="muted">Keine Treffer.</p>'; }
+    catch (err) { g.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  };
+}
+
+// ---------- Entdecken ----------
+let curTab = 'apod', apodDate = null;
+function showTab(t) {
+  const feeds = { apod: 'apod', mars: 'mars', earth: 'epic' };
+  document.querySelectorAll('.tabs button').forEach(b => {
+    const off = feeds[b.dataset.tab] && !S.sources[feeds[b.dataset.tab]]; b.hidden = off;
+  });
+  if (feeds[t] && !S.sources[feeds[t]]) t = 'search';
+  curTab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach(el => (el.hidden = el.id !== 'tab-' + t));
+  if (t === 'apod') loadApod(); if (t === 'mars') loadMars(); if (t === 'earth') loadEarth();
+}
+async function loadApod(date) {
+  const el = $('tab-apod'); if (date === undefined && el.dataset.loaded) return;
+  el.innerHTML = '<div class="loading">Lade Bild des Tages …</div>';
+  try {
+    const a = await apod(S.nasaKey, date || apodDate);
+    apodDate = a.date; el.dataset.loaded = '1';
+    const img = a.media_type === 'image' ? a.url : a.thumbnail_url;
+    const tr = 'https://translate.google.com/?sl=en&tl=de&op=translate&text=' + encodeURIComponent(a.explanation || '');
+    el.innerHTML = `<div class="row"><button id="apPrev">← Vortag</button><input id="apDate" type="date" value="${esc(a.date)}" max="${new Date().toISOString().slice(0, 10)}"><button id="apNext">Folgetag →</button></div>
+      ${img ? `<img class="hero" src="${esc(img)}" alt="${esc(a.title)}" id="apImg">` : ''}
+      ${a.media_type !== 'image' ? `<p><a href="${esc(a.url)}" target="_blank" rel="noopener">Video ansehen</a></p>` : ''}
+      <h2>${esc(a.title)}</h2><p class="muted small">${esc(a.date)}${a.copyright ? ' · © ' + esc(a.copyright.trim()) : ' · NASA'}</p>
+      <p>${esc(a.explanation)}</p>
+      <p class="small"><a href="${esc(tr)}" target="_blank" rel="noopener">Text auf Deutsch übersetzen</a> · <a href="https://apod.nasa.gov/apod/ap${esc(a.date.slice(2).replace(/-/g, ''))}.html" target="_blank" rel="noopener">Original bei NASA</a></p>`;
+    const shift = d => { const x = new Date(apodDate + 'T12:00:00'); x.setDate(x.getDate() + d); loadApod(x.toISOString().slice(0, 10)); };
+    $('apPrev').onclick = () => shift(-1); $('apNext').onclick = () => shift(1);
+    $('apDate').onchange = e => loadApod(e.target.value);
+    const im = $('apImg'); if (im) im.onclick = () => openLightbox({ thumb: img, large: a.hdurl || img, title: a.title, desc: a.explanation, credit: a.copyright || 'NASA APOD', date: a.date, link: 'https://apod.nasa.gov' });
+  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; delete el.dataset.loaded; }
+}
+async function loadMars() {
+  const el = $('tab-mars'); if (el.dataset.loaded) return;
+  el.innerHTML = '<div class="loading">Lade Rover-Aufnahmen …</div>';
+  try {
+    const y = new Date().getFullYear() - 2;
+    const [a, b] = await Promise.all([nasaSearch('Perseverance rover', { yearStart: y }), nasaSearch('Curiosity rover', { yearStart: y })]);
+    a.forEach(x => (x.src = 'Perseverance')); b.forEach(x => (x.src = 'Curiosity'));
+    const items = [...a.slice(0, 18), ...b.slice(0, 18)].sort((p, q) => (q.date || '').localeCompare(p.date || ''));
+    el.innerHTML = `<p class="muted small">Neueste Aufnahmen beider Rover aus dem NASA-Bildarchiv (seit ${y}). Die frühere NASA-Schnittstelle für Rover-Rohbilder ist archiviert.</p><div class="gallery"></div>`;
+    renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+async function loadEarth() {
+  const el = $('tab-earth'); if (el.dataset.loaded) return;
+  el.innerHTML = '<div class="loading">Lade EPIC-Aufnahmen …</div>';
+  try {
+    const items = await epic(S.nasaKey); items.forEach(x => (x.src = 'EPIC'));
+    el.innerHTML = `<p class="muted small">Die Erde, aufgenommen von der EPIC-Kamera auf DSCOVR – ${items.length} Bilder des letzten verfügbaren Tages.</p><div class="gallery"></div>`;
+    renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+// ---------- Einstellungen ----------
+function buildSettings() {
+  const groups = [...new Set(SOURCES.map(s => s.group))];
+  $('sourceList').innerHTML = groups.map(g => `<div class="srcgroup">${esc(g)}</div>` + SOURCES.filter(s => s.group === g).map(s =>
+    `<label class="src"><input type="checkbox" data-src="${s.id}" ${S.sources[s.id] ? 'checked' : ''}><div><b>${esc(s.name)}</b><span>${esc(s.desc)} ${esc(s.org)}. <a href="${esc(s.url)}" target="_blank" rel="noopener">Website</a></span></div></label>`).join('')).join('');
+  $('sourceList').addEventListener('change', e => { const id = e.target.dataset.src; if (id) { S.sources[id] = e.target.checked; save(); fillSurveySelect(); } });
+  $('nasaKey').value = S.nasaKey; $('nasaKey').onchange = e => { S.nasaKey = e.target.value.trim(); save(); };
+  const labels = { lines: 'Sternbildlinien', names: 'Beschriftungen', dso: 'Nebel & Galaxien', planets: 'Sonne, Mond, Planeten', grid: 'Höhen-/Azimutgitter', equator: 'Himmelsäquator & Ekliptik' };
+  $('displayOpts').innerHTML = Object.entries(labels).map(([k, l]) => `<label><input type="checkbox" data-opt="${k}" ${S.opts[k] ? 'checked' : ''}>${l}</label>`).join('');
+  $('displayOpts').addEventListener('change', e => { const k = e.target.dataset.opt; if (k) { S.opts[k] = e.target.checked; save(); dirty = true; } });
+  const range = (id, key, out, fmt) => { const el = $(id); el.value = key.get(); $(out).textContent = fmt(+el.value); el.oninput = () => { key.set(+el.value); $(out).textContent = fmt(+el.value); save(); }; };
+  range('magLimit', { get: () => S.magLimit, set: v => { S.magLimit = v; dirty = true; } }, 'magOut', v => fmtNum(v, 1) + ' mag');
+  range('compassOffset', { get: () => S.compassOffset, set: v => { S.compassOffset = v; if (orient) orient.offset = v; } }, 'compOut', v => (v > 0 ? '+' : '') + v + '°');
+  range('scanNorth', { get: () => S.scan.north, set: v => { S.scan.north = v; scheduleScan(); } }, 'northOut', v => v + '°');
+  range('eyeHeight', { get: () => S.scan.eye, set: v => { S.scan.eye = v; scheduleScan(); } }, 'eyeOut', v => fmtNum(v, 2) + ' m');
+  $('upAxis').value = S.scan.upAxis; $('upAxis').onchange = e => { S.scan.upAxis = e.target.value; S.scan.origin = null; save(); scheduleScan(); };
+  $('scanUnit').value = String(S.scan.unit); $('scanUnit').onchange = e => { S.scan.unit = +e.target.value; S.scan.origin = null; save(); scheduleScan(); };
+  $('btnGeo').onclick = () => locate(false);
+  $('btnLocSave').onclick = () => {
+    const la = parseFloat($('latIn').value), lo = parseFloat($('lonIn').value);
+    if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return toast('Bitte gültige Koordinaten eingeben.');
+    S.lat = la; S.lon = lo; save(); updateLocLabel(); recompute(); toast('Standort übernommen.');
+  };
+  $('scanFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $('scanStatus').textContent = 'Lese Scan …';
+    try {
+      const mod = await import('./lidar.js');
+      const raw = await mod.parseScan(f.name, await f.arrayBuffer());
+      try { await mod.saveScan(f); } catch (err) { toast('Scan konnte nicht dauerhaft gespeichert werden.'); }
+      if (f.name.toLowerCase().endsWith('.ply')) { S.scan.upAxis = 'z'; $('upAxis').value = 'z'; }
+      scanRaw = raw; S.scan.origin = null; S.scan.file = f.name; save(); await applyScan();
+    } catch (err) { $('scanStatus').textContent = 'Fehler: ' + err.message; }
+    e.target.value = '';
+  };
+  $('btnScanRemove').onclick = async () => {
+    const mod = await import('./lidar.js'); await mod.removeScan();
+    scanRaw = scanAn = null; S.horizon = null; S.scan.file = null; sky.horizon = null; save(); dirty = true;
+    if (scene) scene.setEnvironment(null);
+    $('scanStatus').textContent = 'Kein Scan geladen.';
+  };
+  $('scanStatus').textContent = S.scan.file ? `Scan: ${S.scan.file}` : 'Kein Scan geladen.';
+}
+
+// ---------- LiDAR-Umgebung ----------
+let scanTimer;
+function scheduleScan() { clearTimeout(scanTimer); scanTimer = setTimeout(applyScan, 250); }
+async function restoreScan() {
+  if (!S.scan.file) return;
+  const mod = await import('./lidar.js');
+  const rec = await mod.loadScan(); if (!rec) return;
+  try { scanRaw = await mod.parseScan(rec.name, rec.buf); await applyScan(); } catch (e) { /* bleibt beim gespeicherten Horizont */ }
+}
+const rot = (e, n, deg) => { const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [e * c + n * s, -e * s + n * c]; };
+async function applyScan() {
+  if (!scanRaw) return;
+  const mod = await import('./lidar.js');
+  const enu = mod.toENU(scanRaw, S.scan);
+  const origin = S.scan.origin ? rot(S.scan.origin[0], S.scan.origin[1], S.scan.north) : null;
+  scanAn = mod.analyse(enu, { origin, eye: S.scan.eye });
+  sky.horizon = scanAn.horizon; S.horizon = Array.from(scanAn.horizon, x => Math.round(x * 10) / 10); save(); dirty = true;
+  $('scanStatus').textContent = `Scan: ${S.scan.file} · ${scanAn.points.toLocaleString('de-DE')} Punkte · ${Math.round(scanAn.area)} m² erfasst · höchster Horizont ${Math.round(Math.max(...scanAn.horizon))}°`;
+  if (scene) scene.setEnvironment(scanAn);
+}
+async function open3D() {
+  const host = $('scene3d');
+  host.hidden = false; $('sky').hidden = true; $('scenebar').hidden = false; $('hud').hidden = true;
+  if (!scene) {
+    const mod = await import('./lidar.js');
+    scene = new mod.Scene3D(host);
+    host.addEventListener('click', e => {
+      if (!placeMode || !scanAn) return;
+      const p = scene.groundPick(e.clientX, e.clientY); if (!p) return;
+      // neuer Ursprung (in ungedrehten Scan-Koordinaten speichern)
+      const abs = [scanAn.origin[0] + p[0], scanAn.origin[1] + p[1]];
+      S.scan.origin = rot(abs[0], abs[1], -S.scan.north); save();
+      placeMode = false; $('btnPlace').classList.remove('on'); applyScan(); toast('Beobachtungsplatz gesetzt.');
+    });
+    $('btnFirst').onclick = () => { const on = !scene.first; scene.setFirstPerson(on, S.scan.eye); $('btnFirst').classList.toggle('on', on); scene.extLook = on && arOn; };
+    $('btnPlace').onclick = () => { placeMode = !placeMode; $('btnPlace').classList.toggle('on', placeMode); if (placeMode) { if (scene.first) $('btnFirst').click(); toast('Tippe auf den Boden, wo du beim Beobachten stehst.'); } };
+  }
+  scene.setEnvironment(scanAn); scene.setSky(frame, catalog, bodies); scene.start();
+  if (!scanAn) toast('Noch kein Scan importiert – unter „Quellen" → Umgebung kannst du einen LiDAR-Scan laden.', 6000);
+  syncDock();
+}
+function close3D() {
+  $('scene3d').hidden = true; $('sky').hidden = false; $('scenebar').hidden = true; $('hud').hidden = false;
+  if (scene) scene.stop(); dirty = true; sky.resize(); syncDock();
+}
+
+// ---------- AR ----------
+async function toggleAR() {
+  if (arOn) {
+    orient.stop(); arOn = false;
+    const c = sky.centerDir(); sky.basis = null; sky.view.az = c.az; sky.view.alt = c.alt;
+    if (scene) scene.extLook = false;
+    dirty = true; syncDock(); return;
+  }
+  orient = orient || new Orientation(b => {
+    sky.basis = b; dirty = true;
+    if (scene && scene.first && !$('scene3d').hidden) { scene.extLook = true; scene.setLook(b); }
+  });
+  orient.offset = S.compassOffset;
+  try {
+    await orient.start(); arOn = true; sky.view.fov = Math.min(sky.view.fov, 80);
+    toast('AR aktiv: Halte das Gerät in Richtung Himmel. Weicht die Richtung ab, Gerät in einer Acht bewegen oder Kompass-Korrektur nutzen.', 6000);
+  } catch (e) { toast(e.message, 6000); }
+  syncDock();
+}
+
+// ---------- Teleskop-Viewer (Aladin Lite, CDS Straßburg) ----------
+let aladin = null, aladinLoading = null;
+function loadAladin() {
+  if (aladinLoading) return aladinLoading;
+  aladinLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js'; s.charset = 'utf-8';
+    s.onload = () => window.A.init.then(res); s.onerror = () => { aladinLoading = null; rej(new Error('Teleskop-Viewer konnte nicht geladen werden – bist du online?')); };
+    document.head.appendChild(s);
+  });
+  return aladinLoading;
+}
+function surveys() { const on = SOURCES.filter(s => s.kind === 'survey' && S.sources[s.id]); return on.length ? on : SOURCES.filter(s => s.kind === 'survey'); }
+function fillSurveySelect() {
+  const sel = $('scopeSurvey'), cur = sel.value;
+  sel.innerHTML = surveys().map(s => `<option value="${esc(s.hips)}">${esc(s.name)}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+async function openScope(o) {
+  let ra, dec, fov, title;
+  if (o && o.kind !== 'body') {
+    ra = o.ra; dec = o.dec; title = o.label;
+    fov = o.kind === 'dso' ? Math.max(0.2, (parseFloat(o.dim) || 10) * 3 / 60) : o.kind === 'con' ? 40 : 0.5;
+  } else {
+    if (o && o.kind === 'body') toast('Planeten bewegen sich – Durchmusterungen zeigen nur Fixsterne. Es wird die Himmelsregion angezeigt.');
+    const c = sky.getBasis(); const rd = frame.enuToRaDec(o ? o.v : c.f);
+    ra = rd.ra; dec = rd.dec; fov = Math.min(60, sky.view.fov); title = o ? o.label : 'Aktueller Bildausschnitt';
+  }
+  $('scope').hidden = false; $('scopeTitle').textContent = title;
+  fillSurveySelect();
+  const src = surveys().find(s => s.hips === $('scopeSurvey').value) || surveys()[0];
+  $('scopeNote').textContent = `${src.name} – ${src.org}. Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg). Ziehen zum Verschieben, Zwei-Finger-Zoom.`;
+  try {
+    await loadAladin();
+    if (!aladin) {
+      aladin = window.A.aladin('#aladin', { survey: src.hips, fov, target: `${ra} ${dec}`, cooFrame: 'ICRS', showReticle: true, showLayersControl: false, showGotoControl: false, showFrame: false, showFullscreenControl: false, showCooGridControl: false, showProjectionControl: false });
+      $('scopeSurvey').onchange = e => {
+        const s = surveys().find(x => x.hips === e.target.value);
+        if (aladin.setBaseImageLayer) aladin.setBaseImageLayer(e.target.value); else aladin.setImageSurvey(e.target.value);
+        if (s) $('scopeNote').textContent = `${s.name} – ${s.org}. Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg).`;
+      };
+    } else {
+      aladin.gotoRaDec(ra, dec); aladin.setFoV(fov);
+    }
+  } catch (e) { $('scopeNote').textContent = e.message; }
+}
+function closeScope() { $('scope').hidden = true; }
+
+init().catch(e => { console.error(e); toast('Start fehlgeschlagen: ' + e.message, 10000); });

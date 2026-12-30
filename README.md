@@ -1,0 +1,40 @@
+# Sternenhimmel
+
+Web-App (PWA) für iPhone, iPad, Mac und PC: aktueller Sternenhimmel an deinem Standort, AR-Modus, Zeitreise, Nachtmodus,
+LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
+
+## Funktionen
+- **Himmelskarte**: rund 5000 Sterne bis 6,5 mag, 88 Sternbilder (deutsche Namen), 110 Messier-Objekte, Sonne, Mond (mit Phase) und Planeten.
+  Ziehen = schwenken, Zwei-Finger/Mausrad = zoomen, Antippen = Infos. Suche oben.
+- **AR**: Gerät gen Himmel halten (iPhone/iPad, Android). Abweichungen über „Kompass-Korrektur“ in den Einstellungen ausgleichen.
+- **Zeitreise**: Zeit oben rechts antippen. ±12 h, Datum frei wählbar, Zeitraffer.
+- **Nachtmodus**: rote Darstellung.
+- **Umgebung (LiDAR)**: Scan mit einer LiDAR-App erstellen (z. B. Polycam, 3d Scanner App), als **GLB, OBJ oder PLY** exportieren
+  und unter *Quellen → Umgebung* importieren. Die App vereinfacht den Scan zu glatten Silhouetten, zeigt ihn in 3D
+  (Draufsicht oder Ich-Perspektive mit Sternenhimmel) und blendet die Umgebung als Horizontlinie in die Himmelskarte ein.
+  Objekte hinter Hindernissen werden als „verdeckt“ gemeldet. Nordrichtung des Scans mit dem Regler ausrichten,
+  Beobachtungsplatz per „Standort im Scan setzen“ festlegen. Der Scan bleibt nur auf diesem Gerät gespeichert.
+- **Teleskopaufnahmen**: Antippen eines Objekts lädt Bilder aus den eingeschalteten Quellen; „Teleskop“ öffnet einen zoombaren Ganzhimmel-Viewer.
+- **Entdecken**: NASA-Bild des Tages, Mars-Rover, Erde (EPIC), freie Archivsuche.
+
+## Quellen (in der App ein- und ausschaltbar)
+NASA Image and Video Library (inkl. Hubble, Webb, Chandra, Spitzer) · Durchmusterungen über HiPS/CDS Straßburg:
+DSS2, SDSS DR9, Pan-STARRS DR1 (Univ. Hawaii), 2MASS (UMass/IPAC), AllWISE, Mellinger-Panorama (Central Michigan Univ.),
+H-alpha (Finkbeiner), Fermi · NASA APOD · NASA EPIC.
+
+Ohne eigenen NASA-Schlüssel gilt das Limit des Demo-Schlüssels. Ein kostenloser Schlüssel von api.nasa.gov lässt sich in den Einstellungen eintragen.
+
+## Veröffentlichen mit GitHub Pages
+1. Inhalt dieses Ordners in ein GitHub-Repository legen.
+2. *Settings → Pages → Build and deployment*: „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
+3. Die Adresse `https://<name>.github.io/<repo>/` auf allen Geräten öffnen und zum Homescreen bzw. Dock hinzufügen
+   (Safari: Teilen → „Zum Home-Bildschirm“; Chrome/Edge: Installieren-Symbol in der Adressleiste).
+
+Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages automatisch.
+
+## Lokal testen
+`python3 -m http.server 8000` im Ordner starten und `http://localhost:8000` öffnen.
+
+## Lizenzen
+Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
+Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Sternenhimmel</title>
+<meta name="description" content="Aktueller Sternenhimmel an deinem Standort mit AR-Modus, Zeitreise, LiDAR-Umgebung und öffentlichen Teleskopaufnahmen.">
+<meta name="theme-color" content="#05070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sternenhimmel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="sky" aria-label="Sternenkarte"></canvas>
+<div id="scene3d" hidden></div>
+
+<header id="top">
+  <button id="btnLoc" class="chip" title="Standort">
+    <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <span id="locLabel">Standort …</span>
+  </button>
+  <div id="searchWrap">
+    <input id="search" type="search" placeholder="Suchen: Mars, Orionnebel, Wega …" autocomplete="off" enterkeyhint="search">
+    <ul id="searchResults" hidden></ul>
+  </div>
+  <button id="btnTime" class="chip" title="Zeitreise"><span id="timeLabel">Jetzt</span></button>
+</header>
+
+<div id="hud">
+  <span id="dirLabel"></span>
+  <span id="sunInfo"></span>
+</div>
+
+<section id="timebar" hidden>
+  <div class="row">
+    <button data-step="-86400">−1 T</button>
+    <button data-step="-3600">−1 h</button>
+    <input id="timeSlider" type="range" min="-720" max="720" step="5" value="0" aria-label="Zeit verschieben">
+    <button data-step="3600">+1 h</button>
+    <button data-step="86400">+1 T</button>
+  </div>
+  <div class="row">
+    <input id="dateInput" type="datetime-local">
+    <button id="btnPlay" title="Zeitraffer">▶ Zeitraffer</button>
+    <select id="playSpeed" aria-label="Geschwindigkeit">
+      <option value="60">60×</option>
+      <option value="600" selected>600×</option>
+      <option value="3600">3600×</option>
+    </select>
+    <button id="btnNow" class="accent">Jetzt</button>
+  </div>
+</section>
+
+<nav id="dock">
+  <button id="btnAR" title="AR-Modus"><svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h10V5z"/></svg><span>AR</span></button>
+  <button id="btn3D" title="Umgebung (LiDAR)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3 6.5 3.6L12 11.5 5.5 7.9zM5 9.6l6 3.3v6.6l-6-3.3zm8 9.9v-6.6l6-3.3v6.6z"/></svg><span>Umgebung</span></button>
+  <button id="btnScope" title="Teleskop-Ansicht"><svg viewBox="0 0 24 24"><path d="m3 14 13-7 2 4-13 7zm14.5-8.2 1.7-.9 2 4-1.7.9zM8 17l-2 5h2l2-4zm4-2 2 7h2l-2-8z"/></svg><span>Teleskop</span></button>
+  <button id="btnExplore" title="Entdecken"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8l4-4 3 3 2-2 3 3V7zm10 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Entdecken</span></button>
+  <button id="btnNight" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 15.3A8 8 0 0 1 8.7 4a8 8 0 1 0 11.3 11.3z"/></svg><span>Rot</span></button>
+  <button id="btnSettings" title="Einstellungen &amp; Quellen"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.8a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Quellen</span></button>
+</nav>
+
+<!-- Objekt-Info -->
+<aside id="info" class="sheet" hidden>
+  <div class="grab"></div>
+  <button class="close" data-close="info" aria-label="Schließen">✕</button>
+  <h2 id="infoTitle"></h2>
+  <p id="infoSub" class="muted"></p>
+  <dl id="infoFacts"></dl>
+  <div class="actions">
+    <button id="btnCenter">Zentrieren</button>
+    <button id="btnInfoScope" class="accent">Im Teleskop-Viewer öffnen</button>
+  </div>
+  <h3>Aufnahmen</h3>
+  <div id="gallery" class="gallery"></div>
+  <p id="galleryNote" class="muted small"></p>
+</aside>
+
+<!-- Entdecken -->
+<aside id="explore" class="sheet wide" hidden>
+  <div class="grab"></div>
+  <button class="close" data-close="explore" aria-label="Schließen">✕</button>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="apod" class="on">Bild des Tages</button>
+    <button role="tab" data-tab="mars">Mars-Rover</button>
+    <button role="tab" data-tab="earth">Erde (EPIC)</button>
+    <button role="tab" data-tab="search">Archivsuche</button>
+  </div>
+  <div id="tab-apod" class="tab"></div>
+  <div id="tab-mars" class="tab" hidden></div>
+  <div id="tab-earth" class="tab" hidden></div>
+  <div id="tab-search" class="tab" hidden>
+    <form id="archiveForm" class="row"><input id="archiveQ" type="search" placeholder="z. B. Saturn, Carina Nebula, Webb"><button class="accent">Suchen</button></form>
+    <div id="archiveResults" class="gallery"></div>
+  </div>
+</aside>
+
+<!-- Einstellungen & Quellen -->
+<aside id="settings" class="sheet wide" hidden>
+  <div class="grab"></div>
+  <button class="close" data-close="settings" aria-label="Schließen">✕</button>
+  <h2>Quellen</h2>
+  <p class="muted small">Wähle, welche öffentlich zugänglichen Archive die App nutzen soll. Die Auswahl wird auf diesem Gerät gespeichert.</p>
+  <div id="sourceList"></div>
+  <label class="field">NASA-API-Schlüssel <span class="muted small">(optional, sonst gilt das Limit des Demo-Schlüssels; kostenlos auf api.nasa.gov)</span>
+    <input id="nasaKey" type="text" placeholder="DEMO_KEY" autocomplete="off" spellcheck="false"></label>
+
+  <h2>Standort</h2>
+  <div class="row">
+    <label class="field">Breite<input id="latIn" type="number" step="0.0001" inputmode="decimal"></label>
+    <label class="field">Länge<input id="lonIn" type="number" step="0.0001" inputmode="decimal"></label>
+  </div>
+  <div class="row"><button id="btnGeo" class="accent">Aktuelle Position verwenden</button><button id="btnLocSave">Übernehmen</button></div>
+
+  <h2>Anzeige</h2>
+  <div id="displayOpts" class="toggles"></div>
+  <label class="field">Grenzgröße Sterne <span id="magOut"></span><input id="magLimit" type="range" min="3" max="6.5" step="0.1"></label>
+  <label class="field">Kompass-Korrektur im AR-Modus <span id="compOut"></span><input id="compassOffset" type="range" min="-45" max="45" step="1"></label>
+
+  <h2>Umgebung (LiDAR)</h2>
+  <p class="muted small">Scanne die Umgebung einmal mit einer LiDAR-Scan-App (z. B. Polycam oder 3d Scanner App) und exportiere sie als GLB, OBJ oder PLY. Stell dich beim Scannen-Start an den Beobachtungsplatz.</p>
+  <label class="file accent"><input id="scanFile" type="file" accept=".glb,.gltf,.obj,.ply,model/gltf-binary">Scan importieren</label>
+  <p id="scanStatus" class="muted small"></p>
+  <div class="row">
+    <label class="field">Hochachse<select id="upAxis"><option value="y">Y (GLB, OBJ, Polycam)</option><option value="z">Z (PLY, manche Apps)</option></select></label>
+    <label class="field">Einheit<select id="scanUnit"><option value="1">Meter</option><option value="0.01">Zentimeter</option><option value="0.001">Millimeter</option></select></label>
+  </div>
+  <label class="field">Nordrichtung des Scans <span id="northOut"></span><input id="scanNorth" type="range" min="0" max="359" step="1"></label>
+  <label class="field">Augenhöhe <span id="eyeOut"></span><input id="eyeHeight" type="range" min="0.5" max="2.5" step="0.05"></label>
+  <div class="row"><button id="btnScanRemove">Scan entfernen</button></div>
+
+  <h2>Über</h2>
+  <p class="muted small">Sterndaten: Yale/HYG über d3-celestial (BSD-Lizenz). Positionen von Sonne, Mond und Planeten: Astronomy Engine (MIT). 3D: three.js (MIT). Teleskop-Viewer: Aladin Lite (CDS Straßburg). Bilder: jeweils angegebene Quelle; NASA-Bilder sind in der Regel gemeinfrei, Rechte Dritter sind beim Bild vermerkt.</p>
+</aside>
+
+<!-- Teleskop-Viewer (Aladin Lite) -->
+<section id="scope" class="full" hidden>
+  <div class="bar">
+    <strong id="scopeTitle">Teleskop-Ansicht</strong>
+    <select id="scopeSurvey" aria-label="Himmelsdurchmusterung"></select>
+    <button class="close" data-close="scope" aria-label="Schließen">✕</button>
+  </div>
+  <div id="aladin"></div>
+  <p id="scopeNote" class="muted small"></p>
+</section>
+
+<!-- Umgebung 3D Steuerleiste -->
+<div id="scenebar" hidden>
+  <button id="btnFirst">Ich-Perspektive</button>
+  <button id="btnPlace">Standort im Scan setzen</button>
+  <button id="btnScene2D" class="accent">Zur Himmelskarte</button>
+</div>
+
+<!-- Bildbetrachter -->
+<div id="lightbox" hidden>
+  <button class="close" data-close="lightbox" aria-label="Schließen">✕</button>
+  <figure><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+</div>
+
+<div id="toast" hidden></div>
+<div id="nightOverlay"></div>
+
+<script src="vendor/astronomy.browser.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
