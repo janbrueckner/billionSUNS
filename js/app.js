@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.10.1';
+export const APP_VERSION = '1.10.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -845,17 +845,16 @@ function renderSolInfo(o) {
   const text = o.kind === 'moon' && o.id !== 'Moon' ? MOON_TEXT[o.name] : BODY_TEXT[o.id];
   const wiki = o.kind === 'moon' && o.id !== 'Moon' ? moonWiki(o.name) : wikiLink({ kind: 'body', id: o.id, label: o.name });
   const inSky = bodies.some(b => b.id === o.id), modelId = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id;
-  const acts = [];
-  if (inSky) acts.push(`<button data-sa="sky">Am Himmel zeigen</button>`);
-  if (hasModel(modelId)) acts.push(`<button data-sa="model">${o.kind === 'moon' && o.id !== 'Moon' ? 'Im Planetenmodell' : '3D-Modell'}</button>`);
+  const acts = [], open = !!S.sol.infoOpen;
+  if (inSky) acts.push(`<b class="cosMore" data-sa="sky" title="Am Himmel zeigen">Himmel</b>`);
+  if (hasModel(modelId)) acts.push(`<b class="cosMore" data-sa="model" title="${o.kind === 'moon' && o.id !== 'Moon' ? 'Im Planetenmodell' : '3D-Modell'}">Modell</b>`);
   const plain = (o.kind === 'minor' && !o.def) || (o.kind === 'moon' && !['Moon', 'Io', 'Europa', 'Ganymed', 'Kallisto', 'Enceladus'].includes(o.name.replace('moon:', '')));
-  $('solInfo').innerHTML = `<div class="solHead"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span></div>` +
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span>${acts.join('')}<b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
-    (text ? `<p class="orText">${esc(text)} <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>` : `<p class="orText"><a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>`) +
-    (acts.length ? `<div class="solActs">${acts.join('')}</div>` : '') +
+    `<div class="cosBody">` + (text ? `<p class="orText">${esc(text)} <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>` : `<p class="orText"><a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>`) +
     (plain ? `<p class="muted small">Oberfläche nicht kartiert: neutrale Kugel in ungefährer Größe.</p>` : '') +
-    `<p class="muted small">Orte berechnet mit Astronomy Engine, Monde aus JPL-Horizons-Bahndaten, Kleinkörper aus JPL-Bahnelementen; Größen und Abstände maßstäblich, Kreise markieren die Lage. Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p>`;
-  $('solInfo').dataset.id = o.id;
+    `<p class="muted small">Orte berechnet mit Astronomy Engine, Monde aus JPL-Horizons-Bahndaten, Kleinkörper aus JPL-Bahnelementen; Größen und Abstände maßstäblich, Kreise markieren die Lage. Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p></div>`;
+  $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
 }
 function bindSolar() {
   $('solChips').onclick = e => {
@@ -870,7 +869,8 @@ function bindSolar() {
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => solSetOffset(Math.round(solOffset) + +b.dataset.st));
   $('solPlay').onclick = () => { solPlay = !solPlay; solLastT = 0; $('solPlay').classList.toggle('on', solPlay); $('solPlay').textContent = solPlay ? '❚❚' : '▶'; };
   $('solInfo').onclick = e => {
-    const a = e.target.closest('[data-sa]'); if (!a || !solar) return;
+    const a = e.target.closest('[data-sa]'); if (!solar) return;
+    if (!a) { if (e.target.closest('[data-ci]')) { S.sol = { ...S.sol, infoOpen: !S.sol.infoOpen }; save(); renderSolInfo(solar.byId.get($('solInfo').dataset.id)); $('solInfo').scrollTop = 0; } return; }
     const o = solar.byId.get($('solInfo').dataset.id); if (!o) return;
     if (a.dataset.sa === 'sky') { closeSolar(); select({ kind: 'body', id: o.id }, true); }
     if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? o.name : null); }
