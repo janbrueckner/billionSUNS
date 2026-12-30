@@ -22,8 +22,10 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
   kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
-- **Musik** (Notensymbol in der Leiste): sechs eigene ruhige Stücke, live im Gerät mit Web Audio erzeugt (keine Audiodateien),
-  nacheinander in wechselnder Reihenfolge; dazwischen Ruhephasen mit tiefem Schiffsbrummen. Ablauf und Lautstärke unter „Quellen“ → Musik.
+- **Musik** (Notensymbol in der Leiste): sechs eigene ruhige Stücke für Orchester und Chor, nacheinander in wechselnder Reihenfolge;
+  dazwischen Ruhephasen mit tiefem Schiffsbrummen (live mit Web Audio erzeugt). Ablauf und Lautstärke unter „Quellen“ → Musik.
+  Die Stücke liegen als MP3 in `music/` und werden mit `tools/music/render.py` aus der Partitur und den Proben von
+  Sonatina Symphonic Orchestra gerendert (Hall, Lautheit −18 LUFS).
 
 ## Quellen (in der App ein- und ausschaltbar)
 NASA Image and Video Library (inkl. Hubble, Webb, Chandra, Spitzer) · Durchmusterungen über HiPS/CDS Straßburg:
@@ -47,4 +49,6 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
 Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
+Musik: Komposition und Partitur eigene Arbeit; Klänge aus [Sonatina Symphonic Orchestra](https://github.com/peastman/sso)
+(Mattias Westlund, weiterentwickelt im Repository peastman/sso), Lizenz [Creative Commons Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/).
 Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012, über VizieR), Planck PR3 CMB (ESA/Planck, über CDS HiPS), bestätigte Exoplaneten aus dem NASA Exoplanet Archive (Tabelle pscomppars, Stand 30.12.2026, `tools/cosmos_exo.py`).
