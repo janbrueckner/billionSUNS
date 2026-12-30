@@ -246,7 +246,6 @@ body.frozen #freezeFrame{display:block}
 /* 3D-Modell */
 #orrery .bar strong{font-size:14px}
 #orStage,#solStage,#cosStage{flex:1;position:relative;overflow:hidden;background:var(--bg)}
-#solStage{background:#010409}
 #orHost,#solHost,#cosHost{position:absolute;inset:0;touch-action:none}
 #orHost canvas,#solHost canvas,#cosHost canvas{display:block}
 #orLabels,#solLabels,#cosLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -369,7 +368,6 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .solActs button{min-height:30px;padding:3px 10px;font-size:11px}
 
 /* v1.10: Kosmos */
-#cosStage{background:#010307}
 #cosInfo{max-height:30vh;overflow:auto}
 /* Kompakt (Standard, Kosmos und Sonnensystem): Name, Typ und eine Zeile Kennzahlen; „Mehr“ klappt Text und Quellen auf */
 .cosHead{cursor:pointer;-webkit-tap-highlight-color:transparent}

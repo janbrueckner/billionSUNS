@@ -3,13 +3,13 @@
 export const CATS = [
   { id: 'sunmoon', group: 'Sonnensystem', name: 'Sonne & Mond', color: '#ffe3a3' },
   { id: 'planet', group: 'Sonnensystem', name: 'Planeten', color: '#ffb547' },
-  { id: 'dwarf', group: 'Sonnensystem', name: 'Zwergplaneten', color: '#ff8a3d' },
-  { id: 'kbo', group: 'Sonnensystem', name: 'Kuipergürtel', color: '#e2673f' },
-  { id: 'visitor', group: 'Sonnensystem', name: 'Interstellare Besucher', color: '#ff4f8b' },
+  { id: 'dwarf', group: 'Sonnensystem', name: 'Zwergplaneten', color: '#e8975a' },
+  { id: 'kbo', group: 'Sonnensystem', name: 'Kuipergürtel', color: '#c98a62' },
+  { id: 'visitor', group: 'Sonnensystem', name: 'Interstellare Besucher', color: '#ff5468' },
   { id: 'star', group: 'Milchstraße', name: 'Sterne', color: '#d4f3f6' },
   { id: 'cluster', group: 'Milchstraße', name: 'Sternhaufen', color: '#46d6e6' },
-  { id: 'nebula', group: 'Milchstraße', name: 'Nebel', color: '#3fe0a0' },
-  { id: 'galaxy', group: 'Außerhalb der Milchstraße', name: 'Galaxien', color: '#a78bff' },
+  { id: 'nebula', group: 'Milchstraße', name: 'Nebel', color: '#6fe0c8' },
+  { id: 'galaxy', group: 'Außerhalb der Milchstraße', name: 'Galaxien', color: '#8fb4ff' },
 ];
 export const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 export function dsoCat(type) {

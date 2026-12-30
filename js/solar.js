@@ -17,7 +17,7 @@ export const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn'
 export const PERIOD = { Mercury: 87.969, Venus: 224.701, Earth: 365.256, Mars: 686.980, Jupiter: 4332.59, Saturn: 10759.22, Uranus: 30688.5, Neptune: 60182, Pluto: 90560 }; // Tage
 // grobe mittlere Radien (km), nur für die Darstellung der Kugel
 const MINOR_R = { '1': 470, '136199': 1163, '136108': 780, '136472': 715, '90377': 500, '50000': 545, '225088': 615, '90482': 455, '486958': 9, '1I': 0.1, '2I': 0.5, '3I': 1 };
-const COL = { sun: '#ffe3a3', planet: '#ffb547', dwarf: '#ff8a3d', kbo: '#e2673f', visitor: '#ff4f8b', moon: '#46d6e6' };
+const COL = { sun: '#ffe3a3', planet: '#ffb547', dwarf: '#e8975a', kbo: '#c98a62', visitor: '#ff5468', moon: '#46d6e6' };   // wie js/categories.js
 const SUN_R = 695700;
 
 const lerp3 = (a, b, e) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
@@ -40,7 +40,7 @@ export class SolarView {
   constructor(host, labelsEl, minorList, catalog) {
     this.host = host; this.labelsEl = labelsEl; this.minorList = minorList || [];
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-    r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setClearColor(0x010409, 1);
+    r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setClearColor(0x02060b, 1);
     host.appendChild(r.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, 1e-8, 1e4);
@@ -148,7 +148,6 @@ export class SolarView {
       const P = PERIOD[id], N = 720, pts = [];
       for (let k = 0; k <= N; k++) { const v = A.HelioVector(id, t.AddDays((k / N - 0.5) * P)); pts.push([v.x, v.y, v.z]); }
       const o = this.byId.get(id); o.orbit = fatLine(pts, 0x46d6e6, 1.2, id === 'Pluto' ? 0.28 : 0.38); o.orbitBase = { color: 0x46d6e6, width: 1.2, opacity: id === 'Pluto' ? 0.28 : 0.38 };
-      if (id === 'Pluto') o.orbit.material.color.set(COL.dwarf);
       this.orbits.add(o.orbit);
     }
     for (const el of this.minorList) {
@@ -160,8 +159,8 @@ export class SolarView {
         const Hm = Math.acosh(Math.min(1e6, (120 / a + 1) / e));
         for (let k = 0; k <= N; k++) { const H = -Hm + 2 * Hm * k / N, M = e * Math.sinh(H) - H; pts.push(helioEqj(el, el.tp + M / n)); }
       }
-      const col = new THREE.Color(o.color);
-      o.orbit = fatLine(pts, col, 1, 0.3); o.orbitBase = { color: col.getHex(), width: 1, opacity: 0.3 }; o.minorOrbit = true;
+      // Bahnen einheitlich türkis wie im Planetenmodell; die Kategorie zeigt die Beschriftung
+      o.orbit = fatLine(pts, 0x46d6e6, 1, 0.22); o.orbitBase = { color: 0x46d6e6, width: 1, opacity: 0.22 }; o.minorOrbit = true;
       this.orbits.add(o.orbit);
     }
     void jd;

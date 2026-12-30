@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.10.3';
+export const APP_VERSION = '1.11.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
