@@ -39,6 +39,21 @@
   <span id="sunInfo"></span>
 </div>
 
+<div id="zoomBtns">
+  <button id="zIn" aria-label="Hineinzoomen">+</button>
+  <button id="zOut" aria-label="Herauszoomen">−</button>
+</div>
+
+<!-- Teleskop-Modus: erscheint automatisch beim Heranzoomen -->
+<section id="scopeCard" hidden>
+  <div class="sc-head">
+    <div><b id="scTitle"></b><span id="scSub" class="muted small"></span></div>
+    <button id="scMore" class="accent">Details</button>
+  </div>
+  <div id="scStrip" class="strip gallery"></div>
+  <p id="scLayer" class="muted small"></p>
+</section>
+
 <section id="timebar" hidden>
   <div class="row">
     <button data-step="-86400">−1 T</button>
@@ -122,6 +137,8 @@
 
   <h2>Anzeige</h2>
   <div id="displayOpts" class="toggles"></div>
+  <label class="src"><input type="checkbox" id="autoScope"><div><b>Teleskop-Modus beim Heranzoomen</b><span>Ab etwa 20° Bildfeld blendet die App echte Teleskopaufnahmen der Himmelsregion ein und zeigt Aufnahmen des Objekts in der Bildmitte.</span></div></label>
+  <label class="field">Teleskop-Ebene<select id="scopeLayer"><option value="auto">Automatisch (beste verfügbare)</option></select></label>
   <label class="field">Grenzgröße Sterne <span id="magOut"></span><input id="magLimit" type="range" min="3" max="6.5" step="0.1"></label>
   <label class="field">Kompass-Korrektur im AR-Modus <span id="compOut"></span><input id="compassOffset" type="range" min="-45" max="45" step="1"></label>
 

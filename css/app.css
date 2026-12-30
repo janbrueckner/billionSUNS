@@ -125,3 +125,16 @@ body.night #nightOverlay{display:block}
 body.night>:not(#nightOverlay):not(script){filter:grayscale(1) brightness(.85)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Zoom-Tasten und Teleskop-Karte */
+#zoomBtns{position:fixed;right:calc(var(--safe-r) + 12px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:5}
+#zoomBtns button{width:52px;height:52px;padding:0;border-radius:50%;font-size:26px;line-height:1;background:var(--panel)}
+#scopeCard{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 84px);width:min(640px,calc(100% - 20px));z-index:6;
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sc-head{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.sc-head b{display:block;font-size:17px;line-height:1.2}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:8px;padding-bottom:2px}
+.strip figure{flex:0 0 108px;scroll-snap-align:start}
+.strip figcaption{-webkit-line-clamp:1}
+#scLayer{margin:6px 0 0}
+#scopeCard:not([hidden])~#timebar{bottom:calc(var(--safe-b) + 290px)}

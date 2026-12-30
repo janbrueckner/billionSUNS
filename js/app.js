@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -77,7 +77,8 @@ function loop(ts) {
   const dt = (ts - lastTick) / 1000; lastTick = ts;
   if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
   if (dirty && !$('sky').hidden) {
-    sky.draw(frame, bodies, { ...S.opts, magLimit: S.magLimit, moonFraction: moon.fraction });
+    const sa = S.autoScope ? Math.max(0, Math.min(1, (25 - sky.view.fov) / 13)) : 0;
+    sky.draw(frame, bodies, { ...S.opts, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
     const c = sky.centerDir();
     $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${Math.round(sky.view.fov)}°`;
     dirty = false;
@@ -127,7 +128,77 @@ function bindSky() {
     if (e.key === 'Escape') ['info', 'explore', 'settings', 'lightbox'].forEach(closeSheet);
   });
 }
-function setFov(f) { sky.view.fov = Math.max(1, Math.min(200, f)); dirty = true; }
+function setFov(f) { sky.view.fov = Math.max(0.3, Math.min(200, f)); dirty = true; scopeTick(); }
+
+// ---------- Teleskop-Modus (automatisch beim Heranzoomen) ----------
+const angDist = (ra1, de1, ra2, de2) => { const a = raDecToVec(ra1, de1), b = raDecToVec(ra2, de2); return Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI; };
+let scopeReq = 0, pendingOv = null, lastCenter = null, stableSince = 0, cardKey = null;
+const nasaCache = new Map();
+function pickLayer(dec, fov) {
+  const by = id => SOURCES.find(s => s.id === id);
+  if (S.scopeLayer !== 'auto') return by(S.scopeLayer);
+  if (fov > 6 && S.sources.mellinger) return by('mellinger');
+  if (dec > -29 && S.sources.panstarrs) return by('panstarrs');
+  if (S.sources.dss2) return by('dss2');
+  return SOURCES.find(s => s.kind === 'survey' && S.sources[s.id]) || by('dss2');
+}
+function scopeTick() {
+  if (!sky || !frame) return;
+  const card = $('scopeCard');
+  const fov = sky.view.fov;
+  if (!S.autoScope || $('sky').hidden || fov > 25) { card.hidden = true; cardKey = null; return; }
+  const rd = frame.enuToRaDec(sky.getBasis().f);
+  const t = performance.now();
+  if (!lastCenter || angDist(rd.ra, rd.dec, lastCenter.ra, lastCenter.dec) > fov * 0.1) stableSince = t;
+  lastCenter = rd;
+  const diag = Math.hypot(sky.W, sky.H) / Math.min(sky.W, sky.H);
+  const needFov = fov * diag * 1.08;
+  const layer = pickLayer(rd.dec, fov);
+  const ov = sky.overlay;
+  const stale = !ov || ov.layer !== layer.id || angDist(rd.ra, rd.dec, ov.ra, ov.dec) > needFov * 0.18 || needFov / ov.fov > 1.15 || needFov / ov.fov < 0.5;
+  const busy = pendingOv && pendingOv.layer === layer.id && angDist(rd.ra, rd.dec, pendingOv.ra, pendingOv.dec) < needFov * 0.18 && Math.abs(Math.log(needFov / pendingOv.fov)) < 0.3;
+  if (stale && !busy && t - stableSince > 350) {
+    pendingOv = { layer: layer.id, ra: rd.ra, dec: rd.dec, fov: needFov };
+    const id = ++scopeReq, size = Math.max(600, Math.min(1400, Math.round(Math.hypot(sky.W, sky.H) * Math.min(2, sky.dpr))));
+    const img = new Image();
+    $('scLayer').textContent = `Lade Teleskopbild: ${layer.name} …`;
+    img.onload = () => { if (id !== scopeReq) return; pendingOv = null; sky.overlay = { img, ra: rd.ra, dec: rd.dec, fov: needFov, layer: layer.id }; dirty = true;
+      $('scLayer').textContent = `Teleskopbild: ${layer.name} – ${layer.org}`; };
+    img.onerror = () => { if (id === scopeReq) pendingOv = null; if (id === scopeReq) $('scLayer').textContent = `${layer.name}: keine Aufnahme für diese Region (ggf. außerhalb der Himmelsabdeckung).`; };
+    img.src = hips2fits(layer.hips, rd.ra, rd.dec, needFov, size);
+  }
+  // Objekt in der Bildmitte
+  const o = sky.centerObject();
+  const key = o ? (o.kind + (o.id ?? o.idx)) : 'region';
+  card.hidden = false;
+  if (key === cardKey) return;
+  cardKey = key;
+  const strip = $('scStrip'); strip.innerHTML = ''; strip._items = [];
+  if (!o) {
+    $('scTitle').textContent = 'Teleskop-Ansicht'; $('scSub').textContent = ` · RA ${raStr(rd.ra)} / Dek. ${decStr(rd.dec)}`;
+    $('scMore').hidden = true; strip.hidden = true; return;
+  }
+  const d = objData(o); $('scMore').hidden = false; strip.hidden = false;
+  $('scTitle').textContent = d.label; $('scSub').textContent = ` · ${d.type}, Höhe ${Math.round(d.alt)}°`;
+  $('scMore').onclick = () => select(o, false);
+  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
+  if (!searches.length) { strip.innerHTML = '<p class="muted small">Keine Bildarchive eingeschaltet.</p>'; return; }
+  strip.innerHTML = '<div class="loading">Lade Aufnahmen …</div>';
+  if (!nasaCache.has(key)) nasaCache.set(key, (async () => {
+    // Webb und Hubble zuerst: die schärfsten und neuesten Aufnahmen
+    const order = [...searches].sort((a, b) => ['webb', 'hubble'].indexOf(b.id) - ['webb', 'hubble'].indexOf(a.id));
+    const res = await Promise.all(order.map(s => nasaSearch(s.suffix ? `${d.en} ${s.suffix}` : d.en).then(r => r.map(x => ({ ...x, src: s.name }))).catch(() => [])));
+    const seen = new Set(), out = [];
+    for (const r of res) for (const x of r.slice(0, 6)) if (!seen.has(x.link)) { seen.add(x.link); out.push(x); }
+    return out;
+  })());
+  nasaCache.get(key).then(items => {
+    if (cardKey !== key) return;
+    if (!items.length) { strip.innerHTML = '<p class="muted small">Keine Archivaufnahmen gefunden.</p>'; return; }
+    renderGallery(strip, items);
+  });
+}
+setInterval(scopeTick, 300);
 
 // ---------- Objekte ----------
 function objData(o) {
@@ -307,6 +378,9 @@ function bindUI() {
   $('btnScene2D').onclick = close3D;
   $('btnScope').onclick = () => openScope(selected);
   $('btnInfoScope').onclick = () => openScope(selected);
+  $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
+  $('zOut').onclick = () => setFov(sky.view.fov * 1.6);
+  $('scStrip').addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); if (f) openLightbox($('scStrip')._items[+f.dataset.i]); });
   $('btnCenter').onclick = () => { if (selected) { if (arOn) toast('Im AR-Modus folgt die Karte dem Gerät – der gelbe Pfeil zeigt zum Objekt.'); else select(selected.ref, true); } };
 
   for (const g of [$('gallery'), $('archiveResults'), $('tab-mars'), $('tab-earth')]) {
@@ -385,6 +459,11 @@ function buildSettings() {
   $('sourceList').innerHTML = groups.map(g => `<div class="srcgroup">${esc(g)}</div>` + SOURCES.filter(s => s.group === g).map(s =>
     `<label class="src"><input type="checkbox" data-src="${s.id}" ${S.sources[s.id] ? 'checked' : ''}><div><b>${esc(s.name)}</b><span>${esc(s.desc)} ${esc(s.org)}. <a href="${esc(s.url)}" target="_blank" rel="noopener">Website</a></span></div></label>`).join('')).join('');
   $('sourceList').addEventListener('change', e => { const id = e.target.dataset.src; if (id) { S.sources[id] = e.target.checked; save(); fillSurveySelect(); } });
+  $('autoScope').checked = S.autoScope;
+  $('autoScope').onchange = e => { S.autoScope = e.target.checked; save(); dirty = true; scopeTick(); };
+  $('scopeLayer').innerHTML += SOURCES.filter(s => s.kind === 'survey').map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('scopeLayer').value = S.scopeLayer;
+  $('scopeLayer').onchange = e => { S.scopeLayer = e.target.value; save(); sky.overlay = null; scopeTick(); };
   $('nasaKey').value = S.nasaKey; $('nasaKey').onchange = e => { S.nasaKey = e.target.value.trim(); save(); };
   const labels = { lines: 'Sternbildlinien', names: 'Beschriftungen', dso: 'Nebel & Galaxien', planets: 'Sonne, Mond, Planeten', grid: 'Höhen-/Azimutgitter', equator: 'Himmelsäquator & Ekliptik' };
   $('displayOpts').innerHTML = Object.entries(labels).map(([k, l]) => `<label><input type="checkbox" data-opt="${k}" ${S.opts[k] ? 'checked' : ''}>${l}</label>`).join('');

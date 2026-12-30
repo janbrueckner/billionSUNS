@@ -75,7 +75,11 @@ export class SkyView {
     const g = ctx.createLinearGradient(0, 0, 0, this.H);
     g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${low})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.W, this.H);
-    const starAlpha = sunAlt > 0 ? 0.35 : sunAlt > -12 ? 0.55 + 0.45 * (-sunAlt / 12) : 1;
+    let starAlpha = sunAlt > 0 ? 0.35 : sunAlt > -12 ? 0.55 + 0.45 * (-sunAlt / 12) : 1;
+
+    // Teleskop-Ebene: echte Durchmusterungsaufnahme, lagerichtig ins Bild gedreht
+    const oa = this.drawOverlay(frame, opt.scopeAlpha || 0);
+    starAlpha *= 1 - 0.85 * oa;
 
     const zoomBoost = Math.max(1, Math.sqrt(60 / this.view.fov));
     const magLimit = Math.min(6.5, opt.magLimit + Math.log2(Math.max(1, 90 / this.view.fov)) * 0.6);
@@ -177,6 +181,7 @@ export class SkyView {
     }
 
     this.drawGround(sunAlt, opt);
+    this.drawReticle(opt.reticle || 0);
 
     // Auswahl
     if (this.selected && this.selected.v) {
@@ -188,6 +193,36 @@ export class SkyView {
     }
   }
 
+  drawOverlay(frame, alpha) {
+    const o = this.overlay;
+    if (!o || !o.img || alpha <= 0.01) return 0;
+    const c = this.proj(frame.eqjToEnu(raDecToVec(o.ra, o.dec))); if (!c) return 0;
+    const n = this.proj(frame.eqjToEnu(raDecToVec(o.ra, Math.min(89.99, o.dec + o.fov * 0.05)))); if (!n) return 0;
+    const ang = Math.atan2(n[0] - c[0], -(n[1] - c[1])); // Himmelsnord relativ zu Bildschirm-oben
+    const size = o.fov * this.pxPerDeg;
+    const ctx = this.ctx;
+    ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(ang); ctx.globalAlpha = alpha;
+    ctx.drawImage(o.img, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    return alpha;
+  }
+  drawReticle(alpha) {
+    if (alpha <= 0) return;
+    const ctx = this.ctx, r = Math.min(this.W, this.H) * 0.12;
+    ctx.save(); ctx.globalAlpha = Math.min(1, alpha); ctx.strokeStyle = 'rgba(255,207,107,.8)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(this.cx, this.cy, r, 0, 6.2832);
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { ctx.moveTo(this.cx + a * r * 0.75, this.cy + b * r * 0.75); ctx.lineTo(this.cx + a * r * 1.2, this.cy + b * r * 1.2); }
+    ctx.stroke(); ctx.restore();
+  }
+  // Objekt in der Bildmitte (für den automatischen Teleskop-Modus)
+  centerObject() {
+    const R = Math.min(this.W, this.H) * 0.14; let best = null, bd = 1e9;
+    for (const h of this.hits) {
+      const d = Math.hypot(h.x - this.cx, h.y - this.cy); if (d > R) continue;
+      const score = d - h.pri * 6; if (score < bd) { bd = score; best = h.obj; }
+    }
+    return best;
+  }
   drawMoon(x, y, r, ang, k) {
     const ctx = this.ctx;
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
