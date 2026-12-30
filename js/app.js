@@ -3,16 +3,17 @@ import { SkyView, DSO_DE } from './sky.js';
 import { getPosition, Orientation } from './sensors.js';
 import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 import { minorPositions } from './minor.js';
+import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.4.2';
+export const APP_VERSION = '1.5.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -69,7 +70,7 @@ function recompute() {
   frame = new Frame(t, S.lat, S.lon);
   bodies = [...frame.bodies(), ...minorPositions(minorList, frame)];
   moon = moonInfo(t);
-  if (selected) refreshSelected();
+  if (selected) { refreshSelected(); updateTrack(); }
   const sun = bodies[0];
   const phase = sun.alt > 0 ? 'Tag' : sun.alt > -6 ? 'Bürgerliche Dämmerung' : sun.alt > -12 ? 'Nautische Dämmerung' : sun.alt > -18 ? 'Astronomische Dämmerung' : 'Astronomische Nacht';
   $('sunInfo').textContent = `${phase} · Mond: ${moon.name} (${Math.round(moon.fraction * 100)} %)`;
@@ -83,7 +84,7 @@ function loop(ts) {
   if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
   if (dirty && !$('sky').hidden) {
     const sa = S.autoScope ? Math.max(0, Math.min(1, (25 - sky.view.fov) / 13)) : 0;
-    sky.draw(frame, bodies, { ...S.opts, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
+    sky.draw(frame, bodies, { ...S.opts, track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
     const c = sky.centerDir();
     $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${fmtFov(sky.view.fov)}`;
     dirty = false;
@@ -319,7 +320,7 @@ function objData(o) {
 function refreshSelected() { const d = objData(selected.ref); Object.assign(selected, d); sky.selected = selected; }
 
 function select(o, center) {
-  selected = { ref: o, ...objData(o) }; sky.selected = selected; dirty = true;
+  selected = { ref: o, ...objData(o) }; sky.selected = selected; sky.track = null; updateTrack(); dirty = true;
   if (center && !arOn) { sky.view.az = selected.az; sky.view.alt = Math.max(-89, Math.min(89, selected.alt)); if (o.kind === 'dso') setFov(Math.min(sky.view.fov, 40)); }
   showInfo();
 }
@@ -439,13 +440,13 @@ function openSheet(id) {
 }
 function closeSheet(id) {
   $(id).hidden = true;
-  if (id === 'info') { selected = null; sky.selected = null; dirty = true; }
+  if (id === 'info') { selected = null; sky.selected = null; sky.track = null; dirty = true; }
   syncDock();
 }
 function syncDock() {
   $('btnExplore').classList.toggle('on', !$('explore').hidden);
   $('btnSettings').classList.toggle('on', !$('settings').hidden);
-  $('btnFilter').classList.toggle('on', !$('filter').hidden);
+  $('btnMenu').classList.toggle('on', !$('filter').hidden);
   $('btnAR').classList.toggle('on', arOn);
   $('btn3D').classList.toggle('on', !$('scene3d').hidden);
   $('btnNight').classList.toggle('on', S.night);
@@ -472,7 +473,8 @@ function bindUI() {
   $('btnPlay').onclick = () => { if (live) { simTime = new Date(); live = false; } playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : '▶ Zeitraffer'; };
 
   $('btnNight').onclick = () => { S.night = !S.night; document.body.classList.toggle('night', S.night); save(); syncDock(); };
-  $('btnFilter').onclick = () => $('filter').hidden ? openSheet('filter') : closeSheet('filter');
+  $('btnMenu').onclick = () => { $('filter').hidden = !$('filter').hidden; syncDock(); };
+  $('sky').addEventListener('pointerdown', () => { if (!$('filter').hidden) { $('filter').hidden = true; syncDock(); } }, true);
   buildFilter();
   $('btnSettings').onclick = () => $('settings').hidden ? openSheet('settings') : closeSheet('settings');
   $('btnExplore').onclick = () => { if ($('explore').hidden) { openSheet('explore'); showTab(curTab); } else closeSheet('explore'); };
@@ -502,6 +504,16 @@ function bindUI() {
   };
 }
 
+// ---------- Bahnverlauf ----------
+function updateTrack() {
+  if (!S.track || !selected || selected.ref.kind !== 'body') { sky.track = null; return; }
+  const body = bodies.find(b => b.id === selected.ref.id); if (!body) return;
+  const t = now().getTime(), tr = sky.track;
+  if (tr && tr.id === body.id && Math.abs(t - tr.t0) < (tr.to - tr.from) / 120) return;
+  const mo = body.minor ? minorList.find(o => 'minor:' + o.id === body.id) : null;
+  sky.track = computeTrack(body, mo, new Date(t), frame.obs); dirty = true;
+}
+
 // ---------- Filter ----------
 function buildFilter() {
   const groups = [...new Set(CATS.map(c => c.group))];
@@ -510,7 +522,11 @@ function buildFilter() {
     : bodies.filter(b => b.cat === c).length;
   $('filterList').innerHTML = groups.map(g => `<div class="fgroup"><label class="fhead"><input type="checkbox" data-group="${esc(g)}"><b>${esc(g)}</b></label>` +
     CATS.filter(c => c.group === g).map(c => `<label class="frow"><input type="checkbox" data-cat="${c.id}" ${S.filter[c.id] ? 'checked' : ''}>
-      <span class="sw" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="muted small">${count(c.id)}</span></label>`).join('') + '</div>').join('');
+      <span class="sw" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="muted small">${count(c.id)}</span></label>`).join('') + '</div>').join('') +
+    `<div class="fgroup"><div class="fhead"><b>Anzeige</b></div>
+      <label class="frow"><input type="checkbox" data-opt="track" ${S.track ? 'checked' : ''}><span class="sw trk"></span><span>Bahnverlauf (gewähltes Objekt)</span></label>
+      <label class="frow"><input type="checkbox" data-opt="lines" ${S.opts.lines ? 'checked' : ''}><span class="sw" style="background:#7d8fc9"></span><span>Sternbildlinien</span></label>
+      <label class="frow"><input type="checkbox" data-opt="names" ${S.opts.names ? 'checked' : ''}><span class="sw" style="background:#c9d3f0"></span><span>Beschriftungen</span></label></div>`;
   const syncHeads = () => $('filterList').querySelectorAll('[data-group]').forEach(h => {
     const cs = CATS.filter(c => c.group === h.dataset.group), on = cs.filter(c => S.filter[c.id]).length;
     h.checked = on === cs.length; h.indeterminate = on > 0 && on < cs.length;
@@ -519,6 +535,8 @@ function buildFilter() {
   $('filterList').onchange = e => {
     const t = e.target;
     if (t.dataset.cat) S.filter[t.dataset.cat] = t.checked;
+    if (t.dataset.opt === 'track') { S.track = t.checked; sky.track = null; updateTrack(); }
+    else if (t.dataset.opt) S.opts[t.dataset.opt] = t.checked;
     if (t.dataset.group) { CATS.filter(c => c.group === t.dataset.group).forEach(c => (S.filter[c.id] = t.checked));
       $('filterList').querySelectorAll('[data-cat]').forEach(x => (x.checked = S.filter[x.dataset.cat])); }
     syncHeads(); save(); dirty = true; cardKey = null;

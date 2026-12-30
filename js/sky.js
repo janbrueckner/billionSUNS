@@ -1,6 +1,7 @@
 // 2D-Himmelskarte (stereografische Projektion) auf Canvas.
 import { altAzToVec, raDecToVec, vecToAltAz, bvColor, DIRS, D2R } from './astro.js';
 import { CAT, dsoCat } from './categories.js';
+import { trackTicks, fmtTick } from './track.js';
 
 const DSO_DE = { gc: 'Kugelsternhaufen', oc: 'Offener Sternhaufen', pn: 'Planetarischer Nebel', snr: 'Supernova-Überrest',
   sfr: 'Sternentstehungsgebiet', rn: 'Reflexionsnebel', en: 'Emissionsnebel', s: 'Spiralgalaxie', e: 'Elliptische Galaxie',
@@ -196,6 +197,8 @@ export class SkyView {
     this.drawGround(sunAlt, opt);
     this.drawReticle(opt.reticle || 0);
 
+    if (opt.track && this.track) this.drawTrack(frame, this.track);
+
     // Auswahl
     if (this.selected && this.selected.v) {
       const p = this.proj(this.selected.v);
@@ -204,6 +207,49 @@ export class SkyView {
         ctx.beginPath(); ctx.arc(p[0], p[1], 16, 0, 6.2832); ctx.stroke();
       } else if (p || this.selected.v) this.drawPointer(this.selected.v, this.selected.label);
     }
+  }
+
+  drawTrack(frame, tr) {
+    const ctx = this.ctx, col = (CAT[tr.cat] && CAT[tr.cat].color) || tr.color || '#ffcf6b';
+    const P = tr.pts.map(p => ({ t: p.t, p: this.proj(frame.eqjToEnu(p.v)) }));
+    const maxJump = Math.max(this.W, this.H) * 0.6;
+    const seg = (past) => {
+      ctx.beginPath(); let pen = false;
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], inc = past ? (a.t <= tr.t0 || (i > 0 && P[i - 1].t <= tr.t0)) : (a.t >= tr.t0 || (i < P.length - 1 && P[i + 1].t >= tr.t0));
+        if (!inc) { pen = false; continue; }
+        if (!a.p || a.p[2] < -0.3) { pen = false; continue; }
+        if (pen && Math.hypot(a.p[0] - P[i - 1].p[0], a.p[1] - P[i - 1].p[1]) > maxJump) pen = false;
+        pen ? ctx.lineTo(a.p[0], a.p[1]) : ctx.moveTo(a.p[0], a.p[1]); pen = true;
+      }
+      ctx.stroke();
+    };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.5; ctx.setLineDash([5, 6]); seg(true);
+    ctx.globalAlpha = 0.95; ctx.setLineDash([]); ctx.lineWidth = 2.2; seg(false);
+    // Pfeil am Ende
+    const n = P.length; const e = P[n - 1].p, d = P[n - 4] && P[n - 4].p;
+    if (e && d && this.onScreen(e, 0)) {
+      const ang = Math.atan2(e[1] - d[1], e[0] - d[0]);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(e[0] + 9 * Math.cos(ang), e[1] + 9 * Math.sin(ang));
+      ctx.lineTo(e[0] + 7 * Math.cos(ang + 2.5), e[1] + 7 * Math.sin(ang + 2.5)); ctx.lineTo(e[0] + 7 * Math.cos(ang - 2.5), e[1] + 7 * Math.sin(ang - 2.5)); ctx.fill();
+    }
+    // Zeitmarken
+    ctx.font = '500 11px system-ui,sans-serif'; ctx.textBaseline = 'middle';
+    const span = tr.to - tr.from; let last = null;
+    for (const t of trackTicks(tr)) {
+      const i = Math.round((t - tr.from) / span * (n - 1)), q = P[i] && P[i].p;
+      if (!q || !this.onScreen(q, 0)) continue;
+      if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 46) continue;
+      last = q;
+      ctx.globalAlpha = t < tr.t0 ? 0.6 : 1; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 6.2832); ctx.fill();
+      const txt = fmtTick(t, span);
+      ctx.fillStyle = 'rgba(6,10,22,.7)'; const w = ctx.measureText(txt).width;
+      ctx.fillRect(q[0] + 6, q[1] - 8, w + 6, 16);
+      ctx.fillStyle = col; ctx.fillText(txt, q[0] + 9, q[1]);
+    }
+    ctx.restore();
   }
 
   drawOverlay(frame, alpha) {
