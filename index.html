@@ -96,11 +96,13 @@
   <button id="infoMore" aria-expanded="false">Mehr ▾</button>
   <h2 id="infoTitle"></h2>
   <p id="infoSub" class="muted"></p>
+  <p id="infoText"></p>
   <dl id="infoFacts"></dl>
   <div class="actions">
     <button id="btnCenter">Zentrieren</button>
     <button id="btnInfo3D" class="accent" hidden>3D-Modell</button>
     <button id="btnInfoScope">Teleskop-Viewer</button>
+    <a id="btnWiki" class="btn" href="#" target="_blank" rel="noopener">Wikipedia ↗</a>
   </div>
   <h3>Aufnahmen</h3>
   <div id="gallery" class="gallery"></div>
@@ -116,7 +118,12 @@
   <div id="orStage"><div id="orHost"></div><div id="orLabels"></div>
     <div id="orTools">
       <button data-ov="earth" class="on">Von der Erde</button><button data-ov="pole">Von oben</button><button data-ov="planet">Nah</button>
-      <button id="orBoost">Monde ×1</button>
+    </div>
+    <button id="orMenuBtn" aria-label="Anzeige-Optionen">☰</button>
+    <div id="orMenu" class="pop" hidden>
+      <label class="frow"><input type="checkbox" data-oo="orbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen</span></label>
+      <label class="frow"><input type="checkbox" data-oo="labels"><span class="sw" style="background:#46d6e6"></span><span>Namen</span></label>
+      <label class="frow"><input type="checkbox" data-oo="boost"><span class="sw" style="background:#ffb547"></span><span>Monde 5× vergrößert</span></label>
     </div>
   </div>
   <div id="orFoot">

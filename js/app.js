@@ -1,5 +1,6 @@
-import { Frame, PLANETS, moonInfo, riseSet, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
+import { Frame, PLANETS, moonInfo, riseSet, observeWindow, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
 import { SkyView, DSO_DE } from './sky.js';
+import { describe, wikiLink, moonWiki, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
 import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 import { minorPositions } from './minor.js';
@@ -7,13 +8,13 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.8.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, open3d: true, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -337,7 +338,7 @@ function objData(o) {
   if (o.kind === 'dso') {
     const d = catalog.dso.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(d.pos[0], d.pos[1])); const h = vecToAltAz(v);
     return { ...o, cat: dsoCat(d.type), label: d.de ? `${d.de} (${d.id})` : d.id, en: d.en ? `${d.id} ${d.en}` : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || 'Deep-Sky-Objekt',
-      ra: d.pos[0], dec: d.pos[1], v, ...h, mag: d.mag, dim: d.dim, ngc: d.ngc };
+      ra: d.pos[0], dec: d.pos[1], v, ...h, mag: d.mag, dim: d.dim, ngc: d.ngc, dtype: d.type };
   }
   if (o.kind === 'con') {
     const c = catalog.cons.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(c.pos[0], c.pos[1])); const h = vecToAltAz(v);
@@ -372,6 +373,7 @@ function showInfo() {
   let vis = o.alt > 0 ? 'über dem Horizont' : 'unter dem Horizont';
   if (o.alt > 0 && sky.horizon && o.alt < hz) vis = `verdeckt durch Umgebung (frei ab ${Math.round(hz)}° Höhe)`;
   facts.push(['Sichtbarkeit', vis]);
+  const obsT = observeText(o); if (obsT) facts.push(['Beobachtbar', obsT]);
   facts.push(['Position', `${dirName(o.az)} ${Math.round(o.az)}°, Höhe ${fmtNum(o.alt, 1)}°`]);
   if (o.mag != null && o.kind !== 'con') facts.push(['Helligkeit', fmtNum(o.mag, 1) + ' mag']);
   if (o.minor) facts.push(['Abstand zur Sonne', fmtNum(o.sunDist, 2) + ' AE'], ['Bahndaten', 'NASA/JPL Small-Body Database, Lösung vom ' + (o.soln || '').slice(0, 10)]);
@@ -384,12 +386,14 @@ function showInfo() {
     try {
       const rs = riseSet(o, now(), S.lat, S.lon);
       if (!rs.rise && !rs.set) facts.push(['Auf-/Untergang', rs.transitAlt > 0 ? 'zirkumpolar (geht nie unter)' : 'geht heute nicht auf']);
-      else facts.push(['Aufgang', fmtTime(rs.rise)], ['Untergang', fmtTime(rs.set)]);
-      if (rs.transit) facts.push(['Höchststand', `${fmtTime(rs.transit)} (${Math.round(rs.transitAlt)}°)`]);
+      else facts.push(['Aufgang', rs.rise ? fmtWhen(rs.rise) : '–'], ['Untergang', rs.set ? fmtWhen(rs.set) : '–']);
+      if (rs.transit) facts.push(['Höchststand', `${fmtWhen(rs.transit)} (${Math.round(rs.transitAlt)}°)`]);
     } catch (e) { /* ignorieren */ }
   }
   $('infoFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('btnInfo3D').hidden = !(o.kind === 'body' && hasModel(o.id));
+  $('infoText').textContent = describe(o, conObj ? conObj.de : '');
+  $('btnWiki').href = wikiLink(o);
   loadGallery(o);
 }
 
@@ -555,7 +559,7 @@ function setInfoExpanded(on) {
 // ---------- 3D-Modell (Planet + Monde) ----------
 const MODEL_IDS = new Set(['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'minor:1']);
 const hasModel = id => MODEL_IDS.has(id);
-let p3d = null, p3dLoading = null, orrery = null, orSys = null, orOffset = 0, orBoost = 1, skyPR = null;
+let p3d = null, p3dLoading = null, orrery = null, orSys = null, orOffset = 0, skyPR = null;
 function ensure3D() {
   if (p3d) return Promise.resolve(p3d);
   if (!p3dLoading) p3dLoading = import('./planet3d.js').then(async m => { await m.loadMoons(); p3d = m; dirty = true; return m; });
@@ -566,48 +570,96 @@ function prepSystem(sys, date) {
   if (b && b.minor) sys.minorState = { ra: b.ra, dec: b.dec, dist: b.dist, h: b.h };
   return sys.update(date, frame.obs);
 }
+function applyOrOpts() {
+  const o = S.or;
+  orSys.showOrbits = o.orbits; orSys.setBoost(o.boost ? 5 : 1);
+  $('orLabels').hidden = !o.labels;
+  document.querySelectorAll('#orMenu [data-oo]').forEach(x => { x.checked = !!o[x.dataset.oo]; });
+}
 async function openOrrery(id) {
   let m;
   try { m = await ensure3D(); } catch (e) { toast('3D-Modell konnte nicht geladen werden.'); return; }
-  $('orrery').hidden = false;
-  if (!orrery) orrery = new m.Orrery($('orHost'), $('orLabels'));
-  orSys = new m.SystemScene(id); orSys.setBoost(orBoost); orOffset = 0; $('orTime').value = 0;
+  $('orrery').hidden = false; $('orMenu').hidden = true;
+  if (!orrery) { orrery = new m.Orrery($('orHost'), $('orLabels')); orrery.onPick = name => pickMoon(name); }
+  orSys = new m.SystemScene(id); orOffset = 0; $('orTime').value = 0;
+  applyOrOpts();
   prepSystem(orSys, now()); orrery.resize(); orrery.show(orSys);
   document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x.dataset.ov === 'earth'));
   renderOrInfo();
 }
 function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); }
-function orUpdate() {
+function orUpdate(reframe) {
   const d = new Date(now().getTime() + orOffset * 3600000);
-  prepSystem(orSys, d); orrery.show(orSys); renderOrInfo();
-  const keepView = document.querySelector('#orTools [data-ov].on'); if (keepView) orrery.view(keepView.dataset.ov);
+  prepSystem(orSys, d); orrery.show(orSys, !reframe); renderOrInfo();
+  if (reframe) { const v = document.querySelector('#orTools [data-ov].on'); orrery.view(v ? v.dataset.ov : 'earth'); }
+}
+function pickMoon(name) {
+  orSys.focus = orSys.focus === name ? null : name;
+  orUpdate(false);
+}
+const fmtWhen = d => {
+  const n = now(), t = new Date(n); t.setDate(t.getDate() + 1);
+  const day = d.toDateString() === n.toDateString() ? '' : d.toDateString() === t.toDateString() ? 'morgen ' : d.toLocaleDateString('de-DE', { weekday: 'short' }) + ' ';
+  return day + fmtTime(d);
+};
+// Wann ist ein Objekt beobachtbar? (mind. 10° hoch, Sonne mind. 6° unter dem Horizont)
+function observeText(o) {
+  if (o.id === 'Sun' || o.kind === 'con') return null;
+  try {
+    const w = observeWindow(o, now(), S.lat, S.lon);
+    if (w.none) return w.reason === 'day' ? 'in den nächsten 24 h nur bei hellem Himmel über dem Horizont' : 'in den nächsten 24 h nicht hoch genug am Nachthimmel';
+    return `${w.now ? 'jetzt' : fmtWhen(w.start)} bis ${w.end ? fmtWhen(w.end) : 'über 24 h hinaus'} · am besten ${fmtWhen(w.maxAt)} (${Math.round(w.maxAlt)}° ${dirName(w.maxAz)})`;
+  } catch (e) { return null; }
+}
+function riseText(o) {
+  try {
+    const rs = riseSet(o, now(), S.lat, S.lon);
+    if (!rs.rise && !rs.set) return rs.transitAlt > 0 ? 'zirkumpolar – geht nie unter' : 'geht heute nicht auf';
+    return `Aufgang ${rs.rise ? fmtWhen(rs.rise) : '–'} · Höchststand ${rs.transit ? fmtWhen(rs.transit) + ' (' + Math.round(rs.transitAlt) + '°)' : '–'} · Untergang ${rs.set ? fmtWhen(rs.set) : '–'}`;
+  } catch (e) { return ''; }
 }
 function renderOrInfo() {
   const s = orSys, def = p3d.BODIES[s.id], d = new Date(now().getTime() + orOffset * 3600000);
+  const b = bodies.find(x => x.id === s.id);
   $('orTitle').textContent = `${def.de} · ${s.moonList.length ? s.moonList.length + (s.moonList.length === 1 ? ' Mond' : ' Monde') : 'ohne Monde'} · ${fmtDate(d)}`;
   $('orTimeLbl').textContent = orOffset ? (orOffset > 0 ? '+' : '−') + fmtNum(Math.abs(orOffset), 2) + ' h' : 'jetzt';
   const g = s.gdir;
-  const rows = s.moonList.slice().sort((a, b) => a.distR - b.distR).map(m => {
-    const front = g ? (m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) < 0 : true;
-    const sep = g ? Math.sqrt(Math.max(0, m.distR ** 2 - ((m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) / def.r) ** 2)) : m.distR;
-    const state = sep < 1 ? (front ? 'vor der Scheibe' : 'verdeckt') : (front ? 'davor' : 'dahinter');
-    return `<span><b>${esc(m.name)}</b> ${fmtNum(m.distR, 1)} R · ${state}${m.approx ? ' ≈' : ''}</span>`;
-  });
+  const st = m => {
+    const along = g ? (m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) / def.r : -1;
+    const sep = Math.sqrt(Math.max(0, m.distR ** 2 - along ** 2));
+    return sep < 1 ? (along < 0 ? 'vor der Scheibe' : 'verdeckt') : (along < 0 ? 'davor' : 'dahinter');
+  };
+  const moons = s.moonList.slice().sort((a, b2) => a.distR - b2.distR);
+  const chips = moons.map(m => `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(m.name)}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
+  const f = s.focus && moons.find(m => m.name === s.focus);
+  const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p>${esc(MOON_TEXT[f.name] || '')}</p>
+      <p class="muted small">Durchmesser ${Math.round(f.r * 2).toLocaleString('de-DE')} km · Umlauf ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + ' Tage'} · Abstand ${Math.round(f.distR * def.r).toLocaleString('de-DE')} km · ${st(f)}
+      · <a href="${moonWiki(f.name)}" target="_blank" rel="noopener">Wikipedia ↗</a></p></div>` : '';
+  const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
   const anyApprox = s.moonList.some(m => m.approx);
-  $('orInfo').innerHTML = (rows.length ? `<div class="orMoons">${rows.join('')}</div>` : '') +
-    `<p class="muted small">Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
+  $('orInfo').innerHTML =
+    `<div class="orObs"><span class="k">Beobachtbar</span> <b>${esc(obsT || '–')}</b><br><span class="muted">${esc(riseT)}</span></div>` +
+    (chips ? `<div class="orMoons">${chips}</div>` : '') + focusHtml +
+    `<p class="orText">${esc(BODY_TEXT[s.id] || '')} <a href="${wikiLink({ kind: 'body', id: s.id, label: def.de })}" target="_blank" rel="noopener">Wikipedia ↗</a></p>` +
+    `<p class="muted small">Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
     (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
       ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +
-    `Blick von der Erde mit Norden oben; Beleuchtung und Schatten nach dem Sonnenstand.</p>`;
+    `Blick von der Erde mit Norden oben; Licht und Schatten nach dem Sonnenstand.</p>`;
 }
 function bindOrrery() {
   $('orTools').onclick = e => {
     const b = e.target.closest('[data-ov]');
     if (b) { document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x === b)); orrery.view(b.dataset.ov); }
   };
-  $('orBoost').onclick = () => { orBoost = orBoost === 1 ? 5 : 1; $('orBoost').textContent = 'Monde ×' + orBoost; orSys.setBoost(orBoost); orUpdate(); };
-  $('orTime').oninput = () => { orOffset = +$('orTime').value; orUpdate(); };
-  document.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { orOffset = Math.max(-72, Math.min(72, orOffset + +b.dataset.ot)); $('orTime').value = orOffset; orUpdate(); });
+  $('orMenuBtn').onclick = e => { e.stopPropagation(); $('orMenu').hidden = !$('orMenu').hidden; };
+  $('orHost').addEventListener('pointerdown', () => { $('orMenu').hidden = true; });
+  $('orMenu').onchange = e => {
+    const k = e.target.dataset.oo; if (!k) return;
+    S.or = { ...S.or, [k]: e.target.checked }; save(); applyOrOpts(); orUpdate(k === 'boost');
+  };
+  $('orInfo').onclick = e => { const c = e.target.closest('[data-moon]'); if (c) pickMoon(c.dataset.moon); };
+  $('orTime').oninput = () => { orOffset = +$('orTime').value; orUpdate(false); };
+  document.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { orOffset = Math.max(-72, Math.min(72, orOffset + +b.dataset.ot)); $('orTime').value = orOffset; orUpdate(false); });
 }
 // Teleskopbild der Planeten in der Himmelskarte
 function planetLayers() {

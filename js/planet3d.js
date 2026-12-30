@@ -55,19 +55,39 @@ export function moonPositions(planet, time) {
   const out = [];
   if (planet === 'Jupiter') {
     const jm = A.JupiterMoons(time);
-    for (const [k, name, r] of GALILEAN) out.push({ name, r, v: [jm[k].x * AU, jm[k].y * AU, jm[k].z * AU], approx: false });
+    for (const [k, name, r] of GALILEAN) out.push({ name, r, v: [jm[k].x * AU, jm[k].y * AU, jm[k].z * AU], approx: false, period: GAL_P[k] });
   }
   if (!moonData) return out;
   const jd = 2451545.0 + time.tt, [v0, v1] = moonData.valid;
   for (const m of moonData.moons) {
     if (m.planet !== planet) continue;
-    let s = m.segs.find(q => jd >= q[11] && jd <= q[12]);
-    if (!s) s = jd < m.segs[0][11] ? m.segs[0] : m.segs[m.segs.length - 1];
-    const P = moonModel(s.slice(1, 11), jd, s[0]), R = poleRows(...POLE_FIT[planet]);
-    const v = [0, 1, 2].map(i => R[0][i] * P[0] + R[1][i] * P[1] + R[2][i] * P[2]);
-    out.push({ name: m.name, r: m.r, v, approx: jd < v0 || jd > v1 });
+    const s = segAt(m, jd);
+    out.push({ name: m.name, r: m.r, v: segICRF(planet, s, jd), approx: jd < v0 || jd > v1, period: 2 * Math.PI / Math.abs(s[2]) });
   }
   return out;
+}
+function segAt(m, jd) {
+  const s = m.segs.find(q => jd >= q[11] && jd <= q[12]);
+  return s || (jd < m.segs[0][11] ? m.segs[0] : m.segs[m.segs.length - 1]);
+}
+function segICRF(planet, s, jd) {
+  const P = moonModel(s.slice(1, 11), jd, s[0]), R = poleRows(...POLE_FIT[planet]);
+  return [0, 1, 2].map(i => R[0][i] * P[0] + R[1][i] * P[1] + R[2][i] * P[2]);
+}
+const GAL_P = { io: 1.769138, europa: 3.551181, ganymede: 7.154553, callisto: 16.689017 };
+// Eine volle Umlaufbahn um die aktuelle Zeit herum (km, ICRF)
+export function moonOrbit(planet, name, time, N = 200) {
+  const pts = [];
+  const gal = planet === 'Jupiter' && GALILEAN.find(g => g[1] === name);
+  if (gal) {
+    const P = GAL_P[gal[0]];
+    for (let k = 0; k < N; k++) { const v = A.JupiterMoons(time.AddDays((k / N - 0.5) * P))[gal[0]]; pts.push([v.x * AU, v.y * AU, v.z * AU]); }
+    return pts;
+  }
+  const m = moonData && moonData.moons.find(x => x.planet === planet && x.name === name); if (!m) return pts;
+  const jd = 2451545.0 + time.tt, s = segAt(m, jd), P = 2 * Math.PI / Math.abs(s[2]);
+  for (let k = 0; k < N; k++) pts.push(segICRF(planet, s, jd + (k / N - 0.5) * P));
+  return pts;
 }
 
 // Körperfeste Achsen im ICRF
@@ -138,7 +158,22 @@ export class SystemScene {
     this.planet.matrixAutoUpdate = false; this.planet.receiveShadow = true; this.planet.castShadow = true;
     this.scene.add(this.planet);
     if (d.rings) { this.rings = ringMesh(d.rings, d.r); this.scene.add(this.rings); }
-    this.moons = new Map(); this.boost = 1;
+    this.moons = new Map(); this.boost = 1; this.showOrbits = false; this.focus = null;
+    this.orbitGroup = new THREE.Group(); this.scene.add(this.orbitGroup);
+  }
+  // Bahnlinien aller Monde; die des gewählten Mondes hervorgehoben
+  buildOrbits() {
+    const g = this.orbitGroup;
+    g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); g.clear();
+    if (!this.showOrbits || !this.moonList) return;
+    const R = this.def.r;
+    for (const m of this.moonList) {
+      const pts = moonOrbit(this.id, m.name, this.time).map(v => new THREE.Vector3(v[0] / R, v[1] / R, v[2] / R));
+      if (pts.length < 3) continue;
+      const on = this.focus === m.name;
+      const mat = new THREE.LineBasicMaterial({ color: on ? 0xffb547 : 0x46d6e6, transparent: true, opacity: on ? 0.95 : 0.42, depthWrite: false });
+      g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat));
+    }
   }
   moonMesh(m) {
     let o = this.moons.get(m.name);
@@ -187,6 +222,7 @@ export class SystemScene {
       return { ...m, p, distR: m.v ? Math.hypot(...m.v) / R : 0 };
     });
     this.extent = Math.max(1.6, ...this.moonList.map(m => m.distR * 1.08));
+    this.buildOrbits();
     // Ausdehnung im Blick von der Erde (senkrecht zur Sichtlinie)
     const gv = this.gdir ? v3(this.gdir) : null;
     const seps = (gv ? this.moonList.map(m => { const d = m.p.dot(gv); return Math.sqrt(Math.max(0, m.p.lengthSq() - d * d)); }) : this.moonList.map(m => m.distR)).sort((a, b) => a - b);
@@ -218,14 +254,15 @@ export class Orrery {
     this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
-  show(sys) {
-    if (this.sys && this.sys !== sys) this.labelsEl.innerHTML = '';
+  show(sys, keepView) {
+    this.labelsEl.innerHTML = '';
     this.sys = sys; this.labels = new Map();
     for (const m of sys.moonList) {
-      const el = document.createElement('div'); el.className = 'olabel'; el.innerHTML = `<i></i><span>${m.name}</span>`;
+      const el = document.createElement('div'); el.className = 'olabel' + (sys.focus === m.name ? ' focus' : ''); el.innerHTML = `<i></i><span>${m.name}</span>`;
+      el.onclick = () => this.onPick && this.onPick(m.name);
       this.labelsEl.appendChild(el); this.labels.set(m.name, el);
     }
-    this.view('earth');
+    if (!keepView) this.view('earth');
     if (!this.running) { this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
   }
   view(kind) {

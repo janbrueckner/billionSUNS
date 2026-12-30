@@ -99,14 +99,13 @@ export function riseSet(target, date, lat, lon) {
     A.DefineStar(A.Body.Star1, target.ra / 15, target.dec, 1000);
     body = A.Body.Star1;
   }
-  const start = A.MakeTime(new Date(date.getTime() - 12 * 3600e3));
-  const out = {};
-  try { out.rise = A.SearchRiseSet(body, obs, +1, start, 2); } catch (e) { out.rise = null; }
-  try { out.set = A.SearchRiseSet(body, obs, -1, start, 2); } catch (e) { out.set = null; }
-  try { out.transit = A.SearchHourAngle(body, obs, 0, start); } catch (e) { out.transit = null; }
-  // nächste Ereignisse ab jetzt bevorzugen
-  const pick = (dir) => { try { return A.SearchRiseSet(body, obs, dir, A.MakeTime(date), 1.5); } catch (e) { return null; } };
-  out.rise = pick(+1) || out.rise; out.set = pick(-1) || out.set;
+  const t = A.MakeTime(date), out = {};
+  const find = (dir, from, days) => { try { return A.SearchRiseSet(body, obs, dir, from, days); } catch (e) { return null; } };
+  out.rise = find(+1, t, 1.5); out.set = find(-1, t, 1.5);
+  // Steht das Objekt gerade am Himmel, gehört der letzte Aufgang zum aktuellen Durchgang
+  if (out.set && (!out.rise || out.set.ut < out.rise.ut)) out.rise = find(+1, t, -1.5) || out.rise;
+  const from = out.rise || A.MakeTime(new Date(date.getTime() - 12 * 3600e3));
+  try { out.transit = A.SearchHourAngle(body, obs, 0, from); } catch (e) { out.transit = null; }
   return {
     rise: out.rise ? out.rise.date : null,
     set: out.set ? out.set.date : null,
@@ -135,3 +134,31 @@ export function bvColor(bv) {
 export const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
 export function dirName(az) { return DIRS[Math.round(((az % 360) + 360) % 360 / 45) % 8]; }
 export { D2R, R2D };
+
+// Beobachtungsfenster in den nächsten 24 Stunden: Objekt mindestens minAlt über dem
+// Horizont, Sonne mindestens 6° darunter (nautische Dämmerung).
+export function observeWindow(target, date, lat, lon, minAlt = 10, sunMax = -6) {
+  const obs = new A.Observer(lat, lon, 0);
+  const fixed = target.kind !== 'body' || target.minor;
+  const hor = (id, t) => {
+    const time = A.MakeTime(new Date(t));
+    const e = fixed && id !== 'Sun' ? { ra: target.ra / 15, dec: target.dec } : A.Equator(id, time, obs, true, true);
+    return A.Horizon(time, obs, e.ra, e.dec, 'normal');
+  };
+  const ok = t => { const h = hor(target.id, t); return h.altitude >= minAlt && hor('Sun', t).altitude <= sunMax; };
+  const edge = (a, b, want) => { for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (ok(m) === want) b = m; else a = m; } return b; };
+  const t0 = date.getTime(), step = 10 * 60e3;
+  let start = null, end = null, everHigh = false, best = null;
+  for (let i = 0; i <= 36 * 6; i++) {
+    const t = t0 + i * step;
+    if (start == null && i > 24 * 6) break;
+    const h = hor(target.id, t), s = hor('Sun', t).altitude;
+    if (h.altitude >= minAlt) everHigh = true;
+    const good = h.altitude >= minAlt && s <= sunMax;
+    if (good && start == null) start = i === 0 ? t0 : edge(t - step, t, true);
+    if (good && start != null && (!best || h.altitude > best.alt)) best = { alt: h.altitude, az: h.azimuth, at: t };
+    if (!good && start != null) { end = edge(t - step, t, false); break; }
+  }
+  if (start == null) return { none: true, reason: everHigh ? 'day' : 'low' };
+  return { start: new Date(start), end: end ? new Date(end) : null, now: start === t0, maxAlt: best.alt, maxAz: best.az, maxAt: new Date(best.at) };
+}

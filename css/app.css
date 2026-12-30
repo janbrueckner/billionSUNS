@@ -260,3 +260,31 @@ body.frozen #freezeFrame{display:block}
 .orMoons b{color:var(--accent);font-weight:500}
 .orMoons span{flex:none}
 #orInfo p{margin:2px 0 0;font-size:11px;line-height:1.4}
+/* v1.8: Infotext, Wikipedia, 3D-Menü */
+a.btn{display:inline-flex;align-items:center;background:rgba(70,214,230,.06);border:1px solid var(--line);border-radius:2px;padding:8px 12px;min-height:40px;
+  text-transform:uppercase;letter-spacing:.1em;font-size:13px;font-weight:500;color:var(--ink);text-decoration:none;box-sizing:border-box}
+a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
+#info.peek a.btn{min-height:32px;padding:4px 10px;font-size:11px}
+#infoText{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--ink)}
+#info.peek #infoText{display:none}
+#orMenuBtn{position:absolute;top:8px;right:calc(var(--safe-r) + 8px);background:var(--panel);min-height:36px;width:40px;padding:0;font-size:16px}
+#orMenu.pop{position:absolute;z-index:3;top:52px;right:calc(var(--safe-r) + 8px);width:min(250px,calc(100% - 16px));background:var(--panel2);border:1px solid var(--line);
+  padding:4px 8px;clip-path:var(--cut);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#orMenu .frow:first-child{border-top:0}
+#orTools{max-width:calc(100% - 70px)}
+.olabel{pointer-events:auto;cursor:pointer;padding:4px 0}
+.olabel.focus{color:var(--accent2)}.olabel.focus i{border-color:var(--accent2)}
+#orInfo{max-height:38vh;overflow:auto}
+.orObs{font-size:13px;line-height:1.45;margin:4px 0}
+.orObs .k{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
+.orObs b{font-weight:500;color:var(--accent2)}
+.orObs .muted{font-size:12px}
+.orMoons{display:flex;gap:4px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
+.mchip{flex:none;min-height:30px;padding:3px 8px;font:11px var(--mono);text-transform:none;letter-spacing:0;white-space:nowrap}
+.mchip b{color:var(--accent);font-weight:500}
+.mchip.on{border-color:var(--accent2)}.mchip.on b{color:var(--accent2)}
+.orFocus{border-left:2px solid var(--accent2);padding:2px 0 2px 10px;margin:4px 0}
+.orFocus h4{margin:0;font:600 14px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--accent2)}
+.orFocus p{margin:2px 0;font-size:13px;line-height:1.4}
+.orText{font-size:13px;line-height:1.45;margin:4px 0}
+#orInfo a,#infoText a{color:var(--accent)}
