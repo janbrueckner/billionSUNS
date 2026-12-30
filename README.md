@@ -16,6 +16,12 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Beobachtungsplatz per „Standort im Scan setzen“ festlegen. Der Scan bleibt nur auf diesem Gerät gespeichert.
 - **Teleskopaufnahmen**: Antippen eines Objekts lädt Bilder aus den eingeschalteten Quellen; „Teleskop“ öffnet einen zoombaren Ganzhimmel-Viewer.
 - **Entdecken**: NASA-Bild des Tages, Mars-Rover, Erde (EPIC), freie Archivsuche.
+- **Kosmos**: 3D-Flug von der Sonne über die Milchstraße, Lokale Gruppe und Lokales Volumen zu Virgo-Haufen, Großem Attraktor,
+  Laniakea, kosmischem Netz und Hintergrundstrahlung. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
+  Milchstraße als Modell nach Messungen (Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, R0 GRAVITY 2021);
+  Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
+  kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
+  Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
 
 ## Quellen (in der App ein- und ausschaltbar)
 NASA Image and Video Library (inkl. Hubble, Webb, Chandra, Spitzer) · Durchmusterungen über HiPS/CDS Straßburg:
@@ -39,3 +45,4 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
 Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
+Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012, über VizieR), Planck PR3 CMB (ESA/Planck, über CDS HiPS).

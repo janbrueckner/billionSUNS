@@ -1,0 +1,471 @@
+// Kosmos in 3D: Milchstraße (Modell nach Messdaten), Lokale Gruppe, Lokales Volumen,
+// Galaxienhaufen, Superhaufen, kosmisches Netz (2MRS) und Hintergrundstrahlung (Planck).
+// Einheit: kpc. Welt = galaktozentrisch: Zentrum im Ursprung, Sonne bei (−R0, 0, z☉),
+// x zeigt von der Sonne zum Zentrum, y in Richtung l = 90°, z zum galaktischen Nordpol.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
+
+const D2R = Math.PI / 180;
+export const R0 = 8.275, ZSUN = 0.0208, LY = 3261.56;        // GRAVITY 2021; Bennett & Bovy 2019; Lj pro kpc
+export const SUN = [-R0, 0, ZSUN];
+const MEQ = [[-0.0548755604162154, -0.8734370902348850, -0.4838350155487132], [0.4941094278755837, -0.4448296299600112, 0.7469822444972189], [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669]];
+export function galVec(ra, dec) {
+  const a = ra * D2R, d = dec * D2R, e = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+  return MEQ.map(r => r[0] * e[0] + r[1] * e[1] + r[2] * e[2]);
+}
+export const lbVec = (l, b) => [Math.cos(b * D2R) * Math.cos(l * D2R), Math.cos(b * D2R) * Math.sin(l * D2R), Math.sin(b * D2R)];
+export const worldRD = (ra, dec, d) => { const g = galVec(ra, dec); return [SUN[0] + d * g[0], SUN[1] + d * g[1], SUN[2] + d * g[2]]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const SG_N = new THREE.Vector3(...lbVec(47.37, 6.32));          // Pol der supergalaktischen Ebene
+const GAL_N = new THREE.Vector3(0, 0, 1);
+
+// Rotverschiebung → Entfernung: flaches ΛCDM, H0 = 70 km/s/Mpc, Ωm = 0,3.
+// Geschwindigkeit bis 2000 km/s im System der Lokalen Gruppe (Karachentsev & Makarov 1996),
+// ab 6000 km/s im Ruhesystem der Hintergrundstrahlung (Planck 2018), dazwischen gleitend.
+export const C = 299792.458, H0 = 70, OM = 0.3;
+const E = z => Math.sqrt(OM * (1 + z) ** 3 + 1 - OM);
+export function zDist(z) { const n = 64; let s = 0; for (let i = 0; i < n; i++) s += 1 / E((i + 0.5) / n * z); return C / H0 * s * z / n * 1000; }
+export function lookback(z) { const n = 64; let s = 0; for (let i = 0; i < n; i++) { const zz = (i + 0.5) / n * z; s += 1 / ((1 + zz) * E(zz)); } return 977.8 / H0 * s * z / n; }   // Mrd. Jahre
+const APEX_LG = lbVec(93, -4), APEX_CMB = lbVec(264.021, 48.253);
+export function vFrame(g, vh) {
+  const vlg = vh + 316 * dot(g, APEX_LG), vcmb = vh + 369.82 * dot(g, APEX_CMB), w = Math.min(1, Math.max(0, (vlg - 2000) / 4000));
+  return vlg + w * (vcmb - vlg);
+}
+export function worldV(ra, dec, vh) { const g = galVec(ra, dec), v = vFrame(g, vh), d = zDist(v / C); return { p: [SUN[0] + d * g[0], SUN[1] + d * g[1], SUN[2] + d * g[2]], v, d }; }
+
+// Spiralarme nach Reid et al. 2019 (ApJ 885, 131), Tab. 2: geknickte logarithmische Spiralen, R0 = 8,15 kpc.
+// β = galaktozentrischer Azimut (0 zur Sonne, wächst mit der galaktischen Länge); ψ Steigungswinkel vor/nach dem Knick.
+export const ARMS = [
+  { id: 'arm:norma', name: 'Norma-Arm', bk: 18, pl: -1.0, ph: 19.5, rk: 4.46, b0: 5, b1: 54, w: 0.14, col: '#8fb6ff' },
+  { id: 'arm:sct', name: 'Scutum-Centaurus-Arm', bk: 23, pl: 14.1, ph: 12.1, rk: 4.91, b0: 0, b1: 104, w: 0.23, col: '#7fd0ff' },
+  { id: 'arm:sgr', name: 'Sagittarius-Carina-Arm', bk: 24, pl: 17.1, ph: 1.0, rk: 6.04, b0: 2, b1: 97, w: 0.27, col: '#7ff0e0' },
+  { id: 'arm:local', name: 'Orion-Arm (Lokaler Arm)', bk: 9, pl: 11.4, ph: 11.4, rk: 8.26, b0: -8, b1: 34, w: 0.31, col: '#ffe08a' },
+  { id: 'arm:per', name: 'Perseus-Arm', bk: 40, pl: 10.3, ph: 8.7, rk: 8.87, b0: -23, b1: 115, w: 0.35, col: '#a8c8ff' },
+  { id: 'arm:out', name: 'Äußerer Arm', bk: 18, pl: 3.0, ph: 9.4, rk: 12.24, b0: -16, b1: 71, w: 0.65, col: '#9fb0ff' },
+];
+const armR = (a, beta) => a.rk * Math.exp(-(beta - a.bk) * D2R * Math.tan((beta < a.bk ? a.pl : a.ph) * D2R));
+// Reid-Rahmen (Sonne bei x = −8,15) → Welt: heliozentrische Lage bleibt erhalten
+const armXY = (R, beta) => [-R * Math.cos(beta * D2R) + 8.15 - R0, R * Math.sin(beta * D2R)];
+const BAR_ANG = 27, BAR_LEN = 5.0;   // Wegg & Gerhard 2013 (27 ± 2°); Wegg, Gerhard & Portail 2015 (Halblänge 5,0 kpc)
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// Weiche Leuchtpunkte, Größe in kpc; unter minPx energieerhaltend abgedunkelt
+function glowMaterial(opt = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 500 }, uMinPx: { value: opt.minPx ?? 1 }, uMaxPx: { value: opt.maxPx ?? 64 }, uGain: { value: opt.gain ?? 1 }, uFloor: { value: opt.floor ?? 0 }, uOpacity: { value: 1 }, uDpr: { value: 1 } },
+    vertexShader: `attribute float asize; attribute vec3 acol; uniform float uScale, uMinPx, uMaxPx, uFloor, uDpr; varying vec3 vC; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float px = asize * uScale * uDpr / max(-mv.z, 1e-9); float p = max(px, uMinPx * uDpr);
+        vA = max(uFloor, min(1.0, px * px / (p * p))); gl_PointSize = min(p, uMaxPx * uDpr); vC = acol; }`,
+    fragmentShader: `uniform float uGain, uOpacity; varying vec3 vC; varying float vA;
+      void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0; if (r2 > 1.0) discard; float a = 1.0 - r2; a *= a;
+        gl_FragColor = vec4(vC * uGain, a * vA * uOpacity); }`,
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+function points(pos, size, col, mat) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('asize', new THREE.Float32BufferAttribute(size, 1));
+  g.setAttribute('acol', new THREE.Float32BufferAttribute(col, 3));
+  const p = new THREE.Points(g, mat); p.frustumCulled = false; return p;
+}
+function fatLine(pts, color, width, opacity, dashed) {
+  const flat = []; for (const p of pts) flat.push(p[0], p[1], p[2]);
+  const mat = new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthTest: false, depthWrite: false, dashed: !!dashed });
+  const l = new Line2(new LineGeometry().setPositions(flat), mat); l.computeLineDistances(); l.frustumCulled = false; return l;
+}
+// Kreis in einer Ebene (Normale n) um c
+function circlePts(c, r, n, N = 160) {
+  const nn = new THREE.Vector3(...n).normalize(), a = new THREE.Vector3(1, 0, 0);
+  if (Math.abs(nn.dot(a)) > 0.9) a.set(0, 1, 0);
+  const u = a.clone().cross(nn).normalize(), v = nn.clone().cross(u), out = [];
+  for (let k = 0; k <= N; k++) { const t = k / N * 2 * Math.PI, x = Math.cos(t) * r, y = Math.sin(t) * r; out.push([c[0] + u.x * x + v.x * y, c[1] + u.y * x + v.y * y, c[2] + u.z * x + v.z * y]); }
+  return out;
+}
+
+const COL = { sun: '#ffe3a3', bh: '#ff8a3d', mw: '#ffe9c0', arm: '#8fc4ff', gc: '#ffd27a', spiral: '#9ec9ff', ell: '#ffcf8f', dwarf: '#8fb3c8', group: '#46d6e6', cluster: '#ffb547', scl: '#ff8a3d', web: '#46d6e6', univ: '#ff7a5a' };
+const isEll = t => t && /^(E|cE|cD|S0|dSph|dE)/.test(t);
+
+// Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien
+export const CLUSTERS = [
+  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 7000, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
+  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 4500, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 18500, cone: 3 },
+  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 2000, view: 9000, parent: 'lan', wiki: null, cone: 2 },
+  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1800, view: 8000, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
+  { id: 'norma', name: 'Norma-Haufen · Großer Attraktor', ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
+  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2500, view: 30000, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
+  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 3000, view: 40000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
+  { id: 'shapley', name: 'Shapley-Superhaufen', ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
+];
+
+export class CosmosView {
+  constructor(host, labelsEl) {
+    this.host = host; this.labelsEl = labelsEl;
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setClearColor(0x010307, 1);
+    host.appendChild(r.domElement);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.001, 1e8);
+    const c = this.controls = new OrbitControls(this.camera, r.domElement);
+    Object.assign(c, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.7, zoomSpeed: 1.35, enablePan: false, minDistance: 0.05, maxDistance: 6e7 });
+    c.addEventListener('start', () => { if (this.fly) this.fly.user = true; });
+    setOrbitUp(c, GAL_N);
+    bindTap(r.domElement, (x, y) => this.tap(x, y));
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
+    window.addEventListener('resize', () => this.resize());
+    this.opts = { mw: true, arms: true, gcs: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true };
+    this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
+  }
+  async init(base) {
+    const lv = await fetch(base + 'data/cosmos/lv.json').then(r => r.json());
+    let lss = null;
+    try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
+    this.lv = lv; this.lss = lss;
+    this.buildMilkyWay();
+    this.buildLocal(lv);
+    this.buildLarge(lss, base);
+    this.buildScale();
+    this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
+    for (const o of this.objs) o.lw = (o.el.querySelector('span').offsetWidth || o.name.length * 7) + 24;
+    this.resize();
+    const cam = this.camera;
+    cam.up.copy(GAL_N);
+    cam.position.set(...lbVec(-150, 38)).multiplyScalar(this.fitDist(22));
+    this.controls.target.set(0, 0, 0);
+    this.focus('mw', { instant: true });
+  }
+  resize() {
+    const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
+    this.w = w; this.h = h;
+    this.renderer.setSize(w, h, false); this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  fitDist(r) { return r / Math.tan(this.camera.fov * D2R / 2) / Math.min(1, this.camera.aspect) * 1.08; }
+  add(o) {
+    o.prio = o.prio ?? 0; o.labR = o.labR ?? 10; o.r = o.r ?? 0.1;
+    const el = document.createElement('div'); el.className = 'olabel slabel clab ' + o.kind; el.style.setProperty('--c', o.color || '#46d6e6');
+    el.innerHTML = `<i></i><span>${o.name}</span>`; el.hidden = true; o.shown = false;
+    this.labelsEl.appendChild(el); o.el = el;
+    this.objs.push(o); this.byId.set(o.id, o); return o;
+  }
+  // ---------- Milchstraße ----------
+  buildMilkyWay() {
+    const R = rng(20261230), N = Math.min(innerWidth, innerHeight) < 600 ? 52000 : 80000;
+    const pos = [], size = [], col = [];
+    const gauss = () => { let u = 0, v = 0; while (u === 0) u = R(); v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const lap = s => (R() < 0.5 ? -1 : 1) * -Math.log(1 - R()) * s;
+    const push = (x, y, z, s, c, b = 1) => { pos.push(x, y, z); size.push(s * 0.5); col.push(c[0] * b, c[1] * b, c[2] * b); };
+    const OLD = [1.0, 0.88, 0.72], YOUNG = [0.6, 0.76, 1.0], HII = [1.0, 0.42, 0.62], BULGE = [1.0, 0.8, 0.52], HALO = [0.85, 0.8, 0.7];
+    // dünne Scheibe: Skalenlänge 2,6 kpc, Skalenhöhe 0,3 kpc (Bland-Hawthorn & Gerhard 2016)
+    for (let i = 0; i < N * 0.34; i++) {
+      const r = -2.6 * Math.log(R() * R()); if (r > 17 || r < 0.6) { i--; continue; }
+      const t = R() * 2 * Math.PI; push(r * Math.cos(t), r * Math.sin(t), lap(0.3 * (r < 3 ? 0.6 : 1)), 0.11, OLD, 0.22 + 0.18 * R());
+    }
+    // Spiralarme: gemessene Abschnitte und deren Fortsetzung (gestrichelt verstanden: Rückseite unsicher)
+    const armPts = [];
+    for (const a of ARMS) {
+      const flatLo = Math.abs(a.pl) < 5, flatHi = Math.abs(a.ph) < 5;
+      let lo = a.b0, hi = a.b1;
+      while (lo > a.b0 - (flatLo ? 40 : 170) && armR(a, lo - 1) < 16.5 && armR(a, lo - 1) > 3.1) lo--;
+      while (hi < a.b1 + (flatHi ? 40 : 170) && armR(a, hi + 1) > 3.1 && armR(a, hi + 1) < 16.5) hi++;
+      armPts.push({ a, lo, hi });
+    }
+    const total = armPts.reduce((s, q) => s + (q.hi - q.lo) * Math.sqrt(q.a.rk), 0);
+    for (const q of armPts) {
+      const n = Math.round(N * 0.42 * (q.hi - q.lo) * Math.sqrt(q.a.rk) / total);
+      for (let i = 0; i < n; i++) {
+        const beta = q.lo + R() * (q.hi - q.lo), measured = beta >= q.a.b0 && beta <= q.a.b1;
+        if (!measured && R() < 0.3) continue;
+        const Rr = armR(q.a, beta), w = (q.a.w + 0.042 * Math.max(0, Rr - 8)) * 1.6;
+        const [x, y] = armXY(Rr + gauss() * w, beta + gauss() * 1.2);
+        const h = R() < 0.06;
+        push(x, y, gauss() * 0.07, h ? 0.2 : 0.08, h ? HII : YOUNG, h ? 0.55 : 0.32 + 0.3 * R());
+      }
+    }
+    // 3-kpc-Arme um den Balken (vereinfacht als Bogen, R ≈ 3,5 kpc)
+    for (let i = 0; i < N * 0.03; i++) { const t = R() * 2 * Math.PI, r = 3.5 + gauss() * 0.25; push(r * Math.cos(t) * 1.05, r * Math.sin(t) * 0.8, gauss() * 0.08, 0.09, YOUNG, 0.22); }
+    // Balken und Bulge: Winkel 27° zur Linie Sonne–Zentrum, nahes Ende bei positiver galaktischer Länge
+    const ca = Math.cos(BAR_ANG * D2R), sa = Math.sin(BAR_ANG * D2R), bx = [-ca, sa];
+    for (let i = 0; i < N * 0.17; i++) {
+      let u, v, z;
+      if (R() < 0.55) { u = gauss() * 0.9; v = gauss() * 0.57; z = gauss() * 0.3; }      // Bulge (1 : 0,63 : 0,26)
+      else { u = (R() * 2 - 1) * BAR_LEN * Math.sqrt(R()); v = gauss() * 0.35; z = gauss() * 0.14; }
+      push(u * bx[0] - v * bx[1], u * bx[1] + v * bx[0], z, 0.1, BULGE, 0.3 + 0.25 * R());
+    }
+    // Sternhalo (dünn): Dichte ∝ r^−3,5
+    for (let i = 0; i < N * 0.03; i++) {
+      const r = 2 * Math.pow(1 - R() * 0.97, -1 / 0.5); if (r > 60) { i--; continue; }
+      const ct = R() * 2 - 1, st = Math.sqrt(1 - ct * ct), ph = R() * 2 * Math.PI;
+      push(r * st * Math.cos(ph), r * st * Math.sin(ph), r * ct * 0.8, 0.14, HALO, 0.25);
+    }
+    this.mwMat = glowMaterial({ minPx: 0.8, maxPx: 11, gain: 1.15 }); this.mats.push(this.mwMat);
+    this.mw = points(pos, size, col, this.mwMat); this.scene.add(this.mw);
+    // Leuchten der Milchstraße aus großer Ferne
+    this.mwGlowMat = glowMaterial({ minPx: 2.2, maxPx: 400, gain: 1, floor: 1 }); this.mats.push(this.mwGlowMat);
+    this.mwGlow = points([0, 0, 0], [30], [1, 0.9, 0.72], this.mwGlowMat); this.scene.add(this.mwGlow);
+    // Linien der gemessenen Armabschnitte
+    this.armLines = new THREE.Group(); this.scene.add(this.armLines);
+    for (const a of ARMS) {
+      const pts = []; for (let b = a.b0; b <= a.b1; b += 0.5) { const [x, y] = armXY(armR(a, b), b); pts.push([x, y, 0]); }
+      this.armLines.add(fatLine(pts, a.col, 1.4, 0.55));
+      const mid = (a.b0 + a.b1) / 2, [x, y] = armXY(armR(a, mid), mid);
+      this.add({ id: a.id, name: a.name, kind: 'arm', pos: [x, y, 0], r: 1.5, view: 7.5, parent: 'mw', color: a.col, labR: 3.5, prio: 70, arm: a, up: 'gal' });
+    }
+    this.add({ id: 'mw', name: 'Milchstraße', kind: 'mw', pos: [0, 0, 0], r: 13.5, view: 22, parent: 'lg', color: COL.mw, labR: 160, prio: 98, up: 'gal' });
+    this.add({ id: 'sun', name: 'Sonne', kind: 'sun', pos: SUN.slice(), r: 0.05, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
+    this.add({ id: 'sgra', name: 'Sagittarius A*', kind: 'bh', pos: [0, 0, 0], r: 0.05, view: 4, parent: 'mw', color: COL.bh, labR: 2.2, prio: 96, up: 'gal' });
+  }
+  // ---------- Nachbarschaft: LVDB ----------
+  buildLocal(lv) {
+    const pos = [], size = [], col = [], cc = new THREE.Color();
+    for (const g of lv.gal) {
+      const ell = isEll(g.t), dwarf = g.kind !== 'host' && !(g.m > 9.3);
+      const D = g.D || Math.max(g.rh ? g.rh * 4 : 0, g.m ? 30 * Math.pow(10, 0.35 * (g.m - 10.7)) : 1);
+      cc.set(g.t ? (ell ? COL.ell : COL.spiral) : dwarf ? COL.dwarf : COL.spiral);
+      const b = Math.min(1, Math.max(0.45, 0.35 + 0.13 * ((g.m || 6) - 6)));
+      pos.push(...g.p); size.push(D); col.push(cc.r * b, cc.g * b, cc.b * b);
+      const big = (g.m || 0) >= 10, mid = (g.m || 0) >= 8.5;
+      const parent = g.k === 'm_031' ? 'lg' : g.h === 'mw' || g.h === 'lmc' || g.h === 'smc' ? 'mw' : g.h === 'm_031' || g.h === 'm_033' ? 'm_031' : g.kind === 'lf' ? 'lg' : g.g && g.g !== 'Milchstraße' && g.g !== 'Andromeda' ? 'grp:' + g.g : 'lv';
+      this.add({ id: g.k, name: g.n, kind: 'gal', gal: g, pos: g.p, r: D / 2, view: Math.max(D * 1.1, 4), parent, prio: 40 + (g.m || 5) * 4 + (g.w ? 8 : 0),
+        labR: g.k === 'm_031' ? 600 : big ? 380 : mid ? 90 : g.w ? 60 : 22, color: g.t ? (ell ? COL.ell : COL.spiral) : dwarf ? COL.dwarf : COL.spiral, up: 'gal', pick: true });
+    }
+    this.galMat = glowMaterial({ minPx: 3, maxPx: 900, gain: 1, floor: 0.9 }); this.mats.push(this.galMat);
+    this.gals = points(pos, size, col, this.galMat); this.scene.add(this.gals);
+    // Kugelsternhaufen (Harris 2010 und Ergänzungen, über die LVDB)
+    const gp = [], gs = [], gcl = [];
+    for (const [name, x, y, z, d] of lv.gc) {
+      gp.push(x, y, z); gs.push(0.04); gcl.push(1, 0.82, 0.48);
+      this.add({ id: 'gc:' + name, name, kind: 'gc', pos: [x, y, z], r: 0.02, view: 2.2, parent: 'mw', color: COL.gc, labR: 0.2, prio: 20, gc: { d }, up: 'gal', pick: true });
+    }
+    this.gcMat = glowMaterial({ minPx: 2.6, maxPx: 12, gain: 1, floor: 0.85 }); this.mats.push(this.gcMat);
+    this.gcs = points(gp, gs, gcl, this.gcMat); this.scene.add(this.gcs);
+    // Gruppen aus den Wirtsgalaxien der LVDB
+    this.rings = new THREE.Group(); this.scene.add(this.rings);
+    const groups = new Map();
+    for (const g of lv.gal) if (g.g && g.g !== 'Milchstraße' && g.g !== 'Andromeda') { if (!groups.has(g.g)) groups.set(g.g, []); groups.get(g.g).push(g); }
+    const HOST = { 'M81-Gruppe': 'm_081', 'Centaurus-A-Gruppe': 'ngc_5128', 'Sculptor-Gruppe': 'ngc_0253', 'Leo-I-Gruppe': 'ngc_3379', 'Maffei-Gruppe': 'maffei_1' };
+    const WIKI = { 'M81-Gruppe': 'M81-Gruppe', 'Centaurus-A-Gruppe': 'Centaurus A', 'Sculptor-Gruppe': 'Sculptor-Gruppe', 'Leo-I-Gruppe': 'Leo-I-Gruppe', 'Maffei-Gruppe': 'Maffei-Gruppe' };
+    for (const [name, mem] of groups) {
+      const hostG = lv.gal.find(g => g.k === HOST[name]); if (!hostG) continue;
+      const rr = Math.min(1500, Math.max(300, ...mem.map(m => dist3(m.p, hostG.p)).sort((a, b) => a - b).slice(0, Math.ceil(mem.length * 0.9)).slice(-1)));
+      const o = this.add({ id: 'grp:' + name, name, kind: 'group', pos: hostG.p.slice(), r: rr, view: rr * 1.5, parent: 'lv', color: COL.group, labR: 2200, prio: 88, members: mem.length, wiki: WIKI[name], up: 'sg', ringR: rr });
+      o.ring = fatLine(circlePts(o.pos, rr, SG_N.toArray(), 96), COL.group, 1, 0.3); this.rings.add(o.ring);
+    }
+    // Lokale Gruppe: Mitte zwischen Milchstraße und Andromeda, Ring 1 Mpc (Nullgeschwindigkeitsfläche, Karachentsev et al. 2009)
+    const m31 = lv.gal.find(g => g.k === 'm_031'), mid = [m31.p[0] / 2, m31.p[1] / 2, m31.p[2] / 2];
+    const lgN = lv.gal.filter(g => dist3(g.p, mid) < 1300).length + 1;
+    const lg = this.add({ id: 'lg', name: 'Lokale Gruppe', kind: 'group', pos: mid, r: 1000, view: 1500, parent: 'lv', color: COL.group, labR: 2600, prio: 95, members: lgN, wiki: 'Lokale Gruppe', up: 'sg' });
+    lg.ring = fatLine(circlePts(mid, 1000, SG_N.toArray(), 128), COL.group, 1.2, 0.42); this.rings.add(lg.ring);
+    this.add({ id: 'lv', name: 'Lokales Volumen', kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg' });
+  }
+  // ---------- Großräumige Struktur ----------
+  buildLarge(lss, base) {
+    const refined = lss && lss.clusters ? lss.clusters : {};
+    for (const c of CLUSTERS) {
+      const rv = refined[c.id] ? refined[c.id].v : c.v, w = worldV(c.ra, c.dec, rv);
+      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, vFrame: w.v, dz: w.d, n2: refined[c.id] ? refined[c.id].n : 0 } });
+      o.ring = fatLine(circlePts(o.pos, c.ring, SG_N.toArray(), 96), c.scl ? COL.scl : COL.cluster, 1, 0.38); this.rings.add(o.ring);
+    }
+    const virgo = this.byId.get('virgo'), norma = this.byId.get('norma');
+    const vsc = this.add({ id: 'vsc', name: 'Virgo-Superhaufen', kind: 'scl', pos: virgo.pos.slice(), r: 27000, view: 33000, parent: 'lan', color: COL.scl, labR: 70000, prio: 93, wiki: 'Virgo-Superhaufen', up: 'sg' });
+    vsc.ring = fatLine(circlePts(vsc.pos, 27000, SG_N.toArray(), 160), COL.scl, 1.1, 0.4, true); vsc.ring.material.dashSize = 1800; vsc.ring.material.gapSize = 1400; this.rings.add(vsc.ring);
+    const lan = this.add({ id: 'lan', name: 'Laniakea', kind: 'scl', pos: norma.pos.slice(), r: 80000, view: 120000, parent: 'web', color: COL.scl, labR: 200000, prio: 94, wiki: 'Laniakea', up: 'sg' });
+    lan.ring = fatLine(circlePts(lan.pos, 80000, SG_N.toArray(), 200), COL.scl, 1.3, 0.5, true); lan.ring.material.dashSize = 5000; lan.ring.material.gapSize = 3500; this.rings.add(lan.ring);
+    // 2MRS: Galaxien im Rotverschiebungsraum
+    const R = lss ? lss.depth || 300000 : 300000;
+    this.add({ id: 'web', name: 'Kosmisches Netz', kind: 'web', pos: SUN.slice(), r: R, view: R * 1.05, parent: 'univ', color: COL.web, labR: 1e6, prio: 92, up: 'sg', n: lss ? lss.n : 0 });
+    if (lss && lss.bin) this.loadLss(base + 'data/cosmos/' + lss.bin, lss);
+    // Hintergrundstrahlung (Planck PR3), mitbewegte Entfernung der letzten Streuung ≈ 13,9 Gpc
+    const RC = 1.39e7;
+    this.add({ id: 'univ', name: 'Beobachtbares Universum', kind: 'univ', pos: SUN.slice(), r: RC, view: RC * 1.25, parent: null, color: COL.univ, labR: 1e9, prio: 91, wiki: 'Beobachtbares Universum', up: 'sg' });
+    const geo = new THREE.BufferGeometry(), P = [], UV = [], I = [], NL = 128, NB = 64;
+    for (let j = 0; j <= NB; j++) for (let i = 0; i <= NL; i++) {
+      const l = 180 - i / NL * 360, b = -90 + j / NB * 180, v = lbVec(l, b);
+      P.push(SUN[0] + v[0] * RC, SUN[1] + v[1] * RC, SUN[2] + v[2] * RC); UV.push(i / NL, j / NB);
+    }
+    for (let j = 0; j < NB; j++) for (let i = 0; i < NL; i++) { const a = j * (NL + 1) + i, b = a + NL + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(I);
+    const tex = new THREE.TextureLoader().load(base + 'data/tex/cmb.jpg'); tex.colorSpace = THREE.SRGBColorSpace;
+    this.cmb = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    this.cmb.renderOrder = -5; this.cmb.frustumCulled = false; this.scene.add(this.cmb);
+  }
+  async loadLss(url, meta) {
+    try {
+      const buf = await fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      const n = meta.n, q = new Int16Array(buf, 0, n * 3), k = new Uint8Array(buf, n * 6, n), s = meta.unit;
+      const pos = new Float32Array(n * 3), size = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        pos[i * 3] = q[i * 3] * s + SUN[0]; pos[i * 3 + 1] = q[i * 3 + 1] * s + SUN[1]; pos[i * 3 + 2] = q[i * 3 + 2] * s + SUN[2];
+        const L = k[i] / 255;      // Leuchtkraft-Rang 0…1
+        size[i] = 120 + 260 * L;
+        cc.setHSL(0.53 - 0.42 * L, 0.75, 0.52 + 0.18 * L); const b = 0.45 + 0.45 * L;
+        col[i * 3] = cc.r * b; col[i * 3 + 1] = cc.g * b; col[i * 3 + 2] = cc.b * b;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('asize', new THREE.BufferAttribute(size, 1)); g.setAttribute('acol', new THREE.BufferAttribute(col, 3));
+      this.lssMat = glowMaterial({ minPx: 1.4, maxPx: 10, gain: 1, floor: 0.55 }); this.mats.push(this.lssMat);
+      this.lssPts = new THREE.Points(g, this.lssMat); this.lssPts.frustumCulled = false; this.scene.add(this.lssPts);
+    } catch (e) { console.warn('2MRS nicht geladen', e); }
+  }
+  // Maßstabsringe um die Sonne (Zehnerpotenzen)
+  buildScale() {
+    this.scaleRings = [];
+    for (let e = -1; e <= 7; e++) {
+      const r = Math.pow(10, e), g = new THREE.Group();
+      const nG = fatLine(circlePts(SUN, r, [0, 0, 1], 180), 0x46d6e6, 0.8, 0.22), nS = fatLine(circlePts(SUN, r, SG_N.toArray(), 180), 0x46d6e6, 0.8, 0.22);
+      g.add(nG, nS); g.userData = { r, nG, nS }; this.scene.add(g);
+      const el = document.createElement('div'); el.className = 'sring'; el.textContent = scaleText(r); el.hidden = true; this.labelsEl.appendChild(el);
+      this.scaleRings.push({ r, g, el });
+    }
+  }
+  setOpts(o) { Object.assign(this.opts, o); this.labelsEl.classList.toggle('nonames', !this.opts.labels); }
+  // ---------- Fokus ----------
+  focus(id, opt = {}) {
+    const o = this.byId.get(id); if (!o) return;
+    const cam = this.camera, c = this.controls, T0 = c.target.clone(), T1 = new THREE.Vector3(...o.pos);
+    const d0 = cam.position.distanceTo(c.target), d1 = opt.dist ?? this.fitDist(o.view);
+    const up1 = o.up === 'sg' ? SG_N.clone() : GAL_N.clone();
+    this.focusId = id;
+    c.minDistance = Math.max(0.003, Math.min(o.r * 0.6, d1 * 0.05));
+    const dir = cam.position.clone().sub(c.target).normalize();
+    if (opt.instant) {
+      this.fly = null; c.target.copy(T1); cam.position.copy(T1).addScaledVector(dir, d1); cam.up.copy(up1); setOrbitUp(c, up1);
+    } else {
+      const L = T0.distanceTo(T1), hump = Math.max(0, Math.log(L * 1.3 / Math.max(d0, d1)));
+      this.fly = { t0: performance.now(), dur: 1300 + 1100 * Math.min(1, hump / 9), T0, T1, d0, d1, hump, up0: cam.up.clone(), up1 };
+    }
+    for (const x of this.objs) if (x.el.classList.contains('focus') !== (x.id === id)) x.el.classList.toggle('focus', x.id === id);
+    this.onFocus && this.onFocus(o);
+  }
+  parentOf(id) { const o = this.byId.get(id); return o && o.parent; }
+  tap(x, y) {
+    let best = null, bd = 1e9;
+    for (const o of this.objs) {
+      const s = o.scr; if (!s || !s.front) continue;
+      if (!o.shown && !(o.pick && s.on)) continue;
+      const lim = o.shown ? Math.max(22, s.ring / 2 + 4) : 14, d = Math.hypot(s.x - x, s.y - y);
+      const score = d - (o.shown ? 4 : 0);
+      if (d < lim && score < bd) { bd = score; best = o; }
+    }
+    if (best) { this.focus(best.id); return; }
+    const t = performance.now();
+    if (t - this.lastEmpty < 380) { this.lastEmpty = 0; this.onEmptyDouble && this.onEmptyDouble(); } else this.lastEmpty = t;
+  }
+  start() { if (this.running) return; this.running = true; const loop = () => { if (!this.running) return; this.frame(); requestAnimationFrame(loop); }; loop(); }
+  stop() { this.running = false; }
+  frame() {
+    const cam = this.camera, c = this.controls, f = this.fly;
+    if (f) {
+      const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);
+      c.target.lerpVectors(f.T0, f.T1, e);
+      const ld = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
+      const dir = cam.position.clone().sub(c.target); if (dir.lengthSq() < 1e-30) dir.set(0, -1, 0.5);
+      cam.position.copy(c.target).addScaledVector(dir.normalize(), Math.exp(ld));
+      cam.up.copy(slerpDir(f.up0, f.up1, e));
+      if (t >= 1) { this.fly = null; setOrbitUp(c, f.up1); }
+    }
+    c.update();
+    const dist = cam.position.distanceTo(c.target);
+    const near = Math.max(1e-4, dist * 1e-3);
+    if (Math.abs(cam.near - near) > near * 0.25) { cam.near = near; cam.far = Math.max(3e7, dist * 1e4); cam.updateProjectionMatrix(); }
+    const w = this.w || 1, h = this.h || 1, kPx = h / 2 / Math.tan(cam.fov * D2R / 2), minWH = Math.min(w, h);
+    const dpr = this.renderer.getPixelRatio();
+    for (const m of this.mats) { m.uniforms.uScale.value = kPx; m.uniforms.uDpr.value = dpr; }
+    // Sichtbarkeit der Ebenen
+    const dMw = cam.position.length();
+    const mwPx = 15 / dMw * kPx;
+    this.mw.visible = this.opts.mw && mwPx > 3;
+    this.mwGlow.visible = this.opts.galaxies || this.opts.mw;
+    this.mwGlowMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (60 - mwPx) / 40));
+    this.armLines.visible = this.opts.arms && mwPx > 40;
+    // Nahe Galaxien (LVDB) blenden ab ~40 Mpc Kameraabstand aus, damit 2MRS das Bild bestimmt
+    const gA = Math.min(1, Math.max(0, (5.2 - Math.log10(dist)) / 0.6)); this.galMat.uniforms.uOpacity.value = gA;
+    this.gals.visible = this.opts.galaxies && gA > 0.01; this.gcs.visible = this.opts.gcs && mwPx > 25;
+    if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
+    this.rings.visible = this.opts.rings;
+    const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);
+    const cmbA = this.opts.cmb ? Math.min(1, Math.max(0, (Math.log10(dist) - 6.3) / 0.7)) : 0;
+    this.cmb.visible = cmbA > 0.01; this.cmb.material.opacity = cmbA * 0.92;
+    this.cmb.material.side = dSun > 1.39e7 ? THREE.FrontSide : THREE.BackSide;
+    for (const o of this.objs) if (o.ring) {
+      const pr = o.r / Math.max(1e-9, cam.position.distanceTo(new THREE.Vector3(...o.pos))) * kPx;
+      o.ring.visible = pr > 14 && pr < minWH * (o.id === this.focusId ? 2.2 : 1.1);
+    }
+    // Maßstabsringe
+    const sgView = this.camera.up.dot(SG_N) > this.camera.up.dot(GAL_N);
+    for (const s of this.scaleRings) {
+      const pr = s.r / Math.max(1e-9, dSun) * kPx, on = this.opts.scale && pr > 50 && pr < minWH * 1.6 && (s.r >= 1 || dSun < 30);
+      s.g.visible = on; s.g.userData.nG.visible = !sgView; s.g.userData.nS.visible = sgView;
+      if (!on) { if (!s.el.hidden) s.el.hidden = true; continue; }
+      // Beschriftung am rechten Rand des Rings (Kamera-Rechts in die Ringebene projiziert)
+      const n = sgView ? SG_N : GAL_N, right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+      right.addScaledVector(n, -right.dot(n)); if (right.lengthSq() < 1e-8) right.set(1, 0, 0); right.normalize();
+      const p = new THREE.Vector3(...SUN).addScaledVector(right, s.r).project(cam);
+      if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { s.el.hidden = true; continue; }
+      s.el.hidden = false; s.el.style.transform = `translate(${((p.x + 1) / 2 * w).toFixed(1)}px,${((1 - p.y) / 2 * h).toFixed(1)}px)`;
+    }
+    this.renderer.render(this.scene, cam);
+    // Bildschirmlage
+    const v = new THREE.Vector3(), camPos = cam.position;
+    for (const o of this.objs) {
+      v.set(o.pos[0], o.pos[1], o.pos[2]); const depth = v.distanceTo(camPos); v.project(cam);
+      const s = o.scr || (o.scr = {});
+      s.x = (v.x + 1) / 2 * w; s.y = (1 - v.y) / 2 * h; s.front = v.z < 1 && depth > cam.near; s.on = s.front && Math.abs(v.x) < 1.02 && Math.abs(v.y) < 1.02;
+      s.pr = o.r / depth * kPx; s.lab = o.labR / depth * kPx; s.depth = depth;
+      if (o.pick) s.on = s.on && (o.kind === 'gc' ? this.gcs.visible : this.gals.visible);
+    }
+    // Beschriftungen: Fokus zuerst, dann nach Bedeutung, ohne Überlappung
+    const placed = []; let nGc = 0;
+    for (const o of this.order) {
+      const s = o.scr, foc = o.id === this.focusId;
+      let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42));
+      if (show && !foc) {
+        if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
+        else if (o.kind === 'gc') show = this.gcs.visible && nGc < 14;
+        else if (o.kind === 'gal') show = this.opts.galaxies && gA > 0.4;
+        else if (o.kind === 'mw') show = s.pr < minWH * 0.3;
+        else if (o.kind === 'univ') show = s.pr < minWH * 0.5;
+      }
+      if (show) {
+        const ring = Math.min(240, Math.max(o.kind === 'gc' ? 8 : 12, 2 * s.pr + 10)), r = [ring > 30 ? s.x + ring / 2 : s.x - ring / 2, s.y - 9, s.x + ring / 2 + o.lw - 14, s.y + 9];   // große Ringe: nur der Text zählt
+        const crowd = placed.some(q => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]);
+        if (crowd && !foc && o.kind !== 'mw') show = false;
+        else { placed.push(r); o.el.style.setProperty('--d', ring.toFixed(1) + 'px'); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; s.ring = ring; o.el.classList.toggle('crowd', !this.opts.labels && !foc); if (o.kind === 'gc') nGc++; }
+      }
+      if (show !== o.shown) { o.shown = show; o.el.hidden = !show; }
+    }
+    this.onFrame && this.onFrame(dist, this.byId.get(this.focusId));
+  }
+  // Kenngrößen für die Infoanzeige
+  facts(o) {
+    const dSun = dist3(o.pos, SUN), dGc = Math.hypot(...o.pos);
+    return { dSun, dGc };
+  }
+}
+
+export function scaleText(kpc) {
+  const ly = kpc * LY;
+  const L = ly < 1e6 ? Math.round(ly).toLocaleString('de-DE') + ' Lj' : ly < 1e9 ? fmt(ly / 1e6) + ' Mio. Lj' : fmt(ly / 1e9) + ' Mrd. Lj';
+  return `${distUnit(kpc)} · ${L}`;
+}
+const fmt = x => x.toLocaleString('de-DE', { maximumFractionDigits: x < 10 ? 1 : 0 });
+export function distUnit(kpc) {
+  if (kpc < 1) return fmt(kpc * 1000) + ' pc';
+  if (kpc < 1000) return fmt(kpc) + ' kpc';
+  if (kpc < 1e6) return fmt(kpc / 1000) + ' Mpc';
+  return fmt(kpc / 1e6) + ' Gpc';
+}
+export function lyText(kpc) {
+  const ly = kpc * LY;
+  if (ly < 1e4) return Math.round(ly).toLocaleString('de-DE') + ' Lichtjahre';
+  if (ly < 1e6) return fmt(ly / 1e3) + ' Tsd. Lichtjahre';
+  if (ly < 1e9) return fmt(ly / 1e6) + ' Mio. Lichtjahre';
+  return fmt(ly / 1e9) + ' Mrd. Lichtjahre';
+}

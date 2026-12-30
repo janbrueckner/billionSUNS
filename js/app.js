@@ -9,17 +9,17 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.9.1';
+export const APP_VERSION = '1.10.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
-S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan };
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos };
 const save = () => { try { localStorage.setItem('sternenhimmel', JSON.stringify(S)); } catch (e) { /* privat */ } };
 
 let catalog, minorList = [], sky, frame, bodies = [], moon = { fraction: 0.5 };
@@ -141,7 +141,7 @@ function bindSky() {
     const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
-    if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); if (!$('solar').hidden) return closeSolar(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
+    if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); if (!$('solar').hidden) return closeSolar(); if (!$('cosmos').hidden) return closeCosmos(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
 }
 let minFov = 0.05;
@@ -539,7 +539,7 @@ function syncTimeInputs() {
 function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
 
 function bindUI() {
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'web') return closeWeb(); if (c.dataset.close === 'orrery') return closeOrrery(); if (c.dataset.close === 'solar') return closeSolar(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'web') return closeWeb(); if (c.dataset.close === 'orrery') return closeOrrery(); if (c.dataset.close === 'solar') return closeSolar(); if (c.dataset.close === 'cosmos') return closeCosmos(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
   $('btnLoc').onclick = () => locate(false);
   $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
@@ -570,7 +570,8 @@ function bindUI() {
     const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, !w.closest('#wikiBody')); return; }
     const x = e.target.closest('[data-web]'); if (x) { e.preventDefault(); openWeb(x.dataset.web, x.dataset.title || ''); }
   });
-  bindOrrery(); bindSolar();
+  bindOrrery(); bindSolar(); bindCosmos();
+  $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
   $('freezeChip').onclick = () => setFrozen(false);
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
@@ -873,6 +874,103 @@ function bindSolar() {
     const o = solar.byId.get($('solInfo').dataset.id); if (!o) return;
     if (a.dataset.sa === 'sky') { closeSolar(); select({ kind: 'body', id: o.id }, true); }
     if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? o.name : null); }
+  };
+}
+// ---------- Kosmos ----------
+let cosMod = null, cosmos = null, cosText = null, cosHudT = 0;
+const COS_CHIPS = [['sun', 'Sonne'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
+  ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
+  ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
+  ['coma', 'Coma-Haufen'], ['shapley', 'Shapley'], ['web', 'Kosmisches Netz'], ['univ', 'Hintergrundstrahlung']];
+async function openCosmos(focusId) {
+  let m;
+  try { m = cosMod || (cosMod = await import('./cosmos.js')); cosText = cosText || (await import('./cosmostext.js')).COS_TEXT; } catch (e) { toast('Kosmos konnte nicht geladen werden.'); return; }
+  $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
+  if (!cosmos) {
+    cosmos = new m.CosmosView($('cosHost'), $('cosLabels'));
+    cosmos.onFocus = o => { renderCosInfo(o); document.querySelectorAll('#cosChips [data-cf]').forEach(b => b.classList.toggle('on', b.dataset.cf === o.id)); const b = document.querySelector(`#cosChips [data-cf="${CSS.escape(o.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
+    cosmos.onEmptyDouble = () => { const p = cosmos.parentOf(cosmos.focusId); if (p) cosmos.focus(p); };
+    cosmos.onFrame = cosTick;
+    $('cosChips').innerHTML = COS_CHIPS.map(([id, n]) => `<button data-cf="${esc(id)}">${esc(n)}</button>`).join('');
+    try { await cosmos.init('./'); } catch (e) { console.error(e); toast('Kosmos-Daten konnten nicht geladen werden.'); return; }
+  }
+  cosmos.setOpts(S.cos); syncCosMenu();
+  if (focusId && cosmos.byId.has(focusId)) cosmos.focus(focusId);
+  cosmos.start(); renderCosInfo(cosmos.byId.get(cosmos.focusId));
+}
+function closeCosmos() { $('cosmos').hidden = true; $('btnCosmos').classList.remove('on'); if (cosmos) cosmos.stop(); }
+function syncCosMenu() { document.querySelectorAll('#cosMenu [data-co]').forEach(x => { x.checked = !!S.cos[x.dataset.co]; }); }
+function cosTick(dist, fo) {
+  const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
+  $('cosHud').innerHTML = `Fokus <b>${esc(fo.name)}</b> · Kamera ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj'))}`;
+}
+const COS_KIND = { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft' };
+function galType(g) {
+  const t = g.t || '', base = /^dSph/.test(t) ? 'Zwerg-Sphäroidalgalaxie' : /^(E|cE|cD)/.test(t) ? 'Elliptische Galaxie' : /^S0/.test(t) ? 'Linsenförmige Galaxie' : /^SB|^SAB|^\(R\)SAB/.test(t) ? 'Balkenspiralgalaxie' : /^S|^\(R\)S/.test(t) ? 'Spiralgalaxie' : /^I/.test(t) ? 'Irreguläre Galaxie' : '';
+  if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
+  return g.kind === 'host' || (g.m || 0) > 9.3 ? 'Galaxie' : 'Zwerggalaxie';
+}
+function solarMass(lg) { const x = Math.pow(10, lg); return x >= 1e12 ? fmtNum(x / 1e12, 1) + ' Billionen' : x >= 1e9 ? fmtNum(x / 1e9, x < 1e10 ? 1 : 0) + ' Milliarden' : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + ' Millionen' : Math.round(x).toLocaleString('de-DE'); }
+function cosDso(o) {
+  const names = [];
+  if (o.gal) { const k = o.gal.k, mm = /^m_0*(\d+)$/.exec(k), nn = /^ngc_0*(\d+)$/.exec(k); if (mm) names.push('M' + mm[1]); if (nn) names.push('NGC ' + nn[1]); names.push(o.gal.n); }
+  if (o.kind === 'gc') names.push(o.name.replace(/^NGC\s*0*/, 'NGC '));
+  if (o.id === 'virgo') names.push('M87');
+  return catalog.dso.find(d => names.some(n => n === d.id || n === d.ngc || (d.de && n.startsWith(d.de))));
+}
+function renderCosInfo(o) {
+  if (!o || !cosmos) return;
+  const M = cosMod, f = cosmos.facts(o), facts = [], g = o.gal;
+  const both = k => `${M.lyText(k)} · ${M.distUnit(k)}`;
+  if (o.kind === 'sun') facts.push(['Abstand zum Zentrum', both(f.dGc)]);
+  else if (o.kind === 'mw') facts.push(['Sonne – Zentrum', both(f.dSun)]);
+  else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? 'Mittelpunkt entfernt' : ['group', 'scl'].includes(o.kind) ? 'Zentrum entfernt' : 'Entfernung', o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · gemessen` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? ' (aus z)' : '')]);
+  if (g) {
+    if (f.dSun < 3000) facts.push(['Abstand Milchstraße', both(f.dGc)]);
+    if (g.D) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D)]);
+    if (g.m) facts.push(['Sternmasse', '≈ ' + solarMass(g.m) + ' M☉']);
+    if (g.mv != null) facts.push(['Absolute Helligkeit', fmtNum(g.mv, 1) + ' mag']);
+    if (g.v != null) facts.push(['Radialgeschw.', `${g.v > 0 ? '+' : ''}${fmtNum(g.v, 0)} km/s`]);
+    facts.push(['Licht unterwegs', M.lyText(f.dSun).replace('Lichtjahre', 'Jahre')]);
+  }
+  if (o.kind === 'gc') facts.push(['Abstand zum Zentrum', both(f.dGc)]);
+  if (o.kind === 'mw') facts.push(['Durchmesser', '82.000–90.000 Lj (D25)'], ['Sterne', '100 bis über 400 Milliarden'], ['Masse', '≈ 1,5 Billionen M☉']);
+  if (o.kind === 'bh') facts.push(['Masse', '≈ 4,3 Millionen M☉']);
+  if (o.kind === 'arm') facts.push(['Knick bei', `R = ${fmtNum(o.arm.rk, 2)} kpc`], ['Steigungswinkel', `${fmtNum(o.arm.pl, 1)}° / ${fmtNum(o.arm.ph, 1)}°`], ['Vermessen', `Azimut ${o.arm.b0}° bis ${o.arm.b1}°`]);
+  if (o.members) facts.push(['Galaxien im Katalog', fmtNum(o.members, 0)]);
+  if (o.cl) {
+    const z = o.cl.vFrame / M.C;
+    facts.push(['Rotverschiebung', 'z = ' + fmtNum(z, 4)], ['Fluchtgeschw.', fmtNum(o.cl.vFrame, 0) + ' km/s']);
+    if (o.cl.dMeas) facts.push(['Lage im Modell', both(o.cl.dz) + ' (Rotverschiebung)']);
+    facts.push(['Licht unterwegs', fmtNum(M.lookback(z) * 1000, 0) + ' Mio. Jahre']);
+    if (o.cl.n2) facts.push(['2MRS-Galaxien im Kern', fmtNum(o.cl.n2, 0)]);
+  }
+  if (o.kind === 'scl' && !o.cl) facts.push(['Ausdehnung', '≈ ' + M.lyText(o.r * 2)]);
+  if (o.kind === 'web') facts.push(['Galaxien', o.n ? fmtNum(o.n, 0) : 'noch nicht geladen'], ['Reichweite', '≈ ' + M.lyText(o.r)]);
+  if (o.kind === 'univ') facts.push(['Radius', '≈ 46 Mrd. Lichtjahre'], ['Temperatur', '2,725 K']);
+  const text = cosText[o.id] || (o.kind === 'arm' ? cosText.arm : o.kind === 'gc' ? cosText.gc : '');
+  const wiki = o.wiki || (g && g.w) || (o.kind === 'gc' ? o.name : o.kind === 'arm' ? (o.id === 'arm:local' ? 'Orionarm' : 'Spiralarm') : o.kind === 'mw' ? 'Milchstraße' : o.kind === 'sun' ? 'Sonne' : o.kind === 'bh' ? 'Sagittarius A*' : o.kind === 'web' ? 'Filament (Kosmologie)' : g ? g.n : null);
+  const dso = cosDso(o);
+  const type = g ? galType(g) + (g.h === 'mw' ? ' · Begleiter der Milchstraße' : g.h === 'm_031' ? ' · Begleiter von Andromeda' : '') : COS_KIND[o.kind] || '';
+  const src = o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“).'
+    : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
+    : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'
+    : 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025); Größen aus Wikipedia-Winkelmaßen. Leuchtflecke zeigen die ungefähre Ausdehnung.';
+  $('cosInfo').innerHTML = `<div class="solHead"><h4>${esc(o.name)}</h4><span>${esc(type)}</span></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
+    (dso ? `<div class="solActs"><button data-ca="sky" data-dso="${esc(dso.id)}">Am Himmel zeigen · ${esc(dso.id)}</button></div>` : '') +
+    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p>`;
+  $('cosInfo').dataset.id = o.id;
+}
+function bindCosmos() {
+  $('cosChips').onclick = e => { const b = e.target.closest('[data-cf]'); if (b && cosmos) cosmos.focus(b.dataset.cf); };
+  $('cosMenuBtn').onclick = e => { e.stopPropagation(); $('cosMenu').hidden = !$('cosMenu').hidden; };
+  $('cosHost').addEventListener('pointerdown', () => { $('cosMenu').hidden = true; });
+  $('cosMenu').onchange = e => { const k = e.target.dataset.co; if (!k) return; S.cos = { ...S.cos, [k]: e.target.checked }; save(); cosmos && cosmos.setOpts(S.cos); };
+  $('cosInfo').onclick = e => {
+    const a = e.target.closest('[data-ca]'); if (!a) return;
+    if (a.dataset.ca === 'sky') { closeCosmos(); select({ kind: 'dso', id: a.dataset.dso }, true); }
   };
 }
 // Teleskopbild der Planeten in der Himmelskarte
