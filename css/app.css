@@ -141,8 +141,6 @@ body.night>:not(#nightOverlay):not(script){filter:grayscale(1) brightness(.85)}
 
 /* Version unauffällig, Einrast-Hinweis */
 #ver{font-size:10px;opacity:.45}
-#lockChip{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 66px);z-index:6;font-size:13px;min-height:36px;padding:6px 14px;border-color:#ffcf6b;color:#ffcf6b;max-width:calc(100% - 140px)}
-#btnFreeze{font-size:16px}
 /* Teleskop-Karte auf dem iPhone kompakt */
 @media(max-width:600px){
   #scopeCard{padding:7px 9px;border-radius:14px;bottom:calc(var(--safe-b) + 80px)}
@@ -154,3 +152,22 @@ body.night>:not(#nightOverlay):not(script){filter:grayscale(1) brightness(.85)}
   .strip figcaption{display:none}
   #scLayer{font-size:10px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* Statuszeile Teleskop / Vergrößerung */
+#scopeStatus{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);z-index:5;max-width:calc(100% - 24px);
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 12px;font-size:12px;line-height:1.45;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#scopeStatus .l1{overflow:hidden;text-overflow:ellipsis}
+#scopeStatus b{color:#ffcf6b;font-weight:600}
+body:has(#scopeStatus:not([hidden])) #hud{top:calc(var(--safe-t) + 116px)}
+.spin{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:2px solid rgba(255,207,107,.3);border-top-color:#ffcf6b;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;border-color:#ffcf6b}}
+/* Fixiert */
+#freezeChip{max-width:calc(100% - 24px);position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 84px);z-index:7;background:#ffcf6b;border-color:#ffcf6b;color:#1a1400;font-weight:600;font-size:14px;min-height:40px}
+body:has(#scopeCard:not([hidden])) #freezeChip{bottom:calc(var(--safe-b) + 196px)}
+#freezeFrame{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;box-shadow:inset 0 0 0 4px #ffcf6b}
+body.frozen #freezeFrame{display:block}
+/* Quellen-Kennzeichnung auf Vorschaubildern */
+.gallery figure{position:relative}
+.gallery .tag{position:absolute;left:4px;top:4px;background:rgba(5,7,15,.78);color:#ffcf6b;font-size:10px;font-weight:600;padding:1px 5px;border-radius:5px}

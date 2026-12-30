@@ -39,10 +39,11 @@
   <span id="sunInfo"></span>
   <span id="ver"></span>
 </div>
-<button id="lockChip" class="chip" hidden></button>
+<div id="scopeStatus" hidden></div>
+<button id="freezeChip" class="chip" hidden>Bild fixiert · tippen zum Lösen</button>
+<div id="freezeFrame"></div>
 
 <div id="zoomBtns">
-  <button id="btnFreeze" aria-label="Bild anhalten" title="Bild anhalten" hidden>❚❚</button>
   <button id="zIn" aria-label="Hineinzoomen">+</button>
   <button id="zOut" aria-label="Herauszoomen">−</button>
 </div>
@@ -54,7 +55,6 @@
     <button id="scMore" class="accent">Details</button>
   </div>
   <div id="scStrip" class="strip gallery"></div>
-  <p id="scLayer" class="muted small"></p>
 </section>
 
 <section id="timebar" hidden>
