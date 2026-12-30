@@ -251,12 +251,12 @@ export class CosmosView {
   buildExo(ex) {
     this.exo = ex; const n = ex.sys.length, pos = new Float32Array(n * 3), size = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color(FOCUS);
     for (let i = 0; i < n; i++) {
-      const s = ex.sys[i], p = worldRD(s[1], s[2], s[3] / 1000), b = Math.min(1, 0.55 + 0.09 * s[10].length);
+      const s = ex.sys[i], p = worldRD(s[1], s[2], s[3] / 1000), b = Math.min(1, 0.4 + 0.1 * s[10].length);
       pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2]; size[i] = 0.0002;
       col[i * 3] = cc.r * b; col[i * 3 + 1] = cc.g * b; col[i * 3 + 2] = cc.b * b;
     }
     this.exoPos = pos;
-    this.exoMat = glowMaterial({ minPx: 2.6, maxPx: 8, gain: 1, floor: 0.95 }); this.mats.push(this.exoMat);
+    this.exoMat = glowMaterial({ minPx: 2.4, maxPx: 8, gain: 0.9, floor: 0.95 }); this.mats.push(this.exoMat);
     this.exoPts = points(pos, size, col, this.exoMat); this.scene.add(this.exoPts);
     this.add({ id: 'exoall', name: 'Exoplaneten', kind: 'exoall', pos: SUN.slice(), r: 0.35, view: 1.3, parent: 'mw', color: COL.exo, labR: 1e-6, prio: 84, wiki: 'Exoplanet', up: 'gal' });   // Name nur im Fokus (liegt auf der Sonne)
     // Bekannte, sehr nahe und planetenreiche Systeme sofort, alle übrigen erst beim Antippen
@@ -450,8 +450,8 @@ export class CosmosView {
     this.armLines.visible = this.opts.arms && mwPx > 40;
     // Nahe Galaxien (LVDB) blenden ab ~40 Mpc Kameraabstand aus, damit 2MRS das Bild bestimmt
     const gA = Math.min(1, Math.max(0, (5.2 - Math.log10(dist)) / 0.6)); this.galMat.uniforms.uOpacity.value = gA;
-    // Exoplaneten liegen fast alle innerhalb weniger kpc um die Sonne: ab ~20 kpc Kameraabstand ausblenden
-    const exoA = Math.min(1, Math.max(0, (Math.log10(60) - Math.log10(dist)) / 0.5));
+    // Exoplaneten liegen fast alle innerhalb weniger kpc um die Sonne: nur in der Sonnenumgebung zeigen, in der Galaxien-Ansicht ausblenden
+    const exoA = Math.min(1, Math.max(0, (Math.log10(12) - Math.log10(dist)) / 0.4));
     if (this.exoPts) { this.exoMat.uniforms.uOpacity.value = exoA; this.exoPts.visible = this.opts.exo && exoA > 0.01; }
     this.gals.visible = this.opts.galaxies && gA > 0.01; this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }

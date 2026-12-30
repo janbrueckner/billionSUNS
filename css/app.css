@@ -275,6 +275,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #orMenu.pop,#solMenu.pop,#cosMenu.pop{position:absolute;z-index:3;top:52px;right:calc(var(--safe-r) + 8px);width:min(250px,calc(100% - 16px));background:var(--panel2);border:1px solid var(--line);
   padding:4px 8px;clip-path:var(--cut);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 #orMenu .frow:first-child,#solMenu .frow:first-child,#cosMenu .frow:first-child{border-top:0}
+.coAll{display:block;width:100%;margin:6px 0 2px;min-height:32px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 #orTools{max-width:calc(100% - 70px)}
 .olabel.focus{color:var(--accent2)}.olabel.focus i{border-color:var(--accent2);border-width:1.5px;box-shadow:0 0 10px rgba(255,181,71,.35);animation:lockon .45s ease-out}
 @keyframes lockon{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}

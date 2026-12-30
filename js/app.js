@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.12.0';
+export const APP_VERSION = '1.12.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -49,7 +49,12 @@ async function init() {
   bindSky(); bindUI(); buildSettings(); buildSearch();
   requestAnimationFrame(loop);
   setInterval(() => { if (live) { recompute(); } }, 1000);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // Neue Version übernimmt: einmal neu laden, damit Seite und Skripte zusammenpassen
+    let had = !!navigator.serviceWorker.controller, done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } had = true; });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  }
   restoreScan();
 }
 
@@ -1015,6 +1020,7 @@ function bindCosmos() {
   $('cosChips').onclick = e => { const b = e.target.closest('[data-cf]'); if (b && cosmos) cosmos.focus(b.dataset.cf); };
   $('cosMenuBtn').onclick = e => { e.stopPropagation(); $('cosMenu').hidden = !$('cosMenu').hidden; };
   $('cosHost').addEventListener('pointerdown', () => { $('cosMenu').hidden = true; });
+  $('cosMenu').onclick = e => { if (!e.target.closest('[data-coall]')) return; const on = {}; for (const k of Object.keys(DEFAULTS.cos)) if (typeof DEFAULTS.cos[k] === 'boolean') on[k] = true; S.cos = { ...S.cos, ...on }; save(); syncCosMenu(); cosmos && cosmos.setOpts(S.cos); };
   $('cosMenu').onchange = e => { const k = e.target.dataset.co; if (!k) return; S.cos = { ...S.cos, [k]: e.target.checked }; save(); cosmos && cosmos.setOpts(S.cos); };
   $('cosInfo').onclick = e => {
     const a = e.target.closest('[data-ca]');
