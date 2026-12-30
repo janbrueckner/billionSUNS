@@ -82,6 +82,7 @@
   <button id="btn3D" title="Umgebung (LiDAR)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3 6.5 3.6L12 11.5 5.5 7.9zM5 9.6l6 3.3v6.6l-6-3.3zm8 9.9v-6.6l6-3.3v6.6z"/></svg><span>Umgebung</span></button>
   <button id="btnScope" title="Teleskop-Ansicht"><svg viewBox="0 0 24 24"><path d="m3 14 13-7 2 4-13 7zm14.5-8.2 1.7-.9 2 4-1.7.9zM8 17l-2 5h2l2-4zm4-2 2 7h2l-2-8z"/></svg><span>Teleskop</span></button>
   <button id="btnExplore" title="Entdecken"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8l4-4 3 3 2-2 3 3V7zm10 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Entdecken</span></button>
+  <button id="btnFilter" title="Filter"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span>Filter</span></button>
   <button id="btnNight" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 15.3A8 8 0 0 1 8.7 4a8 8 0 1 0 11.3 11.3z"/></svg><span>Rot</span></button>
   <button id="btnSettings" title="Einstellungen &amp; Quellen"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.8a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Quellen</span></button>
 </nav>
@@ -100,6 +101,16 @@
   <h3>Aufnahmen</h3>
   <div id="gallery" class="gallery"></div>
   <p id="galleryNote" class="muted small"></p>
+</aside>
+
+<!-- Filter -->
+<aside id="filter" class="sheet" hidden>
+  <div class="grab"></div>
+  <button class="close" data-close="filter" aria-label="Schließen">✕</button>
+  <h2>Filter</h2>
+  <p class="muted small">Blende Objektgruppen ein und aus. Die Farbe kennzeichnet die Gruppe auf der Karte: warm = Sonnensystem, kühl = Milchstraße, violett = außerhalb.</p>
+  <div id="filterList"></div>
+  <div class="actions"><button id="filterAll">Alle einblenden</button></div>
 </aside>
 
 <!-- Entdecken -->

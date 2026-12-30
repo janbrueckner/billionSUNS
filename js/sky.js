@@ -1,5 +1,6 @@
 // 2D-Himmelskarte (stereografische Projektion) auf Canvas.
 import { altAzToVec, raDecToVec, vecToAltAz, bvColor, DIRS, D2R } from './astro.js';
+import { CAT, dsoCat } from './categories.js';
 
 const DSO_DE = { gc: 'Kugelsternhaufen', oc: 'Offener Sternhaufen', pn: 'Planetarischer Nebel', snr: 'Supernova-Überrest',
   sfr: 'Sternentstehungsgebiet', rn: 'Reflexionsnebel', en: 'Emissionsnebel', s: 'Spiralgalaxie', e: 'Elliptische Galaxie',
@@ -105,7 +106,8 @@ export class SkyView {
     // Sterne
     const st = this.cat.stars, sv = this.sv, v = [0, 0, 0];
     ctx.globalAlpha = starAlpha;
-    for (let i = 0; i < st.length; i++) {
+    const showStars = !opt.filter || opt.filter.star !== false;
+    for (let i = 0; showStars && i < st.length; i++) {
       const s = st[i]; if (s[2] > magLimit) break; // nach Helligkeit sortiert
       v[0] = sv[i * 3]; v[1] = sv[i * 3 + 1]; v[2] = sv[i * 3 + 2];
       const e = frame.eqjToEnu(v);
@@ -129,15 +131,17 @@ export class SkyView {
     if (opt.dso) {
       ctx.lineWidth = 1.2; ctx.font = '11px system-ui,sans-serif';
       for (const d of this.cat.dso) {
+        const cat = dsoCat(d.type); if (opt.filter && opt.filter[cat] === false) continue;
+        const col = CAT[cat].color;
         if (this.view.fov > 120 && d.mag > 6) continue;
         const p = this.proj(frame.eqjToEnu(raDecToVec(d.pos[0], d.pos[1]))); if (!this.onScreen(p)) continue;
         const sz = Math.max(4, Math.min(30, (parseFloat(d.dim) || 5) / 60 * this.pxPerDeg / 2));
-        ctx.strokeStyle = 'rgba(150,230,200,.75)'; ctx.beginPath();
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.85; ctx.beginPath();
         if (['s', 'e', 'i'].includes(d.type)) ctx.ellipse(p[0], p[1], sz * 1.5, sz * 0.7, 0.5, 0, 6.2832);
         else if (['pn', 'snr', 'sfr', 'rn', 'en', 'bn'].includes(d.type)) ctx.rect(p[0] - sz, p[1] - sz, sz * 2, sz * 2);
         else ctx.arc(p[0], p[1], sz, 0, 6.2832);
-        ctx.stroke();
-        if (opt.names && (this.view.fov < 90 || d.mag < 5)) { ctx.fillStyle = 'rgba(150,230,200,.85)'; ctx.fillText(d.id, p[0] + sz + 3, p[1] - sz); }
+        ctx.stroke(); ctx.globalAlpha = 1;
+        if (opt.names && (this.view.fov < 90 || d.mag < 5)) { ctx.fillStyle = col; ctx.fillText(d.id, p[0] + sz + 3, p[1] - sz); }
         this.hits.push({ x: p[0], y: p[1], r: Math.max(sz, 10), pri: 3, obj: { kind: 'dso', id: d.id } });
       }
     }
@@ -146,6 +150,8 @@ export class SkyView {
     if (opt.planets) {
       const moonB = bodies.find(b => b.id === 'Moon');
       for (const b of bodies) {
+        if (opt.filter && opt.filter[b.cat] === false) continue;
+        if (b.minor && b.mag > 12 && this.view.fov > 100 && b.cat !== 'visitor') continue;
         const p = this.proj(b.v); if (!this.onScreen(p, 60)) continue;
         let r;
         if (b.id === 'Sun') {
@@ -158,13 +164,20 @@ export class SkyView {
           r = Math.max(9, 0.26 * this.pxPerDeg);
           const ps = this.proj(sun.v) || p;
           this.drawMoon(p[0], p[1], r, Math.atan2(ps[1] - p[1], ps[0] - p[0]), opt.moonFraction);
+        } else if (b.minor) {
+          r = Math.max(2, (9 - Math.min(b.mag ?? 20, 20)) * 0.35);
+          ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.2832); ctx.fill();
+          ctx.strokeStyle = b.color; ctx.lineWidth = 1.2; ctx.beginPath();
+          if (b.cat === 'visitor') { ctx.moveTo(p[0] - 8, p[1] - 8); ctx.lineTo(p[0] + 8, p[1] + 8); ctx.moveTo(p[0] + 8, p[1] - 8); ctx.lineTo(p[0] - 8, p[1] + 8); }
+          else ctx.arc(p[0], p[1], r + 4, 0, 6.2832);
+          ctx.stroke(); r += 4;
         } else {
           r = Math.max(2.5, (4 - (b.mag ?? 3)) * 1.1) * zoomBoost ** 0.4;
           ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.2832); ctx.fill();
         }
-        ctx.fillStyle = '#ffd98a'; ctx.font = '600 13px system-ui,sans-serif';
+        ctx.fillStyle = CAT[b.cat] ? CAT[b.cat].color : '#ffd98a'; ctx.font = (b.minor ? '500 12px' : '600 13px') + ' system-ui,sans-serif';
         ctx.fillText(b.de, p[0] + r + 5, p[1] - 4);
-        this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 14), pri: 10, obj: { kind: 'body', id: b.id } });
+        this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 14), pri: b.minor ? 8 : 10, obj: { kind: 'body', id: b.id } });
       }
       void moonB;
     }

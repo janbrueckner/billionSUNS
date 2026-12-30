@@ -1,6 +1,6 @@
 // Offline-Cache für die App-Hülle. Fremde Quellen (NASA, CDS) werden nie zwischengespeichert.
-const V = 'sternenhimmel-v1.3.0';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/astro.js', 'js/sky.js', 'js/sensors.js', 'js/sources.js', 'js/lidar.js',
+const V = 'sternenhimmel-v1.4.0';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/astro.js', 'js/sky.js', 'js/sensors.js', 'js/sources.js', 'js/lidar.js', 'js/minor.js', 'js/categories.js', 'data/minor.json',
   'data/catalog.json', 'vendor/astronomy.browser.min.js', 'vendor/three.module.js', 'vendor/three.core.js',
   'vendor/addons/loaders/GLTFLoader.js', 'vendor/addons/loaders/OBJLoader.js', 'vendor/addons/loaders/PLYLoader.js',
   'vendor/addons/controls/OrbitControls.js', 'vendor/addons/utils/BufferGeometryUtils.js', 'vendor/addons/utils/SkeletonUtils.js',

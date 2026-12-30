@@ -4,8 +4,8 @@ const A = window.Astronomy;
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 export const PLANETS = [
-  { id: 'Sun', de: 'Sonne', color: '#ffe9a8', type: 'Stern' },
-  { id: 'Moon', de: 'Mond', color: '#f2f2ea', type: 'Mond' },
+  { id: 'Sun', de: 'Sonne', color: '#ffe9a8', type: 'Stern', cat: 'sunmoon' },
+  { id: 'Moon', de: 'Mond', color: '#f2f2ea', type: 'Mond', cat: 'sunmoon' },
   { id: 'Mercury', de: 'Merkur', color: '#c9b9a6', type: 'Planet' },
   { id: 'Venus', de: 'Venus', color: '#fff4d6', type: 'Planet' },
   { id: 'Mars', de: 'Mars', color: '#ff8a5c', type: 'Planet' },
@@ -13,6 +13,7 @@ export const PLANETS = [
   { id: 'Saturn', de: 'Saturn', color: '#f3d98b', type: 'Planet' },
   { id: 'Uranus', de: 'Uranus', color: '#b5ecf2', type: 'Planet' },
   { id: 'Neptune', de: 'Neptun', color: '#8fb0ff', type: 'Planet' },
+  { id: 'Pluto', de: 'Pluto', color: '#ff9a4d', type: 'Zwergplanet', cat: 'dwarf' },
 ];
 
 export function altAzToVec(alt, az) {
@@ -62,7 +63,7 @@ export class Frame {
   }
   // Sonne, Mond, Planeten: scheinbare Position inkl. Refraktion
   bodies() {
-    return PLANETS.map(p => {
+    return PLANETS.map(p => ({ cat: 'planet', ...p })).map(p => {
       const eq = A.Equator(p.id, this.time, this.obs, true, true);
       const hor = A.Horizon(this.time, this.obs, eq.ra, eq.dec, 'normal');
       const j2k = A.Equator(p.id, this.time, this.obs, false, true);
@@ -94,7 +95,7 @@ export function moonInfo(date) {
 export function riseSet(target, date, lat, lon) {
   const obs = new A.Observer(lat, lon, 0);
   let body = target.id;
-  if (target.kind !== 'body') {
+  if (target.kind !== 'body' || target.minor) {
     A.DefineStar(A.Body.Star1, target.ra / 15, target.dec, 1000);
     body = A.Body.Star1;
   }
