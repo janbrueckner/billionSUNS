@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.10.2';
+export const APP_VERSION = '1.10.3';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -739,19 +739,20 @@ function renderOrInfo() {
   const moons = s.moonList.slice().sort((a, b2) => a.distR - b2.distR);
   const chips = moons.map(m => `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(m.name)}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
   const f = s.focus && moons.find(m => m.name === s.focus);
-  const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p>${esc(MOON_TEXT[f.name] || '')}</p>
+  const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
       <p class="muted small">Durchmesser ${Math.round(f.r * 2).toLocaleString('de-DE')} km · Umlauf ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + ' Tage'} · Abstand ${Math.round(f.distR * def.r).toLocaleString('de-DE')} km · ${st(f)}
       · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p></div>` : '';
   const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
-  const anyApprox = s.moonList.some(m => m.approx);
+  const anyApprox = s.moonList.some(m => m.approx), open = !!S.or.infoOpen;
+  $('orInfo').classList.toggle('open', open);
   $('orInfo').innerHTML =
-    `<div class="orObs"><span class="k">Beobachtbar</span> <b>${esc(obsT || '–')}</b><br><span class="muted">${esc(riseT)}</span></div>` +
+    `<div class="orHead" data-ci role="button" aria-expanded="${open}"><div class="orObs"><span class="k">Beobachtbar</span> <b>${esc(obsT || '–')}</b></div><b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     (chips ? `<div class="orMoons">${chips}</div>` : '') + focusHtml +
-    `<p class="orText">${esc(BODY_TEXT[s.id] || '')} <a data-wiki="${esc(wikiLink({ kind: 'body', id: s.id, label: def.de }))}" role="link">Wikipedia</a></p>` +
+    `<div class="cosBody"><p class="orObs muted">${esc(riseT)}</p><p class="orText">${esc(BODY_TEXT[s.id] || '')} <a data-wiki="${esc(wikiLink({ kind: 'body', id: s.id, label: def.de }))}" role="link">Wikipedia</a></p>` +
     `<p class="muted small">Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
     (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
       ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +
-    `„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.</p>`;
+    `„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.</p></div>`;
 }
 function bindOrrery() {
   $('orTools').onclick = e => {
@@ -764,7 +765,10 @@ function bindOrrery() {
     const k = e.target.dataset.oo; if (!k) return;
     S.or = { ...S.or, [k]: e.target.checked }; save(); applyOrOpts(); orUpdate(k !== 'labels');
   };
-  $('orInfo').onclick = e => { const c = e.target.closest('[data-moon]'); if (c) pickMoon(c.dataset.moon); };
+  $('orInfo').onclick = e => {
+    const c = e.target.closest('[data-moon]'); if (c) return pickMoon(c.dataset.moon);
+    if (e.target.closest('[data-ci]')) { S.or = { ...S.or, infoOpen: !S.or.infoOpen }; save(); renderOrInfo(); $('orInfo').scrollTop = 0; }
+  };
   $('orTime').oninput = () => { orOffset = +$('orTime').value; orUpdate(false); };
   document.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { orOffset = Math.max(-72, Math.min(72, orOffset + +b.dataset.ot)); $('orTime').value = orOffset; orUpdate(false); });
 }

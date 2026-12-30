@@ -279,7 +279,10 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #orTools{max-width:calc(100% - 70px)}
 .olabel.focus{color:var(--accent2)}.olabel.focus i{border-color:var(--accent2);border-width:1.5px;box-shadow:0 0 10px rgba(255,181,71,.35);animation:lockon .45s ease-out}
 @keyframes lockon{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
-#orInfo{max-height:38vh;overflow:auto}
+#orInfo{max-height:30vh;overflow:auto}
+.orHead{display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.orHead .orObs{flex:1;min-width:0;margin:3px 0}
+.orHead .cosMore{margin-top:3px}
 #solInfo{max-height:30vh;overflow:auto}
 .orObs{font-size:13px;line-height:1.45;margin:4px 0}
 .orObs .k{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
@@ -388,4 +391,4 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #cosLabels.nonames .olabel:not(.focus) span{display:none}
 .sring{position:absolute;left:0;top:0;font:9.5px var(--mono);color:rgba(70,214,230,.6);letter-spacing:.08em;white-space:nowrap;margin:-14px 0 0 4px;text-shadow:0 1px 2px #000}
 @media (max-height:430px){#dock button{width:38px;height:38px}#dock{gap:3px}}
-@media (max-height:500px){#cosInfo,#solInfo{max-height:24vh}.fold:not(.open) .solHead span{display:none}}
+@media (max-height:500px){#cosInfo,#solInfo,#orInfo{max-height:24vh}.fold:not(.open) .solHead span{display:none}}
