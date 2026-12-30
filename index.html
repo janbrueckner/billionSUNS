@@ -143,6 +143,17 @@
   <p id="wikiFoot"></p>
 </section>
 
+<!-- Webviewer für einbettbare Seiten -->
+<section id="web" class="full" hidden>
+  <div class="bar">
+    <strong id="webTitle"></strong>
+    <button class="close" data-close="web" aria-label="Schließen">✕</button>
+  </div>
+  <div id="webStage"><iframe id="webFrame" title="Webseite" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" allow="fullscreen; picture-in-picture"></iframe>
+    <p id="webLoading" class="muted"><span class="spin"></span> Lade Seite …</p></div>
+  <p id="webFoot"></p>
+</section>
+
 <!-- Filter -->
 <aside id="filter" class="pop" hidden>
   <div id="filterList"></div>
@@ -230,7 +241,7 @@
 <!-- Bildbetrachter -->
 <div id="lightbox" hidden>
   <button class="close" data-close="lightbox" aria-label="Schließen">✕</button>
-  <figure><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+  <figure><div id="lbFrame"><img id="lbImg" alt=""></div><figcaption id="lbCap"></figcaption></figure>
 </div>
 
 <div id="toast" hidden></div>

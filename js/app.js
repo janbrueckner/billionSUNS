@@ -1,5 +1,6 @@
 import { Frame, PLANETS, moonInfo, riseSet, observeWindow, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
 import { SkyView, DSO_DE } from './sky.js';
+import { frameable, SRC_WIKI, nasaDetail, translateDe, zoomable } from './links.js';
 import { describe, wikiLink, moonWiki, wikiUrl, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
 import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
@@ -8,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.8.1';
+export const APP_VERSION = '1.8.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -137,7 +138,7 @@ function bindSky() {
     const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
-    if (e.key === 'Escape') { if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
+    if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
 }
 let minFov = 0.05;
@@ -408,7 +409,7 @@ async function loadGallery(o) {
       const fov = s.id === 'mellinger' || s.id === 'fermi' || s.id === 'halpha' ? Math.max(base, 3) : Math.min(base, 10);
       if (o.kind === 'con' && !['mellinger', 'halpha', 'fermi', 'wise'].includes(s.id)) continue;
       items.push({ thumb: hips2fits(s.hips, o.ra, o.dec, fov, 300), large: hips2fits(s.hips, o.ra, o.dec, fov, 1000), title: s.name,
-        desc: `${s.desc} Bildfeld ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, survey: s.hips });
+        desc: `${s.desc} Bildfeld ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, srcId: s.id, survey: s.hips });
     }
   }
   renderGallery(g, items);
@@ -434,14 +435,52 @@ function renderGallery(g, items) {
   g._items = items;
   g.querySelectorAll('img').forEach(img => img.addEventListener('error', () => { img.closest('figure').remove(); }, { once: true }));
 }
-function openLightbox(it) {
-  const img = $('lbImg'); img.src = it.large || it.thumb; img.alt = it.title || '';
-  img.onerror = () => { if (img.src !== it.thumb) img.src = it.thumb; };
+let lbReset = null, lbTok = 0;
+function srcLinks(id, url) {
+  const w = SRC_WIKI[id], parts = [];
+  if (w) parts.push(`<a data-wiki="${esc(w)}" role="link">Wikipedia</a>`);
+  if (url && frameable(url)) parts.push(`<a data-web="${esc(url)}" role="link">Website</a>`);
+  return parts.join(' · ');
+}
+function lbCaption(it, extra = '') {
   const desc = (it.desc || '').replace(/<[^>]*>/g, '');
-  $('lbCap').innerHTML = `<b>${esc(it.title || '')}</b>${it.date ? ' · ' + esc(it.date) : ''}<br>${esc(desc.length > 600 ? desc.slice(0, 600) + ' …' : desc)}<br>
-    Quelle: ${esc(it.credit || it.src || '')} · <a href="${esc(it.link)}" target="_blank" rel="noopener">Original öffnen</a>`;
+  const more = it.nasaId ? `<button id="lbDetail">Details &amp; volle Auflösung</button>` :
+    it.srcId ? srcLinks(it.srcId, it.link) : it.link && frameable(it.link) ? `<a data-web="${esc(it.link)}" role="link">Website</a>` : '';
+  $('lbCap').innerHTML = `<b>${esc(it.title || '')}</b>${it.date ? ' · ' + esc(it.date) : ''}<br>${esc(desc)}${extra}<br>
+    Quelle: ${esc(it.credit || it.src || '')}${more ? ' · ' + more : ''}`;
+  const b = $('lbDetail'); if (b) b.onclick = () => lbNasaDetail(it);
+}
+function openLightbox(it) {
+  const img = $('lbImg'); lbTok++;
+  if (!lbReset) lbReset = zoomable(img);
+  lbReset(); img.src = it.large || it.thumb; img.alt = it.title || '';
+  img.onerror = () => { if (img.src !== it.thumb) img.src = it.thumb; };
+  lbCaption(it);
   $('lightbox').hidden = false;
 }
+async function lbNasaDetail(it) {
+  const tok = lbTok, b = $('lbDetail'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> Lade …'; }
+  try {
+    const d = await nasaDetail(it.nasaId); if (tok !== lbTok) return;
+    const m = d.meta, kw = (m.keywords || []).slice(0, 12).join(', ');
+    const facts = [['Datum', (m.date_created || '').slice(0, 10)], ['Zentrum', m.center], ['Urheber', m.photographer || m.secondary_creator], ['Schlagworte', kw], ['NASA-ID', m.nasa_id]]
+      .filter(f => f[1]).map(([k, v]) => `<span class="muted">${k}:</span> ${esc(v)}`).join('<br>');
+    lbCaption({ ...it, nasaId: '', title: m.title || it.title, desc: m.description || it.desc, credit: m.photographer || m.secondary_creator || it.credit },
+      `<br><span class="small">${facts}</span>` + (d.full ? `<br><button id="lbFull">Volle Auflösung laden</button> <span class="muted small">Bild mit zwei Fingern zoomen, Doppeltipp vergrößert.</span>` : ''));
+    if (d.view) $('lbImg').src = d.view;
+    $('lbCap').scrollTop = 0;
+    const f = $('lbFull'); if (f) f.onclick = () => { f.disabled = true; f.innerHTML = '<span class="spin"></span> Lade volle Auflösung …'; const im = $('lbImg'); im.onload = () => { f.textContent = 'Volle Auflösung geladen'; im.onload = null; }; im.src = d.full; };
+  } catch (e) { if (b) { b.disabled = false; b.textContent = 'Details nicht erreichbar – erneut versuchen'; } }
+}
+// Einbettbare Webseite in der App anzeigen
+function openWeb(url, title) {
+  if (!frameable(url)) return;
+  const host = new URL(url).hostname;
+  $('webTitle').textContent = title || host; $('webFoot').textContent = host;
+  $('webLoading').hidden = false; $('web').hidden = false;
+  const f = $('webFrame'); f.onload = () => { $('webLoading').hidden = true; }; f.src = url;
+}
+function closeWeb() { $('web').hidden = true; $('webFrame').src = 'about:blank'; }
 
 // ---------- Suche ----------
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
@@ -498,7 +537,7 @@ function syncTimeInputs() {
 function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
 
 function bindUI() {
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'orrery') return closeOrrery(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'web') return closeWeb(); if (c.dataset.close === 'orrery') return closeOrrery(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
   $('btnLoc').onclick = () => locate(false);
   $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
@@ -525,7 +564,10 @@ function bindUI() {
   $('btnInfo3D').onclick = () => selected && openOrrery(selected.ref.id);
   $('btnWiki').onclick = () => selected && openWiki(wikiLink(selected), true);
   $('wikiBack').onclick = () => { wikiHist.pop(); const q = wikiHist.pop(); if (q) openWiki(q, false); };
-  document.addEventListener('click', e => { const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, false); } });
+  document.addEventListener('click', e => {
+    const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, !w.closest('#wikiBody')); return; }
+    const x = e.target.closest('[data-web]'); if (x) { e.preventDefault(); openWeb(x.dataset.web, x.dataset.title || ''); }
+  });
   bindOrrery();
   $('freezeChip').onclick = () => setFrozen(false);
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
@@ -767,6 +809,12 @@ function showTab(t) {
   document.querySelectorAll('.tab').forEach(el => (el.hidden = el.id !== 'tab-' + t));
   if (t === 'apod') loadApod(); if (t === 'mars') loadMars(); if (t === 'earth') loadEarth();
 }
+function apodVideo(a) {
+  const u = a.url || '';
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(u)) return `<video class="hero" src="${esc(u)}" controls playsinline preload="metadata"></video>`;
+  if (frameable(u)) return `<div class="vwrap"><iframe src="${esc(u)}" title="${esc(a.title)}" allow="fullscreen; picture-in-picture; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+  return `<p class="muted small">Heute ein interaktiver Inhalt, der sich nicht in die App einbetten lässt.</p>`;
+}
 async function loadApod(date) {
   const el = $('tab-apod'); if (date === undefined && el.dataset.loaded) return;
   el.innerHTML = '<div class="loading">Lade Bild des Tages …</div>';
@@ -774,13 +822,21 @@ async function loadApod(date) {
     const a = await apod(S.nasaKey, date || apodDate);
     apodDate = a.date; el.dataset.loaded = '1';
     const img = a.media_type === 'image' ? a.url : a.thumbnail_url;
-    const tr = 'https://translate.google.com/?sl=en&tl=de&op=translate&text=' + encodeURIComponent(a.explanation || '');
     el.innerHTML = `<div class="row"><button id="apPrev">← Vortag</button><input id="apDate" type="date" value="${esc(a.date)}" max="${new Date().toISOString().slice(0, 10)}"><button id="apNext">Folgetag →</button></div>
       ${img ? `<img class="hero" src="${esc(img)}" alt="${esc(a.title)}" id="apImg">` : ''}
-      ${a.media_type !== 'image' ? `<p><a href="${esc(a.url)}" target="_blank" rel="noopener">Video ansehen</a></p>` : ''}
+      ${a.media_type !== 'image' ? apodVideo(a) : ''}
       <h2>${esc(a.title)}</h2><p class="muted small">${esc(a.date)}${a.copyright ? ' · © ' + esc(a.copyright.trim()) : ' · NASA'}</p>
-      <p>${esc(a.explanation)}</p>
-      <p class="small"><a href="${esc(tr)}" target="_blank" rel="noopener">Text auf Deutsch übersetzen</a> · <a href="https://apod.nasa.gov/apod/ap${esc(a.date.slice(2).replace(/-/g, ''))}.html" target="_blank" rel="noopener">Original bei NASA</a></p>`;
+      <p id="apText">${esc(a.explanation)}</p>
+      <p class="small"><button id="apTr">Auf Deutsch übersetzen</button> <span id="apTrNote" class="muted"></span></p>
+      <p class="small muted">Über APOD: <a data-wiki="Astronomy Picture of the Day" role="link">Wikipedia</a></p>`;
+    $('apTr').onclick = async () => {
+      const b = $('apTr'), note = $('apTrNote');
+      if (b.dataset.de) { $('apText').textContent = a.explanation; b.textContent = 'Auf Deutsch übersetzen'; delete b.dataset.de; note.textContent = ''; return; }
+      b.disabled = true; note.innerHTML = '<span class="spin"></span> übersetze …';
+      try { $('apText').textContent = await translateDe(a.explanation); b.dataset.de = '1'; b.textContent = 'Englisches Original'; note.textContent = 'Maschinell übersetzt (MyMemory).'; }
+      catch (e) { note.textContent = e.message + ' Später erneut versuchen.'; }
+      b.disabled = false;
+    };
     const shift = d => { const x = new Date(apodDate + 'T12:00:00'); x.setDate(x.getDate() + d); loadApod(x.toISOString().slice(0, 10)); };
     $('apPrev').onclick = () => shift(-1); $('apNext').onclick = () => shift(1);
     $('apDate').onchange = e => loadApod(e.target.value);
@@ -813,7 +869,7 @@ async function loadEarth() {
 function buildSettings() {
   const groups = [...new Set(SOURCES.map(s => s.group))];
   $('sourceList').innerHTML = groups.map(g => `<div class="srcgroup">${esc(g)}</div>` + SOURCES.filter(s => s.group === g).map(s =>
-    `<label class="src"><input type="checkbox" data-src="${s.id}" ${S.sources[s.id] ? 'checked' : ''}><div><b>${esc(s.name)}</b><span>${esc(s.desc)} ${esc(s.org)}. <a href="${esc(s.url)}" target="_blank" rel="noopener">Website</a></span></div></label>`).join('')).join('');
+    `<label class="src"><input type="checkbox" data-src="${s.id}" ${S.sources[s.id] ? 'checked' : ''}><div><b>${esc(s.name)}</b><span>${esc(s.desc)} ${esc(s.org)}. ${srcLinks(s.id, s.url)}</span></div></label>`).join('')).join('');
   $('sourceList').addEventListener('change', e => { const id = e.target.dataset.src; if (id) { S.sources[id] = e.target.checked; save(); fillSurveySelect(); } });
   $('autoScope').checked = S.autoScope;
   $('autoScope').onchange = e => { S.autoScope = e.target.checked; save(); dirty = true; scopeTick(); };

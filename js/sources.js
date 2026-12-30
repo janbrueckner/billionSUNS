@@ -67,7 +67,7 @@ export async function nasaSearch(q, { page = 1, yearStart } = {}) {
     const thumb = it.links[0].href;
     return { thumb, large: thumb.replace(/~thumb\.jpg$/, '~medium.jpg'), title: d.title, desc: d.description,
       credit: d.photographer || d.secondary_creator || d.center || 'NASA', date: (d.date_created || '').slice(0, 10),
-      link: 'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id || '') };
+      link: 'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id || ''), nasaId: d.nasa_id || '' };
   });
 }
 
