@@ -10,7 +10,7 @@ import { CATS, CAT, dsoCat } from './categories.js';
 import { Music } from './music.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.18.0';
+export const APP_VERSION = '1.19.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -101,7 +101,8 @@ function recompute() {
 function loop(ts) {
   const dt = (ts - lastTick) / 1000; lastTick = ts;
   if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
-  if (dirty && !$('sky').hidden) {
+  if (saverSky) drawSaverSky();
+  else if (dirty && !$('sky').hidden) {
     const sa = S.autoScope ? Math.max(0, Math.min(1, (25 - sky.view.fov) / 13)) : 0;
     if (!sky.uiRects) sky.uiRects = uiObstacles;
     sky.draw(frame, bodies, { ...S.opts, planetImgs: planetLayers(), track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
@@ -664,6 +665,7 @@ function bindUI() {
     const x = e.target.closest('[data-web]'); if (x) { e.preventDefault(); openWeb(x.dataset.web, x.dataset.title || ''); }
   });
   bindOrrery(); bindSolar(); bindCosmos(); bindMusic();
+  $('btnSaver').onclick = () => startSaver();
   $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
   $('freezeChip').onclick = () => setFrozen(false);
@@ -685,6 +687,58 @@ function bindUI() {
     try { const r = await nasaSearch(q); r.forEach(x => (x.src = 'NASA')); renderGallery(g, r); if (!r.length) g.innerHTML = '<p class="muted">Keine Treffer.</p>'; }
     catch (err) { g.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   };
+}
+
+// ---------- Bildschirmschoner „Reise“ (js/saver.js) ----------
+let saver = null, saverPrev = null, saverSky = null, saverBodies = null, saverBodiesT = 0;
+// Himmel am Standort zu einer eigenen Zeit zeichnen, ohne Zeitreise und Auswahl zu verändern
+function drawSaverSky() {
+  const st = saverSky, f = new Frame(st.time, S.lat, S.lon);
+  if (!saverBodies || Math.abs(st.time - saverBodiesT) > 120000) { saverBodies = f.bodies(); saverBodiesT = st.time.getTime(); }
+  sky.basis = null; Object.assign(sky.view, st.view);
+  sky.draw(f, saverBodies, { ...S.opts, names: false, dso: false, grid: false, equator: false, planetImgs: null, track: false, filter: S.filter,
+    magLimit: Math.max(S.magLimit, 5.8), moonFraction: moonInfo(st.time).fraction, scopeAlpha: 0, reticle: 0 });
+  gapColor(saverBodies[0].alt);
+}
+function hipsUrl(hips, ra, dec, fov, w, h, format) {
+  const u = new URL('https://alasky.cds.unistra.fr/hips-image-services/hips2fits');
+  u.search = new URLSearchParams({ hips, width: w, height: h, fov: fov.toFixed(4), projection: 'TAN', coordsys: 'icrs', ra: ra.toFixed(5), dec: dec.toFixed(5), format, stretch: 'linear' }).toString();
+  return u.toString();
+}
+async function startSaver() {
+  if (saver && saver.active) return;
+  const { Saver } = await import('./saver.js');
+  // Zustand merken, um nach der Reise dorthin zurückzukehren
+  const v = VIEWS.find(x => !$(x).hidden);
+  saverPrev = { view: v, orId: v === 'orrery' && orSys ? orSys.id : null, skyView: { ...sky.view }, clean: document.body.classList.contains('clean') };
+  ['info', 'explore', 'settings', 'filter', 'wiki', 'web', 'lightbox'].forEach(id => { if ($(id)) $(id).hidden = true; });
+  $('timebar').hidden = true; syncDock();
+  if (arOn) await toggleAR();
+  if (!$('scene3d').hidden) close3D();
+  if (!saver) saver = new Saver({
+    cosmos: async () => { if ($('cosmos').hidden) await openCosmos(); return $('cosmos').hidden ? null : cosmos; },
+    solar: async () => { if ($('solar').hidden) await openSolar(); return $('solar').hidden ? null : solar; },
+    orrery: async id => {
+      await openOrrery(id); if ($('orrery').hidden || !orrery || !orSys) return null;
+      const sys = orSys;
+      return { view: orrery, sys, prep: d => { prepSystem(sys, d); orrery.show(sys, true); } };
+    },
+    sky: st => { if (st) { closeViews(); saverBodies = null; } saverSky = st; dirty = true; },
+    blank: () => closeViews(),
+    done: endSaver,
+    now, loc: () => ({ lat: S.lat, lon: S.lon }), sources: SOURCES, hipsUrl,
+    bodyName: id => (p3d && p3d.BODIES[id] ? p3d.BODIES[id].de : id),
+    distUnit: x => cosMod.distUnit(x), lyText: x => cosMod.lyText(x),
+  });
+  saver.start();
+}
+function endSaver() {
+  saverSky = null; const p = saverPrev || {}; saverPrev = null;
+  if (p.skyView) Object.assign(sky.view, p.skyView);
+  closeViews(); dirty = true; recompute();
+  if (p.view === 'solar') openSolar();
+  else if (p.view === 'cosmos') openCosmos();
+  else if (p.view === 'orrery' && p.orId) openOrrery(p.orId);
 }
 
 // ---------- Aufgeräumte Ansicht & kompakte Infokarte ----------

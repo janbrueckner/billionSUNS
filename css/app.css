@@ -418,3 +418,36 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #btnSound.off{color:var(--muted,#7d93a0);opacity:.7}
 body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope:not([hidden])) #btnSound{top:calc(var(--safe-t) + 8px);right:54px}
 #orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
+
+/* v1.18: Bildschirmschoner „Reise“ */
+#saver{position:fixed;inset:0;z-index:40;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#saver .svImg{position:absolute;inset:0;overflow:hidden}
+#saver .svImg:not(:empty){background:#000}
+#saver .svImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform;transform-origin:50% 50%}
+#saver .svFade{position:absolute;inset:0;background:#000;opacity:1}
+.svCap{position:absolute;max-width:min(620px,calc(100% - 48px));padding:6px 0 6px 14px;border-left:1px solid var(--accent);display:flex;flex-direction:column;gap:3px;
+  opacity:0;transition:opacity 2.4s ease;pointer-events:none;text-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.6)}
+.svCap.on{opacity:1}
+.svCap[data-pos=bl]{left:calc(var(--safe-l) + 26px + var(--dx,0px));bottom:calc(var(--safe-b) + 24px + var(--dy,0px))}
+.svCap[data-pos=tl]{left:calc(var(--safe-l) + 26px + var(--dx,0px));top:calc(var(--safe-t) + 22px + var(--dy,0px))}
+.svCap[data-pos=br]{right:calc(var(--safe-r) + 26px + var(--dx,0px));bottom:calc(var(--safe-b) + 24px + var(--dy,0px));
+  border-left:0;border-right:1px solid var(--accent);padding:6px 14px 6px 0;align-items:flex-end;text-align:right}
+.svKick{font:500 11px var(--cond);letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
+.svTitle{font:500 24px/1.15 var(--cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.svData{font:400 11px/1.5 var(--mono);color:var(--muted)}
+.svKick:empty,.svTitle:empty,.svData:empty{display:none}
+.svHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);text-align:center;font:500 12px var(--cond);
+  letter-spacing:.22em;text-transform:uppercase;color:var(--muted);opacity:0;transition:opacity 1.2s;pointer-events:none}
+.svHint.on{opacity:.9}
+@media(max-width:560px),(max-height:430px){.svTitle{font-size:19px}.svData{font-size:10px}.svKick{font-size:10px}}
+body.saver::before{display:none}
+body.saver #top,body.saver #dock,body.saver #hud,body.saver #zoomBtns,body.saver #btnSound,body.saver #scopeCard,body.saver #scopeStatus,
+body.saver #freezeChip,body.saver #timebar,body.saver .sheet,body.saver #filter,body.saver #toast,body.saver .full .bar,
+body.saver #orFoot,body.saver #solFoot,body.saver #cosFoot,body.saver #orTools,body.saver #orMenuBtn,body.saver #solMenuBtn,body.saver #cosMenuBtn,
+body.saver .pop,body.saver #solChips,body.saver #cosChips,body.saver #solHud,body.saver #cosHud,
+body.saver #orLabels,body.saver #solLabels,body.saver #cosLabels{display:none!important}
+body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
+/* elf Knöpfe im Dock: auf niedrigen Bildschirmen (Telefon quer) etwas enger, damit alle Platz haben */
+@media (max-height:430px){#dock button{width:36px;height:35px}#dock{gap:2px}}
+@media (max-height:380px){#dock button{width:34px;height:31px}#dock{gap:2px}}
+@media (max-height:340px){#dock button{width:32px;height:26px}#dock button svg{width:17px;height:17px}#dock{gap:2px}}
