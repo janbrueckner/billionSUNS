@@ -155,7 +155,10 @@ export class SkyView {
         if (b.minor && b.mag > 12 && this.view.fov > 100 && b.cat !== 'visitor') continue;
         const p = this.proj(b.v); if (!this.onScreen(p, 60)) continue;
         let r;
-        if (b.id === 'Sun') {
+        const pimg = opt.planetImgs && opt.planetImgs.get(b.id);
+        if (pimg) {
+          ctx.drawImage(pimg.canvas, p[0] - pimg.w / 2, p[1] - pimg.h / 2, pimg.w, pimg.h); r = Math.max(8, pimg.rpx);
+        } else if (b.id === 'Sun') {
           r = Math.max(9, 0.27 * this.pxPerDeg);
           const gl = ctx.createRadialGradient(p[0], p[1], r * 0.5, p[0], p[1], r * 4);
           gl.addColorStop(0, 'rgba(255,240,190,.9)'); gl.addColorStop(1, 'rgba(255,240,190,0)');

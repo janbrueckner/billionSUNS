@@ -99,12 +99,31 @@
   <dl id="infoFacts"></dl>
   <div class="actions">
     <button id="btnCenter">Zentrieren</button>
-    <button id="btnInfoScope" class="accent">Im Teleskop-Viewer öffnen</button>
+    <button id="btnInfo3D" class="accent" hidden>3D-Modell</button>
+    <button id="btnInfoScope">Teleskop-Viewer</button>
   </div>
   <h3>Aufnahmen</h3>
   <div id="gallery" class="gallery"></div>
   <p id="galleryNote" class="muted small"></p>
 </aside>
+
+<!-- 3D-Modell Planet + Monde -->
+<section id="orrery" class="full" hidden>
+  <div class="bar">
+    <strong id="orTitle"></strong>
+    <button class="close" data-close="orrery" aria-label="Schließen">✕</button>
+  </div>
+  <div id="orStage"><div id="orHost"></div><div id="orLabels"></div>
+    <div id="orTools">
+      <button data-ov="earth" class="on">Von der Erde</button><button data-ov="pole">Von oben</button><button data-ov="planet">Nah</button>
+      <button id="orBoost">Monde ×1</button>
+    </div>
+  </div>
+  <div id="orFoot">
+    <div class="row"><button data-ot="-1">−1 h</button><input id="orTime" type="range" min="-72" max="72" step="0.25" value="0" aria-label="Zeit verschieben"><button data-ot="1">+1 h</button><span id="orTimeLbl" class="mono"></span></div>
+    <div id="orInfo"></div>
+  </div>
+</section>
 
 <!-- Filter -->
 <aside id="filter" class="pop" hidden>

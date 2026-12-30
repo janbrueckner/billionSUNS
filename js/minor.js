@@ -50,6 +50,6 @@ export function minorPositions(list, frame) {
     const mag = o.H != null ? o.H + 5 * Math.log10(r * dist) : o.M1 != null ? o.M1 + 5 * Math.log10(dist) + (o.K1 ?? 10) * Math.log10(r) : null;
     const st = STYLE[o.cat];
     return { id: 'minor:' + o.id, de: o.de, en: o.en, full: o.full, cat: o.cat, type: st.type, color: st.color, kind: 'body', minor: true,
-      v: altAzToVec(hz.alt, hz.az), alt: hz.alt, az: hz.az, ra, dec, dist, sunDist: r, mag, soln: o.soln };
+      v: altAzToVec(hz.alt, hz.az), alt: hz.alt, az: hz.az, ra, dec, dist, sunDist: r, mag, soln: o.soln, h };
   });
 }

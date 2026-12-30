@@ -239,3 +239,24 @@ body.frozen #freezeFrame{display:block}
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 #filter .actions{margin:6px 0 4px}
 #filter .actions button{width:100%}
+
+/* 3D-Modell */
+#orrery .bar strong{font-size:14px}
+#orStage{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#orHost{position:absolute;inset:0;touch-action:none}
+#orHost canvas{display:block}
+#orLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.olabel{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;margin:-7px 0 0 -7px;font:500 11px var(--mono);color:var(--accent);white-space:nowrap;text-shadow:0 1px 2px #000}
+.olabel i{width:14px;height:14px;border:1px solid var(--accent);border-radius:50%;flex:none}
+.olabel.behind{opacity:.3}
+.olabel.edge i{border-style:dashed}.olabel.edge span::after{content:" ›"}
+#orTools{position:absolute;top:8px;left:calc(var(--safe-l) + 8px);display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+#orTools button{background:var(--panel);min-height:32px;padding:4px 9px;font-size:11px}
+#orFoot{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px calc(var(--safe-b) + 6px)}
+#orFoot .row input{flex:1}
+#orFoot button{min-height:32px;padding:4px 8px;font-size:11px}
+.mono{font:11px var(--mono);color:var(--muted);min-width:56px;text-align:right}
+.orMoons{display:flex;gap:4px 14px;overflow-x:auto;font:11px var(--mono);white-space:nowrap;padding:4px 0;scrollbar-width:none}
+.orMoons b{color:var(--accent);font-weight:500}
+.orMoons span{flex:none}
+#orInfo p{margin:2px 0 0;font-size:11px;line-height:1.4}

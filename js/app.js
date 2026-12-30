@@ -7,13 +7,13 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, open3d: true, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -84,7 +84,7 @@ function loop(ts) {
   if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
   if (dirty && !$('sky').hidden) {
     const sa = S.autoScope ? Math.max(0, Math.min(1, (25 - sky.view.fov) / 13)) : 0;
-    sky.draw(frame, bodies, { ...S.opts, track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
+    sky.draw(frame, bodies, { ...S.opts, planetImgs: planetLayers(), track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
     const c = sky.centerDir();
     $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${fmtFov(sky.view.fov)}`;
     dirty = false;
@@ -124,8 +124,8 @@ function bindSky() {
   const up = e => {
     if (drag && !drag.moved && ptrs.size === 1) {
       const r = cv.getBoundingClientRect(); const o = sky.pick(e.clientX - r.left, e.clientY - r.top);
-      if (arOn) { if (frozen && o) select(o, false); else setFrozen(!frozen); }
-      else if (o) select(o, false); else if (!$('info').hidden) closeSheet('info'); else toggleClean();
+      if (arOn) { if (frozen && o) tapSelect(o); else setFrozen(!frozen); }
+      else if (o) tapSelect(o); else if (!$('info').hidden) closeSheet('info'); else toggleClean();
     }
     ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
   };
@@ -136,7 +136,7 @@ function bindSky() {
     const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
     if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
-    if (e.key === 'Escape') ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet);
+    if (e.key === 'Escape') { if (!$('orrery').hidden) return closeOrrery(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
 }
 let minFov = 0.05;
@@ -192,6 +192,28 @@ function updateStatus() {
 const angDist = (ra1, de1, ra2, de2) => { const a = raDecToVec(ra1, de1), b = raDecToVec(ra2, de2); return Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI; };
 let scopeReq = 0, pendingOv = null, lastCenter = null, stableSince = 0, cardKey = null;
 const nasaCache = new Map();
+// Archivsuche: für Körper des Sonnensystems gezielt nach Missionen
+const MISSIONS = {
+  Sun: [['Sun SDO', 'SDO'], ['Sun SOHO', 'SOHO'], ['Parker Solar Probe Sun', 'Parker']],
+  Moon: [['Moon Lunar Reconnaissance Orbiter', 'LRO'], ['Moon Apollo', 'Apollo'], ['Moon Artemis', 'Artemis']],
+  Mercury: [['Mercury MESSENGER', 'MESSENGER'], ['Mercury BepiColombo', 'Bepi']],
+  Venus: [['Venus Magellan', 'Magellan'], ['Venus Akatsuki', 'Akatsuki'], ['Venus Parker', 'Parker']],
+  Mars: [['Mars Perseverance', 'Perseverance'], ['Mars HiRISE', 'MRO'], ['Mars Curiosity', 'Curiosity'], ['Mars Hubble', 'Hubble']],
+  Jupiter: [['Jupiter Juno', 'Juno'], ['Jupiter Webb', 'Webb'], ['Jupiter Hubble', 'Hubble'], ['Jupiter Voyager', 'Voyager']],
+  Saturn: [['Saturn Cassini', 'Cassini'], ['Saturn Webb', 'Webb'], ['Saturn Hubble', 'Hubble']],
+  Uranus: [['Uranus Webb', 'Webb'], ['Uranus Voyager 2', 'Voyager'], ['Uranus Hubble', 'Hubble']],
+  Neptune: [['Neptune Webb', 'Webb'], ['Neptune Voyager 2', 'Voyager'], ['Neptune Hubble', 'Hubble']],
+  Pluto: [['Pluto New Horizons', 'New Horizons']],
+  'minor:1': [['Ceres Dawn', 'Dawn']], 'minor:486958': [['Arrokoth New Horizons', 'New Horizons']],
+  'minor:3I': [['3I/ATLAS', 'Hubble']], 'minor:2I': [['comet 2I Borisov', 'Hubble']], 'minor:1I': [['Oumuamua', 'NASA']],
+};
+function archiveQueries(d) {
+  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
+  if (!searches.length) return [];
+  if (d.kind === 'body') return (MISSIONS[d.id] || [[d.en, 'NASA']]).map(([q, tag]) => ({ q, tag, src: tag }));
+  const order = [...searches].sort((a, b) => ['webb', 'hubble'].indexOf(b.id) - ['webb', 'hubble'].indexOf(a.id));
+  return order.map(s => ({ q: s.suffix ? `${d.en} ${s.suffix}` : d.en, tag: s.tag, src: s.name }));
+}
 // Abdeckung hochauflösender Aufnahmen über den MocServer des CDS abfragen
 let cover = null, coverReq = null;
 async function checkCoverage(rd, fov) {
@@ -239,6 +261,13 @@ function scopeTick() {
   const { layer, best } = pickLayer(rd, fov);
   // tiefster sinnvoller Zoom: zweifache Überabtastung der feinsten verfügbaren Aufnahme
   minFov = Math.max(0.004, (best.res || 1) * Math.min(sky.W, sky.H) * 0.5 / 3600);
+  // Planeten/Mond: so weit hineinzoomen, bis die Scheibe gut 60 % des Bildes füllt
+  for (const b of bodies) {
+    if (!hasModel(b.id)) continue;
+    const R = { Mercury: 2439.7, Venus: 6051.8, Mars: 3396.2, Jupiter: 71492, Saturn: 136775, Uranus: 25559, Neptune: 24764, Pluto: 1188.3, Moon: 1737.4, 'minor:1': 482 }[b.id];
+    const angR = Math.atan(R / (b.dist * 149597870.7)) * 180 / Math.PI;
+    if (angDist(rd.ra, rd.dec, b.ra, b.dec) < Math.max(fov * 0.4, angR * 3)) minFov = Math.min(minFov, Math.max(0.0003, angR * 2 / 0.62));
+  }
   const diag = Math.hypot(sky.W, sky.H) / Math.min(sky.W, sky.H);
   const needFov = fov * diag * 1.08;
   const ov = sky.overlay;
@@ -277,13 +306,11 @@ function scopeTick() {
   const d = objData(o); $('scMore').hidden = false; strip.hidden = false;
   $('scTitle').textContent = d.label; $('scSub').textContent = ` · ${d.type}, Höhe ${Math.round(d.alt)}°`;
   $('scMore').onclick = () => select(o, false);
-  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
-  if (!searches.length) { strip.innerHTML = '<p class="muted small">Keine Bildarchive eingeschaltet.</p>'; return; }
+  const queries = archiveQueries({ ...d, kind: o.kind, id: o.id });
+  if (!queries.length) { strip.innerHTML = '<p class="muted small">Keine Bildarchive eingeschaltet.</p>'; return; }
   strip.innerHTML = '<div class="loading"><span class="spin"></span>Lade Archivaufnahmen …</div>';
   if (!nasaCache.has(key)) nasaCache.set(key, (async () => {
-    // Webb und Hubble zuerst: die schärfsten und neuesten Aufnahmen
-    const order = [...searches].sort((a, b) => ['webb', 'hubble'].indexOf(b.id) - ['webb', 'hubble'].indexOf(a.id));
-    const res = await Promise.all(order.map(s => nasaSearch(s.suffix ? `${d.en} ${s.suffix}` : d.en).then(r => r.map(x => ({ ...x, src: s.name, tag: s.tag }))).catch(() => [])));
+    const res = await Promise.all(queries.map(s => nasaSearch(s.q).then(r => r.map(x => ({ ...x, src: s.src, tag: s.tag }))).catch(() => [])));
     const seen = new Set(), out = [];
     for (const r of res) for (const x of r.slice(0, 6)) if (!seen.has(x.link)) { seen.add(x.link); out.push(x); }
     return out;
@@ -319,6 +346,10 @@ function objData(o) {
 }
 function refreshSelected() { const d = objData(selected.ref); Object.assign(selected, d); sky.selected = selected; }
 
+function tapSelect(o) {
+  select(o, false);
+  if (S.open3d && o.kind === 'body' && hasModel(o.id)) openOrrery(o.id);
+}
 function select(o, center) {
   selected = { ref: o, ...objData(o) }; sky.selected = selected; sky.track = null; updateTrack(); dirty = true;
   if (center && !arOn) { sky.view.az = selected.az; sky.view.alt = Math.max(-89, Math.min(89, selected.alt)); if (o.kind === 'dso') setFov(Math.min(sky.view.fov, 40)); }
@@ -358,6 +389,7 @@ function showInfo() {
     } catch (e) { /* ignorieren */ }
   }
   $('infoFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  $('btnInfo3D').hidden = !(o.kind === 'body' && hasModel(o.id));
   loadGallery(o);
 }
 
@@ -377,15 +409,15 @@ async function loadGallery(o) {
     }
   }
   renderGallery(g, items);
-  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
+  const searches = archiveQueries({ ...o, id: o.ref ? o.ref.id : o.id });
   if (!searches.length && !items.length) { note.textContent = 'Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").'; return; }
   const loading = document.createElement('div'); loading.className = 'loading'; loading.textContent = 'Lade Aufnahmen aus den Archiven …'; g.after(loading);
   const seen = new Set(); let errors = 0;
   await Promise.all(searches.map(async s => {
     try {
-      const res = await nasaSearch(s.suffix ? `${o.en} ${s.suffix}` : o.en);
+      const res = await nasaSearch(s.q);
       if (tok !== galleryToken) return;
-      const add = res.filter(r => !seen.has(r.link)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.name; });
+      const add = res.filter(r => !seen.has(r.link)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.src; r.tag = s.tag; });
       items.push(...add); renderGallery(g, items);
     } catch (e) { errors++; }
   }));
@@ -463,7 +495,7 @@ function syncTimeInputs() {
 function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
 
 function bindUI() {
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'orrery') return closeOrrery(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
   $('btnLoc').onclick = () => locate(false);
   $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
@@ -487,6 +519,8 @@ function bindUI() {
   $('btnScene2D').onclick = close3D;
   $('btnScope').onclick = () => openScope(selected);
   $('btnInfoScope').onclick = () => openScope(selected);
+  $('btnInfo3D').onclick = () => selected && openOrrery(selected.ref.id);
+  bindOrrery();
   $('freezeChip').onclick = () => setFrozen(false);
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
   $('zOut').onclick = () => setFov(sky.view.fov * 1.6);
@@ -518,6 +552,85 @@ function setInfoExpanded(on) {
   $('infoMore').setAttribute('aria-expanded', on); if (!on) $('info').scrollTop = 0;
 }
 
+// ---------- 3D-Modell (Planet + Monde) ----------
+const MODEL_IDS = new Set(['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'minor:1']);
+const hasModel = id => MODEL_IDS.has(id);
+let p3d = null, p3dLoading = null, orrery = null, orSys = null, orOffset = 0, orBoost = 1, skyPR = null;
+function ensure3D() {
+  if (p3d) return Promise.resolve(p3d);
+  if (!p3dLoading) p3dLoading = import('./planet3d.js').then(async m => { await m.loadMoons(); p3d = m; dirty = true; return m; });
+  return p3dLoading;
+}
+function prepSystem(sys, date) {
+  const b = bodies.find(x => x.id === sys.id);
+  if (b && b.minor) sys.minorState = { ra: b.ra, dec: b.dec, dist: b.dist, h: b.h };
+  return sys.update(date, frame.obs);
+}
+async function openOrrery(id) {
+  let m;
+  try { m = await ensure3D(); } catch (e) { toast('3D-Modell konnte nicht geladen werden.'); return; }
+  $('orrery').hidden = false;
+  if (!orrery) orrery = new m.Orrery($('orHost'), $('orLabels'));
+  orSys = new m.SystemScene(id); orSys.setBoost(orBoost); orOffset = 0; $('orTime').value = 0;
+  prepSystem(orSys, now()); orrery.resize(); orrery.show(orSys);
+  document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x.dataset.ov === 'earth'));
+  renderOrInfo();
+}
+function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); }
+function orUpdate() {
+  const d = new Date(now().getTime() + orOffset * 3600000);
+  prepSystem(orSys, d); orrery.show(orSys); renderOrInfo();
+  const keepView = document.querySelector('#orTools [data-ov].on'); if (keepView) orrery.view(keepView.dataset.ov);
+}
+function renderOrInfo() {
+  const s = orSys, def = p3d.BODIES[s.id], d = new Date(now().getTime() + orOffset * 3600000);
+  $('orTitle').textContent = `${def.de} · ${s.moonList.length ? s.moonList.length + (s.moonList.length === 1 ? ' Mond' : ' Monde') : 'ohne Monde'} · ${fmtDate(d)}`;
+  $('orTimeLbl').textContent = orOffset ? (orOffset > 0 ? '+' : '−') + fmtNum(Math.abs(orOffset), 2) + ' h' : 'jetzt';
+  const g = s.gdir;
+  const rows = s.moonList.slice().sort((a, b) => a.distR - b.distR).map(m => {
+    const front = g ? (m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) < 0 : true;
+    const sep = g ? Math.sqrt(Math.max(0, m.distR ** 2 - ((m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) / def.r) ** 2)) : m.distR;
+    const state = sep < 1 ? (front ? 'vor der Scheibe' : 'verdeckt') : (front ? 'davor' : 'dahinter');
+    return `<span><b>${esc(m.name)}</b> ${fmtNum(m.distR, 1)} R · ${state}${m.approx ? ' ≈' : ''}</span>`;
+  });
+  const anyApprox = s.moonList.some(m => m.approx);
+  $('orInfo').innerHTML = (rows.length ? `<div class="orMoons">${rows.join('')}</div>` : '') +
+    `<p class="muted small">Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
+    (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
+      ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +
+    `Blick von der Erde mit Norden oben; Beleuchtung und Schatten nach dem Sonnenstand.</p>`;
+}
+function bindOrrery() {
+  $('orTools').onclick = e => {
+    const b = e.target.closest('[data-ov]');
+    if (b) { document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x === b)); orrery.view(b.dataset.ov); }
+  };
+  $('orBoost').onclick = () => { orBoost = orBoost === 1 ? 5 : 1; $('orBoost').textContent = 'Monde ×' + orBoost; orSys.setBoost(orBoost); orUpdate(); };
+  $('orTime').oninput = () => { orOffset = +$('orTime').value; orUpdate(); };
+  document.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { orOffset = Math.max(-72, Math.min(72, orOffset + +b.dataset.ot)); $('orTime').value = orOffset; orUpdate(); });
+}
+// Teleskopbild der Planeten in der Himmelskarte
+function planetLayers() {
+  if (!frame || sky.view.fov > 8) return null;
+  const B = sky.getBasis(), out = new Map();
+  for (const b of bodies) {
+    if (!hasModel(b.id) || S.filter[b.cat] === false) continue;
+    const p = sky.proj(b.v); if (!p || !sky.onScreen(p, 100)) continue;
+    if (!p3d) { ensure3D(); return null; }
+    const def = p3d.BODIES[b.id], distKm = b.dist * 149597870.7, pxPerR = sky.scale * def.r / distKm;
+    if (pxPerR < 2.5) continue;
+    if (!skyPR) skyPR = new p3d.SkyPlanetRenderer();
+    const sys = skyPR.system(b.id);
+    if (!sys._t || Math.abs(sys._t - now().getTime()) > 20000) { prepSystem(sys, now()); sys._t = now().getTime(); }
+    const dpr = Math.min(2, sky.dpr || 1), up = frame.enuToEqj(B.u);
+    const c = skyPR.render(sys, up, pxPerR * dpr, sky.W * dpr, sky.H * dpr);
+    // Kopie, damit mehrere Körper gleichzeitig möglich sind
+    const cv = document.createElement('canvas'); cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0);
+    out.set(b.id, { canvas: cv, w: sky.W, h: sky.H, rpx: pxPerR });
+  }
+  return out.size ? out : null;
+}
+
 // ---------- Bahnverlauf ----------
 function updateTrack() {
   if (!S.track || !selected || selected.ref.kind !== 'body') { sky.track = null; return; }
@@ -539,6 +652,7 @@ function buildFilter() {
       <span class="sw" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="muted small">${count(c.id)}</span></label>`).join('') + '</div>').join('') +
     `<div class="fgroup"><div class="fhead"><b>Anzeige</b></div>
       <label class="frow"><input type="checkbox" data-opt="track" ${S.track ? 'checked' : ''}><span class="sw trk"></span><span>Bahnverlauf (gewähltes Objekt)</span></label>
+      <label class="frow"><input type="checkbox" data-opt="open3d" ${S.open3d ? 'checked' : ''}><span class="sw" style="background:#46d6e6"></span><span>3D-Modell beim Antippen</span></label>
       <label class="frow"><input type="checkbox" data-opt="lines" ${S.opts.lines ? 'checked' : ''}><span class="sw" style="background:#7d8fc9"></span><span>Sternbildlinien</span></label>
       <label class="frow"><input type="checkbox" data-opt="names" ${S.opts.names ? 'checked' : ''}><span class="sw" style="background:#c9d3f0"></span><span>Beschriftungen</span></label></div>`;
   const syncHeads = () => $('filterList').querySelectorAll('[data-group]').forEach(h => {
@@ -550,6 +664,7 @@ function buildFilter() {
     const t = e.target;
     if (t.dataset.cat) S.filter[t.dataset.cat] = t.checked;
     if (t.dataset.opt === 'track') { S.track = t.checked; sky.track = null; updateTrack(); }
+    else if (t.dataset.opt === 'open3d') S.open3d = t.checked;
     else if (t.dataset.opt) S.opts[t.dataset.opt] = t.checked;
     if (t.dataset.group) { CATS.filter(c => c.group === t.dataset.group).forEach(c => (S.filter[c.id] = t.checked));
       $('filterList').querySelectorAll('[data-cat]').forEach(x => (x.checked = S.filter[x.dataset.cat])); }
