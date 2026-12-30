@@ -1,20 +1,38 @@
-billionSUNS LIVE – eine ruhige, endlose Reise durchs Universum
+TITEL
+billionSUNS LIVE – eine ruhige Reise durchs Universum
 
-Milchstraße, Lokale Gruppe, kosmisches Netz, das Sonnensystem, Planeten mit ihren Monden und Aufnahmen
-der Weltraumteleskope Webb und Hubble. Alle Positionen und Bahnen sind berechnet, nicht erfunden;
-Bewegungen laufen im angezeigten Zeitraffer. Die App dazu: https://janbrueckner.github.io/sternenhimmel/
+BESCHREIBUNG
+Eine endlose, langsame Reise vom Himmel über Mitteldeutschland durch das Sonnensystem, zu Planeten und ihren Monden,
+durch die Milchstraße bis zum kosmischen Netz. Dazwischen Aufnahmen der Weltraumteleskope James Webb und Hubble.
 
-Bildnachweise
-Teleskopaufnahmen: NASA, ESA, CSA, STScI (James-Webb-Weltraumteleskop) und NASA, ESA, STScI (Hubble-Weltraumteleskop),
-aus dem NASA-Bildarchiv (https://images.nasa.gov).
-Planetenkarten: NASA/JPL und Missionen MESSENGER, Viking, Cassini, Voyager 2, New Horizons, LRO, Dawn; Erde: NASA Blue Marble.
-Hintergrundstrahlung: ESA und Planck-Kollaboration (Planck PR3).
-Galaxien und Struktur: Local Volume Database (A. Pace), 2MASS Redshift Survey (Huchra et al. 2012), NASA Exoplanet Archive.
-Sterne: HYG-Katalog über d3-celestial. Positionen: Astronomy Engine (Don Cross). 3D: three.js.
+Die Sendung ist eine Computersimulation, keine Live-Kamera. Planeten, Monde und der Sternhimmel stehen an ihren
+berechneten Positionen, Galaxien und Exoplaneten an den Orten aus wissenschaftlichen Katalogen. Viele Bewegungen
+laufen im eingeblendeten Zeitraffer. Die Teleskopbilder sind Farbkompositionen der jeweiligen Missionen.
 
-Musik
-Eigene Kompositionen. Klänge: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0),
-Salamander Grand Piano (Alexander Holm, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/),
-VSCO 2 Community Edition und VCSL (Versilian Studios, CC0).
+App zur Sendung: https://janbrueckner.github.io/sternenhimmel/
 
-Keine Billigung durch NASA, ESA, CSA oder STScI.
+BILDNACHWEISE
+Teleskopaufnahmen aus dem NASA-Bildarchiv (https://images.nasa.gov):
+– Kosmische Klippen im Carinanebel; Webbs erstes Deep Field (SMACS 0723): NASA, ESA, CSA, STScI
+– Säulen der Schöpfung im Infrarot (M16); Mystic Mountain und Landschaft im Carinanebel; Hubble Ultra Deep Field;
+  Herz des Lagunennebels (M8); Pferdekopfnebel im Infrarot; Junge Sterne und Gasblasen in der Großen Magellanschen
+  Wolke; Balkenspiralgalaxie NGC 1300: NASA, ESA, STScI (Hubble)
+– Tarantelnebel: NASA, ESA, CXC, JPL-Caltech, STScI
+Oberflächenkarten der Planeten und Monde: Mosaike aus NASA-Missionen (u. a. MESSENGER, Viking, Cassini,
+Galileo, Voyager, New Horizons, LRO, Dawn), Erde: NASA Blue Marble; bereitgestellt über die HiPS-Dienste des CDS Straßburg.
+Kosmische Hintergrundstrahlung: ESA und die Planck-Kollaboration.
+Daten: Local Volume Database (A. Pace), 2MASS Redshift Survey (Huchra et al. 2012, über VizieR/CDS),
+NASA Exoplanet Archive (Caltech/IPAC), NASA/JPL Small-Body Database, HYG-Sternkatalog über d3-celestial (BSD-3).
+Software: Astronomy Engine (Don Cross, MIT), three.js (MIT).
+
+MUSIK
+Eigene Kompositionen. Verwendete Klänge:
+– Sonatina Symphonic Orchestra (Mattias Westlund), Lizenz CC Sampling Plus 1.0
+  https://creativecommons.org/licenses/sampling+/1.0/
+– Salamander Grand Piano (Alexander Holm), Lizenz CC BY 3.0
+  https://creativecommons.org/licenses/by/3.0/
+– VSCO 2 Community Edition und VCSL (Versilian Studios), CC0
+
+HINWEIS
+billionSUNS ist ein privates, nicht kommerzielles Projekt. Es steht in keiner Verbindung zu NASA, ESA, CSA, STScI,
+dem CDS oder anderen genannten Einrichtungen; diese billigen oder unterstützen die Sendung nicht.
