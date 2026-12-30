@@ -406,4 +406,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .sring{position:absolute;left:0;top:0;font:9.5px var(--mono);color:rgba(70,214,230,.6);letter-spacing:.08em;white-space:nowrap;margin:-14px 0 0 4px;text-shadow:0 1px 2px #000}
 @media (max-height:430px){#dock button{width:38px;height:38px}#dock{gap:3px}:root{--dockw:52px}}
 @media (max-height:380px){#dock button{width:34px;height:34px}#dock{gap:2px}:root{--dockw:48px}}
+@media (max-height:340px){#dock button{width:32px;height:29px}#dock button svg{width:18px;height:18px}#dock{gap:1px}:root{--dockw:46px}}
+/* Querformat: Kopfleiste beginnt rechts der Seitenleiste, damit sich beide nicht überdecken */
+@media (max-height:500px) and (orientation:landscape){#top{padding-left:calc(var(--safe-l) + var(--dockw) + 2px)}}
 @media (max-height:500px){#cosInfo,#solInfo,#orInfo{max-height:24vh}.fold:not(.open) .solHead span{display:none}}

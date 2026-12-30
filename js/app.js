@@ -7,19 +7,20 @@ import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
 import { minorPositions } from './minor.js';
 import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
+import { Music } from './music.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.13.0';
+export const APP_VERSION = '1.14.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { on: false, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
-S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos };
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.music = { ...DEFAULTS.music, ...S.music };
 const save = () => { try { localStorage.setItem('sternenhimmel', JSON.stringify(S)); } catch (e) { /* privat */ } };
 
 let catalog, minorList = [], sky, frame, bodies = [], moon = { fraction: 0.5 };
@@ -550,6 +551,41 @@ function closeViews(keep) {
   if (keep !== 'cosmos' && !$('cosmos').hidden) closeCosmos();
   if (keep !== 'scope' && !$('scope').hidden) closeScope();
 }
+// ---------- Musik ----------
+let music = null;
+function musicState(st) {
+  $('btnMusic').classList.toggle('on', !!st.on);
+  $('btnMusic').title = st.on && st.title ? 'Musik – ' + st.title : 'Musik';
+  $('musToggle').textContent = st.on ? 'Musik anhalten' : 'Musik starten';
+  $('musNext').disabled = !st.on || S.music.mode === 'hum';
+  $('musNow').textContent = !st.on ? 'Aus.' : st.kind === 'piece' ? `Läuft: „${st.title}“` : st.kind === 'rest' ? 'Ruhephase: Schiffsbrummen' : st.kind === 'hum' ? 'Schiffsbrummen' : 'Gleich folgt das nächste Stück.';
+}
+function musicOn(on) {
+  if (!Music.supported) { toast('Dieser Browser kann keine Musik erzeugen.'); return; }
+  if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; }
+  if (on) music.start(); else music.stop();
+  S.music.on = on; save();
+  if (on) { const st = music.state(); toast(st.kind === 'piece' ? `♪ „${st.title}“` : '♪ Schiffsbrummen', 2500); }
+}
+function bindMusic() {
+  const toggle = () => musicOn(!(music && music.on));
+  $('btnMusic').onclick = toggle; $('musToggle').onclick = toggle;
+  $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); };
+  $('musMode').value = S.music.mode;
+  $('musMode').onchange = e => { S.music.mode = e.target.value; save(); if (music) music.setMode(S.music.mode); musicState(music ? music.state() : { on: false }); };
+  const vo = () => { $('musVolOut').textContent = Math.round(S.music.vol * 100) + ' %'; };
+  $('musVol').value = S.music.vol; vo();
+  $('musVol').oninput = e => { S.music.vol = +e.target.value; vo(); if (music) music.setVolume(S.music.vol); };
+  $('musVol').onchange = save;
+  musicState({ on: false });
+  // War die Musik zuletzt an, startet sie mit der ersten Bedienung wieder (Browser erlauben Ton erst danach).
+  if (S.music.on) {
+    const off = () => { removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true); };
+    const go = e => { off(); if (e.target.closest && e.target.closest('#btnMusic,#musToggle')) return; if (!(music && music.on)) musicOn(true); };
+    addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
+  }
+}
+
 function syncDock() {
   $('btnExplore').classList.toggle('on', !$('explore').hidden);
   $('btnSettings').classList.toggle('on', !$('settings').hidden);
@@ -604,7 +640,7 @@ function bindUI() {
     const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, !w.closest('#wikiBody')); return; }
     const x = e.target.closest('[data-web]'); if (x) { e.preventDefault(); openWeb(x.dataset.web, x.dataset.title || ''); }
   });
-  bindOrrery(); bindSolar(); bindCosmos();
+  bindOrrery(); bindSolar(); bindCosmos(); bindMusic();
   $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
   $('freezeChip').onclick = () => setFrozen(false);

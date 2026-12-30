@@ -22,6 +22,8 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
   kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
+- **Musik** (Notensymbol in der Leiste): sechs eigene ruhige Stücke, live im Gerät mit Web Audio erzeugt (keine Audiodateien),
+  nacheinander in wechselnder Reihenfolge; dazwischen Ruhephasen mit tiefem Schiffsbrummen. Ablauf und Lautstärke unter „Quellen“ → Musik.
 
 ## Quellen (in der App ein- und ausschaltbar)
 NASA Image and Video Library (inkl. Hubble, Webb, Chandra, Spitzer) · Durchmusterungen über HiPS/CDS Straßburg:

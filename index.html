@@ -92,6 +92,7 @@
   <button id="btnScope" title="Teleskop-Ansicht"><svg viewBox="0 0 24 24"><path d="m3 14 13-7 2 4-13 7zm14.5-8.2 1.7-.9 2 4-1.7.9zM8 17l-2 5h2l2-4zm4-2 2 7h2l-2-8z"/></svg><span>Teleskop</span></button>
   <button id="btnExplore" title="Entdecken"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8l4-4 3 3 2-2 3 3V7zm10 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Entdecken</span></button>
   <button id="btnNight" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 15.3A8 8 0 0 1 8.7 4a8 8 0 1 0 11.3 11.3z"/></svg><span>Rot</span></button>
+  <button id="btnMusic" title="Musik"><svg viewBox="0 0 24 24"><path d="M9 4.6 20 2.5v12.3a3 3 0 1 1-2-2.83V6.7l-7 1.35v9.25a3 3 0 1 1-2-2.83z"/></svg><span>Musik</span></button>
   <button id="btnSettings" title="Einstellungen &amp; Quellen"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.8a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Quellen</span></button>
 </nav>
 
@@ -258,6 +259,13 @@
   <label class="field">Teleskop-Ebene<select id="scopeLayer"><option value="auto">Automatisch (beste verfügbare)</option></select></label>
   <label class="field">Grenzgröße Sterne <span id="magOut"></span><input id="magLimit" type="range" min="3" max="6.5" step="0.1"></label>
   <label class="field">Kompass-Korrektur im AR-Modus <span id="compOut"></span><input id="compassOffset" type="range" min="-45" max="45" step="1"></label>
+
+  <h2>Musik</h2>
+  <p class="muted small">Eigene ruhige Stücke, live im Gerät erzeugt: weite Weltraum-Klänge und sparsames, verhalltes Klavier. Zwischen den Stücken liegen Ruhephasen, in denen nur ein tiefes Schiffsbrummen zu hören ist.</p>
+  <div class="row"><button id="musToggle" class="accent">Musik starten</button><button id="musNext">Nächstes Stück</button></div>
+  <p id="musNow" class="muted small"></p>
+  <label class="field">Ablauf<select id="musMode"><option value="mix">Mit Ruhephasen</option><option value="music">Nur Musik</option><option value="hum">Nur Brummen</option></select></label>
+  <label class="field">Lautstärke <span id="musVolOut"></span><input id="musVol" type="range" min="0.05" max="1" step="0.05"></label>
 
   <h2>Umgebung (LiDAR)</h2>
   <p class="muted small">Scanne die Umgebung einmal mit einer LiDAR-Scan-App (z. B. Polycam oder 3d Scanner App) und exportiere sie als GLB, OBJ oder PLY. Stell dich beim Scannen-Start an den Beobachtungsplatz.</p>
