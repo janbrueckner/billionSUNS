@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.8.3';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -86,7 +86,9 @@ function loop(ts) {
   if (playing) { simTime = new Date(simTime.getTime() + dt * 1000 * +$('playSpeed').value); recompute(); syncTimeInputs(); }
   if (dirty && !$('sky').hidden) {
     const sa = S.autoScope ? Math.max(0, Math.min(1, (25 - sky.view.fov) / 13)) : 0;
+    if (!sky.uiRects) sky.uiRects = uiObstacles;
     sky.draw(frame, bodies, { ...S.opts, planetImgs: planetLayers(), track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
+    gapColor(bodies[0].alt);
     const c = sky.centerDir();
     $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${fmtFov(sky.view.fov)}`;
     dirty = false;
@@ -98,7 +100,8 @@ function loop(ts) {
 function bindSky() {
   const cv = $('sky'), ptrs = new Map();
   let drag = null, pinch = null;
-  window.addEventListener('resize', () => { sky.resize(); dirty = true; });
+  window.addEventListener('resize', () => { fixIosGap(); sky.resize(); dirty = true; });
+  fixIosGap();
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, basis: sky.basis, moved: false };
@@ -373,9 +376,8 @@ function showInfo() {
   const hz = sky.horizonAlt(o.az);
   let vis = o.alt > 0 ? 'über dem Horizont' : 'unter dem Horizont';
   if (o.alt > 0 && sky.horizon && o.alt < hz) vis = `verdeckt durch Umgebung (frei ab ${Math.round(hz)}° Höhe)`;
-  facts.push(['Sichtbarkeit', vis]);
+  facts.push(['Position', `${dirName(o.az)} ${Math.round(o.az)}°, Höhe ${fmtNum(o.alt, 1)}°` + (o.alt > 0 && vis === 'über dem Horizont' ? '' : ' · ' + vis)]);
   const obsT = observeText(o); if (obsT) facts.push(['Beobachtbar', obsT]);
-  facts.push(['Position', `${dirName(o.az)} ${Math.round(o.az)}°, Höhe ${fmtNum(o.alt, 1)}°`]);
   if (o.mag != null && o.kind !== 'con') facts.push(['Helligkeit', fmtNum(o.mag, 1) + ' mag']);
   if (o.minor) facts.push(['Abstand zur Sonne', fmtNum(o.sunDist, 2) + ' AE'], ['Bahndaten', 'NASA/JPL Small-Body Database, Lösung vom ' + (o.soln || '').slice(0, 10)]);
   if (o.minor && o.mag > 14) facts.push(['Hinweis', o.cat === 'visitor' ? 'Längst wieder weit draußen – nur noch die berechnete Position, für Teleskope unsichtbar.' : 'Nur mit großen Teleskopen sichtbar.']);
@@ -600,9 +602,41 @@ function setInfoExpanded(on) {
   $('infoMore').setAttribute('aria-expanded', on); if (!on) $('info').scrollTop = 0;
 }
 
+// iOS-Web-App mit transparenter Statusleiste: WebKit meldet den Viewport teils um die
+// Statusleistenhöhe zu kurz (WebKit-Bugs 313800/237961). Den Streifen darunter in passender Farbe füllen.
+let gapPx = 0, gapCol = '';
+function fixIosGap() {
+  let gap = 0;
+  if (/iPhone|iPod/.test(navigator.userAgent) && standalone() && innerHeight > innerWidth) {
+    gap = Math.round(Math.max(screen.width, screen.height) - innerHeight);
+    if (gap < 8 || gap > 120) gap = 0;
+  }
+  gapPx = gap; gapCol = '';
+  document.documentElement.style.setProperty('--gap-b', gap + 'px');
+  document.documentElement.classList.toggle('iosgap', gap > 0);
+}
+function gapColor(sunAlt) {
+  if (!gapPx) return;
+  const info = $('info'), open = !info.hidden && innerWidth <= 700;
+  const col = open || !$('timebar').hidden ? '#040d13' : sunAlt < -6 ? '#030b0f' : '#112730';
+  if (col !== gapCol) { gapCol = col; document.documentElement.style.background = document.body.style.background = col; }
+}
+
+// Bedienelemente über der Karte: dort keine Beschriftungen platzieren
+let uiCache = null, uiCacheT = 0;
+function uiObstacles() {
+  const t = performance.now(); if (uiCache && t - uiCacheT < 500) return uiCache;
+  const c = $('sky').getBoundingClientRect();
+  uiCache = ['top', 'hud', 'dock', 'zoomBtns', 'scopeStatus', 'freezeChip', 'scopeCard', 'info', 'timebar']
+    .map(id => $(id)).filter(el => el && !el.hidden && el.getClientRects().length)
+    .map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+    .map(r => [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);
+  uiCacheT = t; return uiCache;
+}
+
 // ---------- Wikipedia-Leser ----------
 let wikiHist = [], wikiTok = 0;
-const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function standalone() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
 async function openWiki(q, fresh) {
   if (fresh) wikiHist = [];
   const tok = ++wikiTok, body = $('wikiBody');
@@ -677,7 +711,7 @@ function observeText(o) {
   if (o.id === 'Sun' || o.kind === 'con') return null;
   try {
     const w = observeWindow(o, now(), S.lat, S.lon);
-    if (w.none) return w.reason === 'day' ? 'in den nächsten 24 h nur bei hellem Himmel über dem Horizont' : 'in den nächsten 24 h nicht hoch genug am Nachthimmel';
+    if (w.none) return w.reason === 'day' ? 'nein – in den nächsten 24 h nur am Taghimmel' : 'nein – in den nächsten 24 h nachts zu tief';
     return `${w.now ? 'jetzt' : fmtWhen(w.start)} bis ${w.end ? fmtWhen(w.end) : 'über 24 h hinaus'} · am besten ${fmtWhen(w.maxAt)} (${Math.round(w.maxAlt)}° ${dirName(w.maxAz)})`;
   } catch (e) { return null; }
 }

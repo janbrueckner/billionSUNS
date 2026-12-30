@@ -66,7 +66,7 @@ export class SkyView {
     const ctx = this.ctx, dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.setupProjection();
-    this.hits = [];
+    this.hits = []; this.lq = []; this.placed = []; this.marks = [];
     const sun = bodies.find(b => b.id === 'Sun');
     const sunAlt = sun.alt;
 
@@ -119,11 +119,11 @@ export class SkyView {
       if (s[2] < 1.2) { // Glanz
         ctx.globalAlpha = starAlpha * 0.18; ctx.beginPath(); ctx.arc(p[0], p[1], r * 2.6, 0, 6.2832); ctx.fill(); ctx.globalAlpha = starAlpha;
       }
+      if (s[2] < 3) this.marks.push([p[0] - r - 1, p[1] - r - 1, p[0] + r + 1, p[1] + r + 1]);
       if (s[2] < 4.5 || s[4]) this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 6), pri: 6 - s[2], obj: { kind: 'star', idx: i } });
       const labelMag = 1.6 + Math.log2(Math.max(1, 100 / this.view.fov)) * 1.2;
       if (opt.names && s[4] && s[2] < labelMag) {
-        ctx.fillStyle = 'rgba(212,243,246,.82)'; ctx.font = '500 13px "Barlow Condensed",sans-serif';
-        ctx.fillText(s[4], p[0] + r + 4, p[1] + 4);
+        this.label(s[4], p, this.labelGap('star', i, r), '500 13px "Barlow Condensed",sans-serif', 'rgba(212,243,246,.82)', this.isSel('star', i) ? 100 : 20 - s[2]);
       }
     }
     ctx.globalAlpha = 1;
@@ -142,8 +142,9 @@ export class SkyView {
         else if (['pn', 'snr', 'sfr', 'rn', 'en', 'bn'].includes(d.type)) ctx.rect(p[0] - sz, p[1] - sz, sz * 2, sz * 2);
         else ctx.arc(p[0], p[1], sz, 0, 6.2832);
         ctx.stroke(); ctx.globalAlpha = 1;
-        if (opt.names && (this.view.fov < 90 || d.mag < 5)) { ctx.fillStyle = col; ctx.fillText(d.id, p[0] + sz + 3, p[1] - sz); }
+        if (opt.names && (this.view.fov < 90 || d.mag < 5)) this.label(d.id, p, this.labelGap('dso', d.id, sz), '500 11px "JetBrains Mono",ui-monospace,monospace', col, this.isSel('dso', d.id) ? 100 : 10 - d.mag * 0.1);
         this.hits.push({ x: p[0], y: p[1], r: Math.max(sz, 10), pri: 3, obj: { kind: 'dso', id: d.id } });
+        this.marks.push([p[0] - sz * 1.5, p[1] - sz, p[0] + sz * 1.5, p[1] + sz]);
       }
     }
 
@@ -179,35 +180,38 @@ export class SkyView {
           r = Math.max(2.5, (4 - (b.mag ?? 3)) * 1.1) * zoomBoost ** 0.4;
           ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.2832); ctx.fill();
         }
-        ctx.fillStyle = CAT[b.cat] ? CAT[b.cat].color : '#ffb547'; ctx.font = (b.minor ? '500 13px' : '600 15px') + ' "Barlow Condensed",sans-serif';
-        ctx.fillText(b.de, p[0] + r + 5, p[1] - 4);
+        this.label(b.de, p, this.labelGap('body', b.id, r), (b.minor ? '500 13px' : '600 15px') + ' "Barlow Condensed",sans-serif',
+          CAT[b.cat] ? CAT[b.cat].color : '#ffb547', this.isSel('body', b.id) ? 100 : b.minor ? 30 : 40);
         this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 14), pri: b.minor ? 8 : 10, obj: { kind: 'body', id: b.id } });
+        this.marks.push([p[0] - r - 2, p[1] - r - 2, p[0] + r + 2, p[1] + r + 2]);
       }
       void moonB;
     }
 
     // Sternbildnamen
     if (opt.lines && opt.names) {
-      ctx.font = '500 12px "Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(70,214,230,.45)'; ctx.textAlign = 'center'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
       for (const c of this.cat.cons) {
         if (this.view.fov > 140 && c.rank > 1) continue;
         const p = this.proj(frame.eqjToEnu(raDecToVec(c.pos[0], c.pos[1]))); if (!this.onScreen(p, 0)) continue;
-        ctx.fillText(c.de.toUpperCase(), p[0], p[1]);
+        this.lq.push({ text: c.de.toUpperCase(), x: p[0], y: p[1], gap: 0, font: '500 12px "Barlow Condensed",sans-serif', color: 'rgba(70,214,230,.45)', pri: 5 - (c.rank || 1) * 0.1, mode: 'center', ls: 3 });
       }
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
     }
+    // Himmelsrichtungen freihalten (werden mit dem Boden gezeichnet)
+    if (this.placed.length === 0) { const r = this.selRect(); if (r) this.placed.push(r); }
+    DIRS.forEach((d, i) => { const p = this.proj(altAzToVec(-3, i * 45)); if (this.onScreen(p, 0)) this.placed.push([p[0] - 12, p[1] - 1, p[0] + 12, p[1] + 16]); });
+    this.flushLabels();
 
     this.drawGround(sunAlt, opt);
     this.drawReticle(opt.reticle || 0);
 
-    if (opt.track && this.track) this.drawTrack(frame, this.track);
+    if (opt.track && this.track) { this.drawTrack(frame, this.track); this.flushLabels(); }
 
     // Auswahl
     if (this.selected && this.selected.v) {
       const p = this.proj(this.selected.v);
       if (this.onScreen(p, 0)) {
         // Zielmarkierung: Eckklammern + Kennung
-        const s = 17, k = 7; ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 1.6; ctx.beginPath();
+        const s = this.selSize(this.selR || 0), k = 7; ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 1.6; ctx.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
           ctx.moveTo(p[0] + sx * s, p[1] + sy * (s - k)); ctx.lineTo(p[0] + sx * s, p[1] + sy * s); ctx.lineTo(p[0] + sx * (s - k), p[1] + sy * s);
         }
@@ -251,10 +255,7 @@ export class SkyView {
       last = q;
       ctx.globalAlpha = t < tr.t0 ? 0.6 : 1; ctx.fillStyle = col;
       ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 6.2832); ctx.fill();
-      const txt = fmtTick(t, span);
-      ctx.fillStyle = 'rgba(2,8,12,.75)'; const w = ctx.measureText(txt).width;
-      ctx.fillRect(q[0] + 6, q[1] - 8, w + 6, 16);
-      ctx.fillStyle = col; ctx.fillText(txt, q[0] + 9, q[1]);
+      this.lq.push({ text: fmtTick(t, span), x: q[0], y: q[1], gap: 3, font: '500 11px "JetBrains Mono",ui-monospace,monospace', color: col, pri: 25, mode: 'box', alpha: t < tr.t0 ? 0.6 : 1 });
     }
     ctx.restore();
   }
@@ -339,8 +340,10 @@ export class SkyView {
     } else line(() => 0, 'rgba(70,214,230,.6)', 1.1);
     // Himmelsrichtungen
     ctx.font = '500 13px "JetBrains Mono",monospace'; ctx.textAlign = 'center';
+    const ui = this.uiRects ? this.uiRects() : [];
     DIRS.forEach((d, i) => {
       const p = this.proj(altAzToVec(-3, i * 45)); if (!this.onScreen(p, 0)) return;
+      if (ui.some(q => p[0] > q[0] - 12 && p[0] < q[2] + 12 && p[1] + 14 > q[1] && p[1] < q[3])) return;
       ctx.fillStyle = d === 'N' ? '#ff5468' : '#46d6e6'; ctx.fillText(d, p[0], p[1] + 12);
     });
     ctx.textAlign = 'left';
@@ -372,6 +375,54 @@ export class SkyView {
       if (p && prev && Math.abs(p[0] - prev[0]) < this.W / 2) ctx.lineTo(p[0], p[1]); else if (p) ctx.moveTo(p[0], p[1]); prev = p;
     }
     ctx.stroke(); ctx.setLineDash([]);
+  }
+  // ---------- Beschriftungen ohne Überlappung ----------
+  isSel(kind, id) { const s = this.selected; return !!s && s.kind === kind && (kind === 'star' ? s.idx === id : s.id === id); }
+  label(text, p, gap, font, color, pri) { if (text) this.lq.push({ text, x: p[0], y: p[1], gap, font, color, pri, mode: 'side' }); }
+  selRect() {
+    const s = this.selected; if (!s || !s.v) return null;
+    const p = this.proj(s.v); if (!this.onScreen(p, 0)) return null;
+    const z = this.selSize(this.selR || 0) + 2; return [p[0] - z, p[1] - z, p[0] + z, p[1] + z];
+  }
+  flushLabels() {
+    const ctx = this.ctx, placed = this.placed, W = this.W, H = this.H;
+    const ui = this.uiRects ? this.uiRects() : [];
+    const hit = (r, list) => list.some(q => r[0] < q[2] + 2 && q[0] < r[2] + 2 && r[1] < q[3] + 1 && q[1] < r[3] + 1);
+    const inside = r => r[0] >= 0 && r[2] <= W && r[1] >= 0 && r[3] <= H;
+    const freeAll = r => inside(r) && !hit(r, placed) && !hit(r, ui) && !hit(r, this.marks);
+    const free = r => inside(r) && !hit(r, placed) && !hit(r, ui);
+    this.lq.sort((a, b) => b.pri - a.pri);
+    ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    for (const L of this.lq) {
+      ctx.font = L.font; if ('letterSpacing' in ctx) ctx.letterSpacing = (L.ls || 0) + 'px';
+      const w = ctx.measureText(L.text).width, h = parseFloat(L.font.match(/(\d+)px/)[1]), a = h * 0.78, d = h * 0.22, g = L.gap + 4;
+      const { x, y } = L; let cand;
+      if (L.mode === 'center') cand = [[x - w / 2, y]];
+      else if (L.mode === 'box') cand = [[x + g + 3, y + a / 2 - d / 2], [x - g - 3 - w, y + a / 2 - d / 2], [x - w / 2, y - g - 5], [x - w / 2, y + g + a + 5]];
+      else cand = [[x + g, y - 4], [x + g, y + a + 2], [x - g - w, y - 4], [x - g - w, y + a + 2], [x - w / 2, y - g - 2], [x - w / 2, y + g + a + 2]];
+      const pad = L.mode === 'box' ? 3 : 0;
+      let pick = null;
+      const rect = ([cx, cy]) => [cx - pad, cy - a - pad, cx + w + pad, cy + d + pad];
+      for (const test of L.mode === 'center' ? [free] : [freeAll, free]) {
+        for (const c of cand) { const r = rect(c); if (test(r)) { pick = [c[0], c[1], r]; break; } }
+        if (pick) break;
+      }
+      if (!pick && L.pri >= 100) { const [cx, cy] = cand[0]; pick = [cx, cy, [cx - pad, cy - a - pad, cx + w + pad, cy + d + pad]]; }
+      if (!pick) continue;
+      placed.push(pick[2]);
+      ctx.globalAlpha = L.alpha ?? 1;
+      if (L.mode === 'box') { ctx.fillStyle = 'rgba(2,8,12,.75)'; ctx.fillRect(pick[2][0], pick[2][1], pick[2][2] - pick[2][0], pick[2][3] - pick[2][1]); }
+      ctx.fillStyle = L.color; ctx.fillText(L.text, pick[0], pick[1]);
+    }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.restore(); this.lq = [];
+  }
+
+  // Beschriftung des ausgewählten Objekts rechts neben die Zielklammern setzen
+  selSize(r) { return Math.max(17, r + 6); }
+  labelGap(kind, id, r) {
+    if (!this.isSel(kind, id)) return r;
+    this.selR = r; return this.selSize(r) + 2;
   }
   drawPointer(v, label) {
     // Pfeil am Bildrand zum ausgewählten Objekt

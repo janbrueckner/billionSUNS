@@ -10,7 +10,7 @@
   --ink:#d4f3f6; --muted:#6fa3ab; --accent:#46d6e6; --accent2:#ffb547; --alert:#ff5468;
   --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--gap-b,0px)));
   --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
   --cut:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
   color-scheme:dark;
@@ -127,13 +127,14 @@ dd{margin:0;font-family:var(--mono);font-size:12.5px}
 
 /* Info als kompakte Zielkarte */
 #info.peek{overflow:hidden;bottom:auto}
-#info.peek #infoFacts>:nth-child(n+7),#info.peek h3,#info.peek #gallery,#info.peek #galleryNote,#info.peek .grab,#info.peek .loading{display:none}
+#info.peek #infoFacts>:nth-child(n+5),#info.peek h3,#info.peek #gallery,#info.peek #galleryNote,#info.peek .grab,#info.peek .loading{display:none}
 #info.peek dd{font-size:11px}#info.peek dt{font-size:10px}
-#info.peek #infoFacts{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:2px 10px;margin:4px 0}
+#info.peek #infoFacts{grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:6px 0 4px}
+#info.peek dd{overflow-wrap:anywhere}
 #info.peek .actions{margin:6px 0 0}
 #info.peek .actions button{min-height:32px;padding:4px 10px;font-size:11px}
-#info.peek h2{font-size:18px;margin-top:4px}
-#info.peek #infoSub{margin:2px 96px 4px 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info.peek h2{font-size:18px;margin:0 150px 0 0;min-height:40px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info.peek #infoSub{margin:4px 0 4px 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){
   #info.peek{top:auto;bottom:0;max-height:none;padding:8px 12px calc(var(--safe-b) + 8px)}
   #info.peek #infoSub{margin-right:0}
@@ -332,3 +333,5 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 #lightbox figcaption [data-wiki],#lightbox figcaption [data-web],.src [data-wiki],.src [data-web],#tab-apod [data-wiki]{color:var(--accent);text-decoration:underline;cursor:pointer}
 .vwrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line)}
 .vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#info h2{margin:0 150px 0 0;min-height:40px;display:flex;align-items:center}
+#info:not(.peek) h2{overflow-wrap:anywhere}
