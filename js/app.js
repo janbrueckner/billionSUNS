@@ -9,7 +9,7 @@ import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.12.2';
+export const APP_VERSION = '1.12.3';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -27,6 +27,15 @@ let live = true, simTime = new Date(), playing = false, lastTick = performance.n
 let dirty = true, selected = null, orient = null, arOn = false;
 let scene = null, scanRaw = null, scanAn = null, placeMode = false;
 
+// Installieren als Programm (Edge/Chrome auf Windows, macOS, Android): Knopf nur, wenn der Browser es anbietet.
+// Früh registrieren, weil das Ereignis schon beim Laden der Seite kommen kann.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btnInstall').hidden = false; });
+window.addEventListener('appinstalled', () => { installEvt = null; $('btnInstall').hidden = true; toast('billionSUNS ist installiert und startet jetzt wie ein Programm, auch über das Startmenü.', 6000); });
+$('btnInstall').onclick = async () => {
+  const e = installEvt; if (!e) return; installEvt = null; $('btnInstall').hidden = true;
+  try { await e.prompt(); } catch { /* bereits angezeigt */ }
+};
 function toast(msg, ms = 3500) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
