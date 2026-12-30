@@ -6,7 +6,7 @@ import { minorPositions } from './minor.js';
 import { CATS, CAT, dsoCat } from './categories.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -237,11 +237,15 @@ function scopeTick() {
     const id = ++scopeReq, size = Math.max(600, Math.min(1400, Math.round(Math.hypot(sky.W, sky.H) * Math.min(2, sky.dpr))));
     const img = new Image();
     scopeState.loading = true; scopeState.msg = ''; scopeState.layer = layer;
-    img.onload = () => { if (id !== scopeReq) return; pendingOv = null; sky.overlay = { img, ra: rd.ra, dec: rd.dec, fov: needFov, layer: layer.id }; dirty = true;
+    img.onload = () => { if (id !== scopeReq) return; pendingOv = null;
+      // Teilaufnahmen (Webb, Hubble …) liegen über der letzten Ganzhimmel-Aufnahme
+      const prev = sky.overlay;
+      sky.base = layer.allSky ? null : (prev && SOURCES.find(s => s.id === prev.layer)?.allSky ? prev : sky.base);
+      sky.overlay = { img, ra: rd.ra, dec: rd.dec, fov: needFov, layer: layer.id }; dirty = true;
       scopeState.loading = false; scopeState.layer = layer; updateStatus(); };
     img.onerror = () => { if (id !== scopeReq) return; pendingOv = null; scopeState.loading = false;
       scopeState.msg = `${layer.name}: keine Aufnahme dieser Region`; updateStatus(); };
-    img.src = hips2fits(layer.hips, rd.ra, rd.dec, needFov, size);
+    img.src = hips2fits(layer.hips, rd.ra, rd.dec, needFov, size, layer.allSky ? 'jpg' : 'png');
   }
   updateStatus();
   // Objekt in der Bildmitte

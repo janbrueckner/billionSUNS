@@ -18,15 +18,13 @@ export const SOURCES = [
     pref: 1, res: 0.06, maxFov: 0.25, org: 'NASA / ESA / CSA, als HiPS beim CDS Straßburg', desc: 'Veröffentlichte Webb-Aufnahmen, lagerichtig in den Himmel eingepasst. Erscheint beim tiefen Zoom automatisch, wo vorhanden.', url: 'https://science.nasa.gov/mission/webb/', on: true },
   { id: 'hstepo', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'Hubble (HST) – Pressebilder', hips: 'CDS/P/HST/EPO',
     pref: 2, res: 0.08, maxFov: 0.4, org: 'NASA / ESA, als HiPS beim CDS Straßburg', desc: 'Veröffentlichte Hubble-Aufnahmen, lagerichtig eingepasst.', url: 'https://science.nasa.gov/mission/hubble/', on: true },
-  { id: 'hst', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'Hubble (HST) – Farbmosaik', hips: 'CDS/P/HST/color-I-B-V',
-    pref: 3, res: 0.1, maxFov: 0.4, org: 'NASA / ESA / STScI, aufbereitet vom CDS Straßburg', desc: 'Farbmosaik aus Hubble-Archivdaten.', url: 'https://archive.stsci.edu/missions-and-data/hst', on: true },
   { id: 'legacy', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'DESI Legacy Surveys DR10', hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color',
     pref: 4, res: 0.26, maxFov: 2, org: 'Lawrence Berkeley National Laboratory / NOIRLab, Universität Arizona u. a.', desc: 'Sehr tiefe Aufnahmen großer Teile des Himmels.', url: 'https://www.legacysurvey.org', on: true },
   { id: 'dss2', kind: 'survey', allSky: true, pref: 7, res: 1.0, maxFov: 25, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'DSS2 Farbe', hips: 'CDS/P/DSS2/color',
     org: 'STScI, Palomar-Observatorium (Caltech), UK-Schmidt', desc: 'Digitized Sky Survey – fotografische Durchmusterung des ganzen Himmels.', url: 'https://archive.stsci.edu/cgi-bin/dss_form', on: true },
   { id: 'sdss', kind: 'survey', pref: 6, res: 0.4, maxFov: 3, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'SDSS DR9', hips: 'CDS/P/SDSS9/color',
     org: 'Sloan Digital Sky Survey – Konsortium u. a. der Universitäten Chicago, Princeton, Johns Hopkins', desc: 'Sehr tiefe Farbaufnahmen, nur nördlicher und äquatornaher Himmel.', url: 'https://www.sdss.org', on: true },
-  { id: 'panstarrs', kind: 'survey', allSky: true, dec: -29, pref: 5, res: 0.25, maxFov: 4, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
+  { id: 'panstarrs', kind: 'survey', allSky: true, dec: -29, pref: 3.5, res: 0.25, maxFov: 4, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
     org: 'Institute for Astronomy, University of Hawaii', desc: 'Durchmusterung vom Haleakalā, Himmel nördlich von −30° Deklination.', url: 'https://panstarrs.stsci.edu', on: true },
   { id: '2mass', kind: 'survey', allSky: true, pref: 8, res: 1.0, maxFov: 25, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: '2MASS Infrarot', hips: 'CDS/P/2MASS/color',
     org: 'University of Massachusetts / IPAC (Caltech)', desc: 'Two Micron All Sky Survey – Nahinfrarot, durchdringt Staub.', url: 'https://irsa.ipac.caltech.edu/Missions/2mass.html', on: false },
@@ -50,10 +48,10 @@ export const SOURCES = [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export { esc };
 
-export function hips2fits(hips, ra, dec, fovDeg, size = 400) {
+export function hips2fits(hips, ra, dec, fovDeg, size = 400, format = 'jpg') {
   const u = new URL('https://alasky.cds.unistra.fr/hips-image-services/hips2fits');
   u.search = new URLSearchParams({ hips, width: size, height: size, fov: fovDeg.toFixed(4), projection: 'TAN',
-    coordsys: 'icrs', ra: ra.toFixed(5), dec: dec.toFixed(5), format: 'jpg', stretch: 'linear' }).toString();
+    coordsys: 'icrs', ra: ra.toFixed(5), dec: dec.toFixed(5), format, stretch: 'linear' }).toString();
   return u.toString();
 }
 

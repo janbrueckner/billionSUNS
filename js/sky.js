@@ -207,8 +207,12 @@ export class SkyView {
   }
 
   drawOverlay(frame, alpha) {
-    const o = this.overlay;
-    if (!o || !o.img || alpha <= 0.01) return 0;
+    if (alpha <= 0.01) return 0;
+    if (this.base) this.drawOne(frame, this.base, alpha);
+    return this.overlay ? this.drawOne(frame, this.overlay, alpha) : 0;
+  }
+  drawOne(frame, o, alpha) {
+    if (!o || !o.img) return 0;
     const c = this.proj(frame.eqjToEnu(raDecToVec(o.ra, o.dec))); if (!c) return 0;
     const n = this.proj(frame.eqjToEnu(raDecToVec(o.ra, Math.min(89.99, o.dec + o.fov * 0.05)))); if (!n) return 0;
     const ang = Math.atan2(n[0] - c[0], -(n[1] - c[1])); // Himmelsnord relativ zu Bildschirm-oben
