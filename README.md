@@ -27,6 +27,25 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Die Stücke liegen als MP3 in `music/` und werden mit `tools/music/render.py` aus der Partitur und den Proben von
   Sonatina Symphonic Orchestra gerendert (Hall, Lautheit −18 LUFS).
 
+## Livestream (YouTube)
+`stream.html` fliegt ohne Bedienung endlos von Galaxie zu Galaxie und spielt die Musik der App. Nach je fünf Galaxien folgt eine Einordnung:
+abwechselnd die Milchstraße und ein anderes wichtiges Ziel (Andromeda, Virgo-Haufen, Laniakea, kosmisches Netz …).
+Galaxien erscheinen als Punktmodell nach Katalogtyp und -größe, nicht als Aufnahme; das steht auch im Bild.
+
+Optionen: `?musik=mix|music|hum` · `&vol=0.7` · `&halt=5` (Galaxien je Einordnung) · `&tempo=1` · `&start=m_031` · `&neustart=6` (Stunden bis zum planmäßigen Neuladen).
+
+**OBS einrichten**
+1. Quelle „Browser“ anlegen: Adresse `https://<name>.github.io/<repo>/stream.html`, 1920 × 1080, eigene Bildrate 30.
+   „Audio über OBS steuern“ aus lassen: Der Ton läuft dann über das Desktop-Audio. „Quelle herunterfahren, wenn nicht sichtbar“ ebenfalls aus.
+2. Ausgabe: H.264, CBR, 14000 kbit/s, Keyframe-Intervall 2 s, Audio AAC 128 kbit/s, 44,1 kHz.
+3. Unter „Stream“ das YouTube-Konto verbinden oder den Stream-Schlüssel eintragen. Der Schlüssel gehört nie in dieses Repository.
+4. `tools/livestream-start.cmd` startet OBS mit laufendem Stream und startet es neu, falls es beendet wurde.
+
+**In die YouTube-Beschreibung gehören** (Quellen und Lizenzen):
+„Musik: billionSUNS, eigene Kompositionen. Klänge aus Sonatina Symphonic Orchestra (Mattias Westlund / Peter Eastman), Creative Commons Sampling Plus 1.0.
+Daten: Local Volume Database (Pace 2025), 2MASS Redshift Survey (Huchra et al. 2012), ESA/Planck Collaboration, NASA Exoplanet Archive. Texte teils nach Wikipedia.
+Galaxien im Bild sind Modelle, keine Aufnahmen.“
+
 ## Quellen (in der App ein- und ausschaltbar)
 NASA Image and Video Library (inkl. Hubble, Webb, Chandra, Spitzer) · Durchmusterungen über HiPS/CDS Straßburg:
 DSS2, SDSS DR9, Pan-STARRS DR1 (Univ. Hawaii), 2MASS (UMass/IPAC), AllWISE, Mellinger-Panorama (Central Michigan Univ.),

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>billionSUNS · Livestream</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/stream.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body class="streamPage">
+<div id="stage"><div id="host"></div><div id="labels"></div></div>
+<div id="shade"></div>
+<div id="brand"><b>billion<i>SUNS</i></b><span id="count"></span></div>
+<div id="music"><svg viewBox="0 0 24 24"><path d="M9 4.6 20 2.5v12.3a3 3 0 1 1-2-2.83V6.7l-7 1.35v9.25a3 3 0 1 1-2-2.83z"/></svg><span id="song"></span></div>
+<section id="panel">
+  <span id="kick"></span>
+  <h1 id="name"></h1>
+  <div id="facts"></div>
+  <p id="text"></p>
+  <small id="note"></small>
+</section>
+<div id="next"><span>Nächstes Ziel</span><b id="nextName"></b><em id="nextDist"></em></div>
+<div id="camera"><span>Kameraabstand</span><b id="cam"></b></div>
+<div id="hint" hidden>Für Musik einmal klicken</div>
+<script src="vendor/astronomy.browser.min.js"></script>
+<script type="module" src="js/stream.js"></script>
+</body>
+</html>
