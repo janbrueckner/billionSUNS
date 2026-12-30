@@ -92,9 +92,30 @@ const IMAGES = [
   { n: 'Milchstraße in Kassiopeia und Perseus', ra: 30.0, dec: 60.0, fov: 44, k: 'Milchstraße' },
   { n: 'Rho Ophiuchi und Antares', ra: 247.0, dec: -25.0, fov: 22, k: 'Milchstraße' },
 ];
+// Pressebilder aus dem NASA-Bildarchiv (images.nasa.gov). NASA-Material ist gemeinfrei; Webb-Bilder sind
+// gemeinsame Veröffentlichungen von NASA, ESA, CSA und STScI. Diese Bilder darf auch die Sendung zeigen.
+const WEBB = 'NASA, ESA, CSA, STScI (Webb)', HST = 'NASA, ESA, STScI (Hubble)';
+const PHOTOS = [
+  { id: 'carina_nebula', n: 'Kosmische Klippen im Carinanebel', k: 'Sternentstehung · James Webb', c: WEBB, ra: 159.2, dec: -58.6 },
+  { id: 'webb_first_deep_field', n: 'Webbs erstes Deep Field · SMACS 0723', k: 'Galaxienhaufen als Gravitationslinse', c: WEBB },
+  { id: 'GSFC_20171208_Archive_e000842', n: 'Säulen der Schöpfung im Infrarot · M16', k: 'Sternentstehung · Hubble', c: HST, ra: 274.7125, dec: -13.8333, dist: 'rund 7000 Lichtjahre' },
+  { id: 'GSFC_20171208_Archive_e002064', n: 'Mystic Mountain im Carinanebel', k: 'Sternentstehung · Hubble', c: HST, ra: 161.0, dec: -59.9, dist: 'rund 7500 Lichtjahre' },
+  { id: 'GSFC_20171208_Archive_e002076', n: 'Landschaft im Carinanebel', k: 'Sternentstehung · Hubble', c: HST, ra: 161.265, dec: -59.8667, dist: 'rund 7500 Lichtjahre' },
+  { id: 'GSFC_20171208_Archive_e001061', n: 'Hubble Ultra Deep Field', k: 'Rund 10 000 Galaxien in einem winzigen Himmelsausschnitt', c: HST, ra: 53.1625, dec: -27.7914 },
+  { id: 'GSFC_20171208_Archive_e001955', n: 'Im Herzen des Lagunennebels · M8', k: 'Sternentstehung · Hubble', c: HST, ra: 270.925, dec: -24.38 },
+  { id: 'PIA16008', n: 'Pferdekopfnebel im Infrarot', k: 'Dunkelwolke · Hubble', c: HST, ra: 85.2458, dec: -2.4583, dist: 'rund 1400 Lichtjahre' },
+  { id: 'PIA14415', n: 'Tarantelnebel', k: 'Große Magellansche Wolke · Hubble, Chandra, Spitzer', c: 'NASA, ESA, CXC, JPL-Caltech, STScI', ra: 84.6766, dec: -69.1009, dist: 'rund 160 000 Lichtjahre' },
+  { id: 'GSFC_20171208_Archive_e002039', n: 'Junge Sterne und Gasblasen', k: 'Große Magellansche Wolke · Hubble', c: HST, dist: 'rund 160 000 Lichtjahre' },
+  { id: 'GSFC_20171208_Archive_e002154', n: 'Balkenspiralgalaxie NGC 1300', k: 'Galaxie · Hubble', c: HST, ra: 49.9208, dec: -19.4111 },
+];
 // Reihenfolge der Ebenen: feinste zuerst
 // Pan-STARRS, SDSS und Legacy zeigen Sättigungsflecken und Kachelkanten: für ruhige Bilder nur Webb, Hubble, DSS2 und Mellinger
 const LAYER_ORDER = ['jwst', 'hstepo', 'dss2', 'mellinger'];
+// Bildnachweis je Ebene. Die Himmelsaufnahmen erscheinen nur in der App, nicht in der Sendung: DSS2 ist nur
+// nicht-kommerziell freigegeben, das Mellinger-Panorama urheberrechtlich geschützt, und die Webb-/Hubble-Ebenen des CDS
+// sind Mosaike aus vielen Pressebildern über Bodenaufnahmen.
+const CREDIT = { jwst: 'NASA, ESA, CSA, STScI (Webb)', hstepo: 'NASA, ESA, STScI (Hubble)', dss2: 'DSS2 · STScI, Caltech, UKSTU/AAO', mellinger: 'Axel Mellinger' };
+
 
 export class Saver {
   constructor(env) {
@@ -104,14 +125,18 @@ export class Saver {
     this.imgBox = this.el.querySelector('.svImg');
     this.cap = this.el.querySelector('.svCap');
     this.hint = this.el.querySelector('.svHint');
-    this.types = new Bag(['cosmos', 'planet', 'image', 'solar', 'cosmosTrip', 'image', 'planet', 'sky']);
+    // In der Sendung nur Pressebilder (photo), in der App zusätzlich lagerichtige Himmelsaufnahmen (image)
+    this.types = new Bag(env.stream ? ['cosmos', 'planet', 'photo', 'solar', 'cosmosTrip', 'photo', 'planet', 'sky']
+      : ['cosmos', 'planet', 'image', 'solar', 'cosmosTrip', 'photo', 'planet', 'sky', 'image']);
     this.bags = {
       cosmos: new Bag(['mwTop', 'mwEdge', 'mwLow', 'sun', 'sgra', 'arms', 'exo', 'magellan', 'lg', 'groups', 'lv', 'virgo', 'lan', 'web', 'univ']),
       trip: new Bag([['sun', 'mw'], ['exoall', 'mw'], ['mw', 'lg'], ['lg', 'lv'], ['lv', 'vsc'], ['vsc', 'lan'], ['lan', 'web'], ['web', 'univ'], ['sun', 'lg']]),
       planet: new Bag(['Jupiter', 'Saturn', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'Mercury', 'Venus']),
       planetMode: new Bag(['system', 'close', 'moon', 'system', 'moon']),
       solar: new Bag(['inner', 'outer', 'earthMoon', 'inner', 'outer']),
+      // Sendung: nur Aufnahmen mit freien Rechten (Webb, Hubble); die passen zu kleinen Bildfeldern
       image: new Bag(IMAGES),
+      photo: new Bag(PHOTOS),
     };
     this.coverCache = new Map();
     this.onKey = e => { if (e.key === 'Tab') return; this.stop(); };
@@ -134,13 +159,17 @@ export class Saver {
     document.body.classList.add('saver');
     this.el.hidden = false; this.fadeEl.style.transition = 'none'; this.fadeEl.style.opacity = 1;
     this.cap.classList.remove('on'); this.imgBox.innerHTML = '';
-    this.hint.classList.add('on'); setTimeout(() => this.hint.classList.remove('on'), 4500);
-    addEventListener('keydown', this.onKey, true);
-    this.el.addEventListener('pointermove', this.onMove);
-    this.el.addEventListener('pointerdown', this.onDown, true);
-    addEventListener('pointerup', this.onUp, true);
-    document.addEventListener('visibilitychange', this.onVis);
-    this.fullscreen(true); this.lock();
+    this.el.classList.toggle('stream', !!this.env.stream);
+    if (!this.env.stream) {
+      // Sendebetrieb (?stream): läuft ohne Ende, Eingaben beenden nichts
+      this.hint.classList.add('on'); setTimeout(() => this.hint.classList.remove('on'), 4500);
+      addEventListener('keydown', this.onKey, true);
+      this.el.addEventListener('pointermove', this.onMove);
+      this.el.addEventListener('pointerdown', this.onDown, true);
+      addEventListener('pointerup', this.onUp, true);
+      document.addEventListener('visibilitychange', this.onVis);
+      this.fullscreen(true); this.lock();
+    }
     // nach dem Vollbild-Wechsel ändert sich die Größe: kurz warten
     setTimeout(() => { if (tok === this.token) this.cycle(tok); }, 400);
     const loop = () => { if (!this.active || tok !== this.token) return; this.frame(); requestAnimationFrame(loop); };
@@ -214,7 +243,8 @@ export class Saver {
   async nextShot(tok, avoid) {
     for (let i = 0; i < 12; i++) {
       let type = this.types.next();
-      if (type === avoid || (type === 'cosmosTrip' && avoid === 'cosmos') || (type === 'cosmos' && avoid === 'cosmosTrip')) type = this.types.next();
+      const fam = t => ({ cosmosTrip: 'cosmos', photo: 'image' })[t] || t;
+      if (fam(type) === fam(avoid)) type = this.types.next();
       try {
         const s = await this.make(type, tok);
         if (s) return s;
@@ -229,7 +259,8 @@ export class Saver {
       case 'cosmosTrip': return this.tripShot(this.bags.trip.next());
       case 'planet': return this.planetShot(this.bags.planet.next(), this.bags.planetMode.next());
       case 'solar': return this.solarShot(this.bags.solar.next());
-      case 'image': return this.imageShot(this.bags.image.next(), tok);
+      case 'image': return this.env.stream ? null : this.imageShot(this.bags.image.next(), tok);
+      case 'photo': return this.photoShot(this.bags.photo.next(), tok);
       case 'sky': return this.skyShot();
     }
     return null;
@@ -370,6 +401,7 @@ export class Saver {
           const base = view.viewPose('earth').dist;
           P = path(dur, { az: rnd(-1.2, 1.2), el0: rnd(-8, 25), el1: rnd(10, 40), d0: base * rnd(1.0, 1.25), d1: base * rnd(0.65, 0.85) });
         }
+        if (id === 'Moon') { sh.kicker = 'Mond der Erde'; sh.title = name; }
         this.title(sh.title);
         return true;
       },
@@ -391,7 +423,7 @@ export class Saver {
       data: () => {
         if (!o) return '';
         const sys = o.sys, d = new Date(sys.time ? sys.time.date : Date.now()), parts = [];
-        if (sys.distKm) parts.push(`Entfernung zur Erde ${de(sys.distKm / AU, 2)} AE`, `Licht ${lightTime(sys.distKm)}`);
+        if (sys.distKm) parts.push(`Entfernung zur Erde ${sys.distKm < 1e7 ? Math.round(sys.distKm).toLocaleString('de-DE') + ' km' : de(sys.distKm / AU, 2) + ' AE'}`, `Licht ${lightTime(sys.distKm)}`);
         parts.push(fmtD(d), rateText(rate));
         return parts.join(' · ');
       },
@@ -456,7 +488,7 @@ export class Saver {
     const t0 = t, live = Math.abs(t0 - this.env.now().getTime()) < 60000;
     const state = { time: new Date(t0), view: { az: az0, alt: alt0, fov: fov0 } };
     return {
-      type: 'sky', dur, kicker: live ? 'Himmel über deinem Standort · jetzt' : 'Himmel über deinem Standort · kommende Nacht',
+      type: 'sky', dur, kicker: (this.env.stream ? 'Himmel über Mitteldeutschland' : 'Himmel über deinem Standort') + (live ? ' · jetzt' : ' · kommende Nacht'),
       title: `Blick nach ${dirLong(dirName(az0 + daz / 2))}`,
       enter: async () => { this.env.sky(state); return true; },
       tick: (q, el) => {
@@ -512,14 +544,29 @@ export class Saver {
       layer = L; img = im; break;
     }
     if (!img || tok !== this.token) return null;
-    const dur = rnd(38, 52);
-    const s0 = rnd(1.0, 1.06), s1 = rnd(1.16, 1.3), zoomIn = Math.random() < 0.7;
+    return this.kenBurns(img, rnd(38, 52), it.k, it.n,
+      () => [it.dist, `Aufnahme ${CREDIT[layer.id] || layer.name}`, `Bildfeld ${fovText(it.fov)}`, this.altText(it.ra, it.dec)].filter(Boolean).join(' · '), 'image');
+  }
+  async photoShot(it, tok) {
+    const e = encodeURIComponent(it.id), url = `https://images-assets.nasa.gov/image/${e}/${e}~large.jpg`;
+    const img = new Image(); img.decoding = 'async'; img.alt = '';
+    const ok = await new Promise(r => { const tm = setTimeout(() => r(false), 30000); img.onload = () => { clearTimeout(tm); r(true); }; img.onerror = () => { clearTimeout(tm); r(false); }; img.src = url; });
+    if (!ok || tok !== this.token) return null;
+    try { await img.decode(); } catch { /* geladen */ }
+    return this.kenBurns(img, rnd(36, 48), it.k, it.n, () => {
+      const parts = [it.dist, `Bild ${it.c}`];
+      if (it.ra != null) parts.push(this.altText(it.ra, it.dec));
+      return parts.filter(Boolean).join(' · ');
+    }, 'photo');
+  }
+  // Langsames Zoomen und Verschieben über ein Standbild, leicht gedreht
+  kenBurns(img, dur, kicker, title, data, type) {
+    const s0 = rnd(1.0, 1.05), s1 = rnd(1.14, 1.26), zoomIn = Math.random() < 0.7;
     const [a, b] = zoomIn ? [s0, s1] : [s1, s0];
-    const m = (s) => (s - 1) / 2 * 100 * 0.8;
-    const x0 = rnd(-m(a), m(a)), y0 = rnd(-m(a), m(a)), x1 = rnd(-m(b), m(b)), y1 = rnd(-m(b), m(b)), r0 = rnd(-1.2, 1.2), r1 = r0 + rnd(-1.5, 1.5);
-    const loc = this.env.loc();
+    const m = s => (s - 1) / 2 * 100 * 0.8;
+    const x0 = rnd(-m(a), m(a)), y0 = rnd(-m(a), m(a)), x1 = rnd(-m(b), m(b)), y1 = rnd(-m(b), m(b)), r0 = rnd(-1, 1), r1 = r0 + rnd(-1.2, 1.2);
     return {
-      type: 'image', dur, kicker: it.k, title: it.n,
+      type, dur, kicker, title,
       enter: async () => {
         this.env.sky(null); this.env.blank();
         this.imgBox.innerHTML = ''; this.imgBox.appendChild(img);
@@ -531,12 +578,12 @@ export class Saver {
         return true;
       },
       leave: () => { this.imgBox.innerHTML = ''; },
-      data: () => {
-        const f = new Frame(new Date(), loc.lat, loc.lon), aa = vecToAltAz(f.eqjToEnu(raDecToVec(it.ra, it.dec)));
-        const now = aa.alt > 0 ? `jetzt ${Math.round(aa.alt)}° über dem Horizont im ${dirLong(dirName(aa.az))}` : 'jetzt unter dem Horizont';
-        return [it.dist, `Aufnahme ${layer.name.replace(/ –.*$/, '')}`, `Bildfeld ${fovText(it.fov)}`, now].filter(Boolean).join(' · ');
-      },
+      data,
     };
+  }
+  altText(ra, dec) {
+    const loc = this.env.loc(), f = new Frame(new Date(), loc.lat, loc.lon), aa = vecToAltAz(f.eqjToEnu(raDecToVec(ra, dec)));
+    return aa.alt > 0 ? `jetzt ${Math.round(aa.alt)}° über dem Horizont im ${dirLong(dirName(aa.az))}` : 'jetzt unter dem Horizont';
   }
   title(t) { this.cap.querySelector('.svTitle').textContent = t; }
 }

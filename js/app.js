@@ -10,7 +10,9 @@ import { CATS, CAT, dsoCat } from './categories.js';
 import { Music } from './music.js';
 
 const $ = id => document.getElementById(id);
-export const APP_VERSION = '1.19.0';
+// Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
+const STREAM = new URLSearchParams(location.search).has('stream');
+export const APP_VERSION = '1.20.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -55,7 +57,8 @@ async function init() {
   try { minorList = (await (await fetch('data/minor.json')).json()).objects; } catch (e) { minorList = []; }
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
-  if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
+  if (STREAM) { S.lat = 51.16; S.lon = 10.45; S.night = false; document.body.classList.remove('night'); }
+  else if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
   $('ver').textContent = 'billionSUNS v' + APP_VERSION; $('verAbout').textContent = 'billionSUNS · Version ' + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
@@ -68,6 +71,7 @@ async function init() {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   }
   restoreScan();
+  if (STREAM) setTimeout(() => { startSaver(); if (S.music.sound) soundOn(true); }, 3000);
 }
 
 async function locate(silent) {
@@ -726,7 +730,7 @@ async function startSaver() {
     sky: st => { if (st) { closeViews(); saverBodies = null; } saverSky = st; dirty = true; },
     blank: () => closeViews(),
     done: endSaver,
-    now, loc: () => ({ lat: S.lat, lon: S.lon }), sources: SOURCES, hipsUrl,
+    stream: STREAM, now, loc: () => ({ lat: S.lat, lon: S.lon }), sources: SOURCES, hipsUrl,
     bodyName: id => (p3d && p3d.BODIES[id] ? p3d.BODIES[id].de : id),
     distUnit: x => cosMod.distUnit(x), lyText: x => cosMod.lyText(x),
   });

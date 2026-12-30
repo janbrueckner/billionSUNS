@@ -1,0 +1,20 @@
+billionSUNS LIVE – eine ruhige, endlose Reise durchs Universum
+
+Milchstraße, Lokale Gruppe, kosmisches Netz, das Sonnensystem, Planeten mit ihren Monden und Aufnahmen
+der Weltraumteleskope Webb und Hubble. Alle Positionen und Bahnen sind berechnet, nicht erfunden;
+Bewegungen laufen im angezeigten Zeitraffer. Die App dazu: https://janbrueckner.github.io/sternenhimmel/
+
+Bildnachweise
+Teleskopaufnahmen: NASA, ESA, CSA, STScI (James-Webb-Weltraumteleskop) und NASA, ESA, STScI (Hubble-Weltraumteleskop),
+aus dem NASA-Bildarchiv (https://images.nasa.gov).
+Planetenkarten: NASA/JPL und Missionen MESSENGER, Viking, Cassini, Voyager 2, New Horizons, LRO, Dawn; Erde: NASA Blue Marble.
+Hintergrundstrahlung: ESA und Planck-Kollaboration (Planck PR3).
+Galaxien und Struktur: Local Volume Database (A. Pace), 2MASS Redshift Survey (Huchra et al. 2012), NASA Exoplanet Archive.
+Sterne: HYG-Katalog über d3-celestial. Positionen: Astronomy Engine (Don Cross). 3D: three.js.
+
+Musik
+Eigene Kompositionen. Klänge: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0),
+Salamander Grand Piano (Alexander Holm, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/),
+VSCO 2 Community Edition und VCSL (Versilian Studios, CC0).
+
+Keine Billigung durch NASA, ESA, CSA oder STScI.
