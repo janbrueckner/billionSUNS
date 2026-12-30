@@ -12,7 +12,7 @@ import { Music } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.22.1';
+export const APP_VERSION = '1.22.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
