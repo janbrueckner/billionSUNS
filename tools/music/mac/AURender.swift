@@ -6,6 +6,7 @@
 //   aurender ui     <plugin> <zustand.plist> …      – Plugin-Fenster öffnen; Instrument wählen, Fenster schließen →
 //                                                     Zustand wird gespeichert (nacheinander für jede Datei)
 //   aurender render <plugin> <zustand.plist> <spur.mid> <aus.wav> [--wait s] [--tail s]
+//   aurender mix    <wav-ordner> <aus.m4a>          – Spuren mit festen Pegeln zu einer AAC-Datei mischen
 //   aurender batch  <plugin> <zustände/> <midi/> <aus/> [--wait s] [--tail s]
 //                                                   – jede Spur <name>.mid mit <zustände>/<instrument>.plist
 //                                                     (Instrument = Spurname, z. B. vln1_l)
@@ -211,9 +212,13 @@ func pluginView(_ unit: AVAudioUnit) -> NSView? {
     let info = p.assumingMemoryBound(to: AudioUnitCocoaViewInfo.self).pointee
     let url = info.mCocoaAUViewBundleLocation.takeUnretainedValue() as URL
     let cls = info.mCocoaAUViewClass.takeUnretainedValue() as String
-    guard let bundle = Bundle(url: url), let c = bundle.classNamed(cls) as? NSObject.Type,
-          let f = c.init() as? AUCocoaUIBase else { return nil }
-    return f.uiView(forAudioUnit: au, with: NSSize(width: 900, height: 600))
+    guard let bundle = Bundle(url: url), let c = bundle.classNamed(cls) as? NSObject.Type else { return nil }
+    let f = c.init()
+    let sel = NSSelectorFromString("uiViewForAudioUnit:withSize:")
+    guard f.responds(to: sel), let imp = f.method(for: sel) else { return nil }
+    typealias Fn = @convention(c) (AnyObject, Selector, AudioUnit, NSSize) -> Unmanaged<NSView>?
+    let fn = unsafeBitCast(imp, to: Fn.self)
+    return fn(f, sel, au, NSSize(width: 900, height: 600))?.takeUnretainedValue()
 }
 
 func ui(_ comp: AVAudioUnitComponent, _ files: [String]) {
@@ -258,6 +263,53 @@ func probe(_ comp: AVAudioUnitComponent) {
     }
 }
 
+// ---------------- Orchester zusammenmischen (für die Übergabe) ----------------
+// Pegel je Spur in dB, wie in produce.py (GAIN). Ergebnis: AAC-Datei, Spitze bei −1 dBFS.
+let GAIN: [String: Float] = ["vln1_l": 0, "vln2_l": -1, "vla_l": -1, "vc_l": 0, "cb_l": -1, "vc_s": -3, "cb_s": -4,
+                             "vln2_s": -5, "fl_l": -3, "ob_l": -4, "cl_l": -3, "bsn_l": -5, "hn_l": -1, "tbn_l": -4,
+                             "tpt_l": -8, "tba_l": -7, "harp": -4, "timp": -5]
+
+func mixdown(_ dir: String, _ out: String) {
+    let fm = FileManager.default
+    let wavs = ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".wav") }.sorted()
+    var L = [Float](), R = [Float]()
+    for w in wavs {
+        let name = (w as NSString).deletingPathExtension
+        guard let f = try? AVAudioFile(forReading: URL(fileURLWithPath: (dir as NSString).appendingPathComponent(w))) else { continue }
+        let n = Int(f.length)
+        guard let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(n)) else { continue }
+        do { try f.read(into: b) } catch { print("unlesbar: \(w)"); continue }
+        if L.count < n { L += [Float](repeating: 0, count: n - L.count); R += [Float](repeating: 0, count: n - R.count) }
+        let g = powf(10, (GAIN[name] ?? -4) / 20)
+        let ch = b.floatChannelData!
+        let c1 = b.format.channelCount > 1 ? 1 : 0
+        for i in 0..<Int(b.frameLength) { L[i] += ch[0][i] * g; R[i] += ch[c1][i] * g }
+        print("  + \(name)")
+    }
+    if L.isEmpty { die("keine Spuren in \(dir)") }
+    var peak: Float = 1e-9
+    for i in 0..<L.count { peak = max(peak, abs(L[i]), abs(R[i])) }
+    let k = 0.89 / peak
+    let fmt = AVAudioFormat(standardFormatWithSampleRate: SR, channels: 2)!
+    let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: SR, AVNumberOfChannelsKey: 2,
+                                   AVEncoderBitRateKey: 320000]
+    let file: AVAudioFile
+    do { file = try AVAudioFile(forWriting: URL(fileURLWithPath: out), settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) }
+    catch { die("AAC: \(error)") }
+    let block = 48000
+    var pos = 0
+    let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(block))!
+    while pos < L.count {
+        let n = min(block, L.count - pos)
+        let ch = buf.floatChannelData!
+        for i in 0..<n { ch[0][i] = L[pos + i] * k; ch[1][i] = R[pos + i] * k }
+        buf.frameLength = AVAudioFrameCount(n)
+        do { try file.write(from: buf) } catch { die("Schreiben: \(error)") }
+        pos += n
+    }
+    print(String(format: "%@: %.1f s, Ausgleich %+.1f dB", (out as NSString).lastPathComponent, Double(L.count) / SR, 20 * log10(Double(k))))
+}
+
 // ---------------- Kommandozeile ----------------
 var args = Array(CommandLine.arguments.dropFirst())
 func opt(_ name: String, _ def: Double) -> Double {
@@ -276,6 +328,8 @@ case "ui" where args.count >= 3:
     ui(find(args[1]), Array(args[2...]))
 case "render" where args.count >= 5:
     render(find(args[1]), state: args[2], midi: args[3], out: args[4], wait: wait, tail: tail)
+case "mix" where args.count >= 3:
+    mixdown(args[1], args[2])
 case "batch" where args.count >= 5:
     let comp = find(args[1])
     let fm = FileManager.default
