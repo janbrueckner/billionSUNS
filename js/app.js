@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.32.0';
+export const APP_VERSION = '1.32.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1084,7 +1084,7 @@ function solTick(dist, fo) {
   if (t - solHudT > 150 && fo) {
     solHudT = t;
     const km = dist * 149597870.7;
-    $('solHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${dist < 0.02 ? Math.round(km).toLocaleString(LOC) + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + tl(' AE', ' AU')}`;
+    $('solHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${km < 2 ? Math.round(km * 1000).toLocaleString(LOC) + ' m' : dist < 0.02 ? Math.round(km).toLocaleString(LOC) + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + tl(' AE', ' AU')}`;
   }
 }
 const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
@@ -1157,14 +1157,17 @@ function renderSolRegion(o) {
   if (o.kind === 'probe') {
     // Geschwindigkeit zum gezeigten Zeitpunkt aus der Bahn (±5 Tage)
     const jd = 2451545 + solar.time.tt, a = solMod.probePos(o.probe, jd - 5), b = solMod.probePos(o.probe, jd + 5), kms = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 10 * 149597870.7 / 86400 : 0;
+    const ant = { '-31': '3,66', '-32': '3,66', '-23': '2,74', '-24': '2,74', '-98': '2,1' }[o.probe.id];
     if (o.gone) facts.push(['Status', tl('noch nicht gestartet', 'not yet launched')]);
     else facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)], [tl('Abstand Erde', 'From Earth'), au(f.earthD)], [tl('Licht braucht', 'Light time'), fmtNum(f.earthD * 499.004784 / 3600, 1) + tl(' Stunden', ' hours')], [tl('Geschwindigkeit', 'Speed'), '≈ ' + fmtNum(kms, 1) + ' km/s']);
+    if (ant) facts.push([tl('Hauptantenne', 'Main antenna'), (EN ? ant.replace(',', '.') : ant) + ' m']);
   }
-  const src = o.kind === 'probe' ? tl('Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet.', 'Trajectory: NASA/JPL Horizons (to the end of 2026), extrapolated in a straight line after that.')
+  const src = o.kind === 'probe' ? tl('Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet. Modell: selbst gebaut nach den veröffentlichten Maßen (NASA, Wikipedia), Anordnung der Ausleger und Kleinteile angenähert; die Hauptantenne zeigt zur Erde, die Drehung um diese Achse ist angenommen.', 'Trajectory: NASA/JPL Horizons (to the end of 2026), extrapolated in a straight line after that. Model: built from the published dimensions (NASA, Wikipedia), layout of booms and small parts approximated; the main antenna points to Earth, the roll about that axis is assumed.')
     : o.id.startsWith('helio') ? tl('Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.', 'Shape: streamlined half-body (flow model after Parker 1961) for the heliopause and a closed surface for the termination shock, both fitted through the Voyager crossings; inflow direction λ = 255.7°, β = 5.1° (IBEX, McComas et al. 2015). The far side and tail are not measured, only modeled.')
     : tl('Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.', 'Orbits: NASA/JPL Small-Body Database (as of 31 Dec 2026), computed on the GPU for every point in time using Kepler’s laws.') + (o.id === 'belt:kuiper' ? tl(' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.', ' Only a small fraction of the objects is known; the simulated ones take on the orbit shapes of the known classical objects (42–47.5 AU) at random positions.') : '');
   const open = !!S.sol.infoOpen;
-  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+  const acts = o.kind === 'probe' && !o.gone ? `<b class="cosMore" data-sa="pnear" title="${tl('Zum Modell der Sonde', 'To the model of the probe')}">${tl('Modell', 'Model')}</b><b class="cosMore" data-sa="ppath" title="${tl('Ganze Flugbahn zeigen', 'Show the whole trajectory')}">${tl('Bahn', 'Path')}</b>` : '';
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span>${acts}<b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc((EN ? SOL_REGION_EN : SOL_REGION)[o.id] || '')} <a data-wiki="${esc(o.wiki || o.wde || o.name)}" role="link">Wikipedia</a></p>` +
     `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space for the overview.')}</p></div>`;
@@ -1187,6 +1190,8 @@ function bindSolar() {
     if (!a) { if (e.target.closest('[data-ci]')) { S.sol = { ...S.sol, infoOpen: !S.sol.infoOpen }; save(); renderSolInfo(solar.byId.get($('solInfo').dataset.id)); $('solInfo').scrollTop = 0; } return; }
     const o = solar.byId.get($('solInfo').dataset.id); if (!o) return;
     if (a.dataset.sa === 'sky') { closeSolar(); select({ kind: 'body', id: o.id }, true); }
+    if (a.dataset.sa === 'pnear') { solar.overview = false; solar.focus(o.id); }
+    if (a.dataset.sa === 'ppath') { solar.overview = false; solar.pathView(o.id); }
     if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? (o.key || o.name) : null); }
   };
 }

@@ -13,10 +13,12 @@ import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
 import { tl, moonName } from './i18n.js';
 import { Belts, Heliosphere, probePos } from './belts.js';
+import { probeModel } from './probes3d.js';
 export { probePos };
 
 const A = window.Astronomy, D2R = Math.PI / 180, AU = 149597870.7, EPS = 23.4392911 * D2R;
 const ECL_N = new THREE.Vector3(0, -Math.sin(EPS), Math.cos(EPS));   // Pol der Ekliptik
+const ZERO = new THREE.Vector3();
 export const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 export const PERIOD = { Mercury: 87.969, Venus: 224.701, Earth: 365.256, Mars: 686.980, Jupiter: 4332.59, Saturn: 10759.22, Uranus: 30688.5, Neptune: 60182, Pluto: 90560 }; // Tage
 // grobe mittlere Radien (km), nur für die Darstellung der Kugel
@@ -114,6 +116,12 @@ export class SolarView {
     try { if (r.compileAsync) await r.compileAsync(this.scene, this.camera); else r.compile(this.scene, this.camera); } catch (e) { console.warn(e); }
     for (const o of hid) o.visible = false;
     for (const t of this.textures()) if (t.image) { try { r.initTexture(t); } catch (e) { /* weiter */ } }
+    if (this.pScene) {
+      const ms = this.probes.filter(o => o.model).map(o => o.model.group); ms.forEach(g => { g.visible = true; });
+      try { r.compile(this.pScene, this.pCam); } catch (e) { console.warn(e); }
+      this.pScene.traverse(o => { const m = o.material; if (m) for (const t of [m.map, m.bumpMap]) if (t) { try { r.initTexture(t); } catch (e) { /* weiter */ } } });
+      ms.forEach(g => { g.visible = false; });
+    }
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
@@ -215,9 +223,15 @@ export class SolarView {
       this.byId.get('helio:ts').color = '#ffb547'; this.byId.get('helio:ts').el.style.setProperty('--c', '#ffb547');
     }
     this.probeLines = new THREE.Group(); this.scene.add(this.probeLines); this.probes = [];
+    // Modelle der Sonden in eigener Szene in Metern: sie werden nach dem Sonnensystem mit frischem Tiefenpuffer gezeichnet
+    // (in AE wären Teile von wenigen Zentimetern für den Tiefenpuffer nicht unterscheidbar)
+    this.pScene = new THREE.Scene(); this.pCam = new THREE.PerspectiveCamera(40, 1, 0.05, 1000);
+    this.pScene.add(new THREE.AmbientLight(0xc8d8e6, 0.14)); this.pSun = new THREE.DirectionalLight(0xfff4e6, 2.8); this.pScene.add(this.pSun);
     for (const p of (this.probeData && this.probeData.probes) || []) {
-      const o = this.add({ id: 'probe:' + p.id, name: p.n, kind: 'probe', r: 0.002, color: '#d4f3f6', prio: 35, probe: p, view: 45, labRange: [0, 1e9], wiki: p.n });
+      const md = probeModel(p.id);
+      const o = this.add({ id: 'probe:' + p.id, name: p.n, kind: 'probe', r: md ? md.r / 1000 : 0.002, color: '#d4f3f6', prio: 35, probe: p, view: 45, labRange: [0, 1e9], wiki: p.n });
       o.node = new THREE.Group(); this.scene.add(o.node);
+      if (md) { o.model = md; md.group.visible = false; this.pScene.add(md.group); }
       o.line = fatLine(p.p, 0xd4f3f6, 1, 0.28); this.probeLines.add(o.line); this.probes.push(o);
     }
   }
@@ -314,6 +328,7 @@ export class SolarView {
   // Abstand, aus dem eine Kugel mit Radius r (AE) ganz ins Bild passt
   fitDist(r) { return r / Math.tan(this.camera.fov * D2R / 2) / Math.min(1, this.camera.aspect); }
   focusDist(o) {
+    if (o.kind === 'probe' && o.model) return o.model.view / (AU * 1000);   // nah am Modell; die ganze Bahn zeigt pathView()
     if (o.kind === 'region' || o.kind === 'probe') return this.fitDist(o.view);
     if (o.kind === 'sun') return this.fitDist(1.75);
     if (o.kind === 'planet' || o.id === 'Pluto') {
@@ -328,7 +343,7 @@ export class SolarView {
     const prev = this.origin.slice(), cam = this.camera;
     const d0 = cam.position.length(), d1 = opt.dist ?? this.focusDist(o);
     this.focusId = id;
-    this.controls.minDistance = Math.max(o.rA * 1.25, 1e-8);
+    this.controls.minDistance = o.kind === 'probe' ? o.rA * 1.15 : Math.max(o.rA * 1.25, 1e-8);
     if (opt.instant) { this.fly = null; cam.position.setLength(d1); this.origin = (o.center || o.pos).slice(); }
     else {
       // weiter Weg: erst heraus-, dann hineinzoomen, damit Start und Ziel im Blick bleiben
@@ -337,6 +352,25 @@ export class SolarView {
     }
     this.highlight();
     this.onFocus && this.onFocus(o);
+  }
+  // Sonde mit ganzer Bahn zeigen (Abstand wie bei den Gürteln)
+  pathView(id) { const o = this.byId.get(id); if (o) this.focus(id, { dist: this.fitDist(o.view) }); }
+  // Modelle der Sonden, die größer als ein Bruchteil eines Bildpunkts erscheinen: Hauptantenne zur Erde, Licht aus Richtung Sonne
+  drawProbes(cam, dist) {
+    if (!this.pScene) return;
+    const r = this.renderer, E = this.byId.get('Earth').pos, M = AU * 1000, pc = this.pCam;
+    for (const o of this.probes) {
+      if (o.line) o.line.visible = !(o.id === this.focusId && dist < 0.005);   // eigene Bahn aus der Nähe ausblenden
+      const md = o.model; if (!md || o.gone || !this.opts.helio || !o.scr || o.scr.pr < 0.25) continue;
+      const rel = this._v1 || (this._v1 = new THREE.Vector3()); rel.copy(cam.position).sub(o.node.position).multiplyScalar(M);
+      const d = rel.length(); if (d > 5e5) continue;
+      pc.fov = cam.fov; pc.aspect = cam.aspect; pc.near = Math.max(0.01, d * 0.004); pc.far = d * 40 + 60; pc.updateProjectionMatrix();
+      pc.position.copy(rel); pc.quaternion.copy(cam.quaternion); pc.updateMatrixWorld();
+      const toE = (this._v2 || (this._v2 = new THREE.Vector3())).set(E[0] - o.pos[0], E[1] - o.pos[1], E[2] - o.pos[2]).normalize();
+      const mt = this._m1 || (this._m1 = new THREE.Matrix4()); mt.lookAt(toE, ZERO, ECL_N); md.group.quaternion.setFromRotationMatrix(mt); md.group.updateMatrixWorld(true);
+      this.pSun.position.set(-o.pos[0], -o.pos[1], -o.pos[2]).normalize().multiplyScalar(100); this.pSun.updateMatrixWorld();
+      md.group.visible = true; r.autoClear = false; r.clearDepth(); r.render(this.pScene, pc); r.autoClear = true; md.group.visible = false;
+    }
   }
   highlight() {
     for (const o of this.objs) {
@@ -431,6 +465,7 @@ export class SolarView {
       if (this.moonOrb.get(pid).focus !== this.focusId) { this.moonOrb.get(pid).focus = this.focusId; this.highlight(); }
     }
     this.renderer.render(this.scene, cam);
+    this.drawProbes(cam, dist);
     // Beschriftungen (gewähltes Objekt zuerst, dann nach Bedeutung); ins DOM wird nur geschrieben, was sich geändert hat
     for (const o of this.order) {
       const s = o.scr, el = o.el;
