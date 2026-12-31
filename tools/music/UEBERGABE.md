@@ -4,7 +4,7 @@ Diese Datei ist für die nächste Session, die direkt auf Jans Mac läuft. Lies 
 
 ## Rahmen
 
-- **Projekt:** billionSUNS, eine PWA. Repository `janbrueckner/sternenhimmel`, Branch `main`, veröffentlicht über GitHub Pages.
+- **Projekt:** billionSUNS, eine PWA. Repository `janbrueckner/billionSUNS`, Branch `main`, veröffentlicht über GitHub Pages.
 - **Parallele Sessions:** „Layout“ und „Funktionen“ arbeiten im selben Repository. Fasse deren Bereiche nur an, wenn die Musik es braucht.
 - **Vor jedem Commit:** `git fetch origin main && git rebase origin/main`. Nie force-pushen.
 - **Veröffentlichen:** Versionsnummer an zwei Stellen erhöhen, `APP_VERSION` in `js/app.js` und `V` in `sw.js`. Gilt nur, wenn sich die App ändert, also z. B. bei neuen MP3s. Für reine Werkzeugänderungen nicht nötig.

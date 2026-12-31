@@ -8,7 +8,7 @@ An endless, calm journey through space: Jupiter and Saturn up close, the Milky W
 
 Perfect for relaxing, sleeping, studying or as a screensaver on your TV.
 
-Explore the sky above you yourself (free web app, works on iPhone and laptop): https://janbrueckner.github.io/sternenhimmel/
+Explore the sky above you yourself (free web app, works on iPhone and laptop): https://janbrueckner.github.io/billionSUNS/
 
 Images: NASA, ESA, STScI (Hubble); NASA, JPL-Caltech (Spitzer, WISE); NASA, CXC (Chandra); Planck: ESA; planet maps: NASA, via CDS Strasbourg.
 Music: original compositions using sounds from Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0) and Salamander Grand Piano (Alexander Holm, CC BY 3.0, creativecommons.org/licenses/by/3.0).

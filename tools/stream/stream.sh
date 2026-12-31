@@ -5,7 +5,7 @@
 #   Senden:     YT_KEY=xxxx-xxxx-xxxx-xxxx-xxxx ./stream.sh
 #   Probelauf:  OUT=probe.mp4 SECS=60 ./stream.sh      (schreibt eine Datei statt zu senden)
 set -euo pipefail
-URL="${URL:-https://janbrueckner.github.io/sternenhimmel/?stream&lang=en}"
+URL="${URL:-https://janbrueckner.github.io/billionSUNS/?stream&lang=en}"
 W="${W:-1920}"; H="${H:-1080}"; FPS="${FPS:-30}"; VBIT="${VBIT:-6000k}"
 RESTART_H="${RESTART_H:-23}"      # Browser täglich frisch starten (Speicher), Unterbrechung nur wenige Sekunden
 CHROME="${CHROME:-google-chrome}"
