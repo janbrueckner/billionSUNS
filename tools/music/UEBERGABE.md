@@ -106,7 +106,7 @@ Pauken gibt es in Discover nicht.
      - ungerade Sequenzen, Polyrhythmik
   5. Danach alle anderen Stücke auf diesen Stand bringen. Dazu ein **leises Klavierstück** mit Felt Piano (Jans Wunsch, ausdrücklich: leise).
 
-- **Fassung 5** (31.12.2026, wartet auf Jans Rückmeldung): vorderer Teil neu, 40 statt 32 Takte, der Absturz liegt bei 1:54.
+- **Fassung 5** (31.12.2026): vorderer Teil neu, 40 statt 32 Takte, der Absturz liegt bei 1:54.
   - Elektronik beginnt allein. Bässe ab etwa 0:34, Celli und Harfe ab 0:45, Violinen ab 0:57.
   - Metallophon in 7, Marimba in 5, Fingertippen in 3 Sechzehnteln gegen den 4/4-Takt. Dazu Aggro Synths gefiltert, Schale, Glas, Rückwärts-Klavier.
   - Ab dem Absturz die Spuren der Fassung 4, Orchester gegenüber der Elektronik 1,5 dB leiser.
@@ -124,6 +124,27 @@ python3 messen.py mix erde_5.mp3
 - **Neue Zustände** in `render/mac/zust_neu`: glas, metall, bowl, aggro, feltrev, feltpad, felt, tap, knock. Claude kann Presets selbst wählen: `render/mac/AURenderUI.app` ist `aurender` als App-Hülle und lässt sich mit Computer Use bedienen.
 - **Schale (Bowl In A Flat):** klingt auf fast jeder Taste als As minus 24 Cent, wird in der Mischung auf G gestimmt.
 - **Felt Piano „Reverse“:** schwillt beim Einspielen nicht an. Rückwärtsklänge entstehen gespiegelt aus Piano Pad (Spur `rueck`).
+
+- **Rückmeldung zu Fassung 5:** Die ersten 50 Sekunden sind „großartig“, die ersten 20 „das ist es, was wir brauchen“. Danach fast zu schwungvoll, Streicher unrealistisch, gegen Ende MIDI-haft, zu heroisch. Gewünscht ist Hintergrundmusik.
+- **Fassung 6** (31.12.2026, wartet auf Rückmeldung): Streicher neu, Befreiung ohne Blech und „Ahh“-Chor, das Klavier trägt das Thema, der Schluss löst sich in die Muster vom Anfang auf. Absturz bei 1:54 mit den Synthesizern der Fassung 3.
+- **„Drift“** (Arbeitstitel): 20 Minuten im Stil der ersten 20 Sekunden von „Erde“, wenig Änderung, kaum Streicher, drei dramatische Einschnitte.
+
+**Maßstab für alle Stücke:** die ersten 20 Sekunden von „Erde“ (dunkler Grund, Schale, Metallophon in 7, Rückwärts-Klavier alle 8 Schläge, kein Puls). Stil: Cinematic Ambient mit Minimal-Einschlag.
+
+**Warum die Streicher unecht klangen (gemessen):**
+- BBC Discover hat nur **eine** Lautstärke-Aufnahme. CC1 ändert nur den Pegel, die Farbe bleibt hell. Anschlagstärke und Vibrato (CC21, Parameter 60) bewirken nichts.
+- Controller genau bei Zeit 0 kommen in BBC nicht an.
+- Bindungen gibt es nicht, jeder Ton setzt neu an. Dazu lief das Thema in bis zu fünf Gruppen gleichzeitig und dreimal unverändert.
+- **Lösung in `amb.py`:** gedämpfte Streicher (Zustände `csl` = Long CS, `css` = Long CS Slow), drei abwechselnde Spieler je Stimme mit 1,6 Schlägen Vorlauf, Klangfarbe folgt der Lautstärke. Ein Tonwechsel ist danach vom gehaltenen Ton nicht zu unterscheiden (−2,7 dB gegen −2,7 dB).
+
+**Ablauf Fassung 6 und Drift:**
+
+```
+python3 erde6.py <render>/midi                          # bzw. drift.py
+<render>/mac/einspielen.sh erde6 <spur> [zustand]       # geige_a, tief_b … mit csl, schimmer_* mit css, schale mit bowl
+python3 synth3.py fassung3_score.json synth3.wav        # nur Erde
+python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <ordner> drift.mp3
+```
 
 **Messwerte der Vorbilder** (aus Bildschirmaufnahmen):
 - **Clinton Shorter, The Expanse, „What I Really Wanted“ und „The Ocean“:** dunkel, viel Tiefe, elektronischer Puls (64–144 Einsätze pro Minute), Dynamik 16–23 dB, eine Befreiung nach einem Atemzug.
