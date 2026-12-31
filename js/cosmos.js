@@ -8,6 +8,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
+import { buildGalaxy, typeParams, FEAT } from './galaxies.js';
 
 const D2R = Math.PI / 180;
 export const R0 = 8.275, ZSUN = 0.0208, LY = 3261.56;        // GRAVITY 2021; Bennett & Bovy 2019; Lj pro kpc
@@ -18,6 +19,8 @@ export function galVec(ra, dec) {
   return MEQ.map(r => r[0] * e[0] + r[1] * e[1] + r[2] * e[2]);
 }
 export const lbVec = (l, b) => [Math.cos(b * D2R) * Math.cos(l * D2R), Math.cos(b * D2R) * Math.sin(l * D2R), Math.sin(b * D2R)];
+// Galaktischer Einheitsvektor → RA/Dec (Grad); MEQ ist orthogonal
+export function eqOf(g) { const e = [0, 1, 2].map(i => MEQ[0][i] * g[0] + MEQ[1][i] * g[1] + MEQ[2][i] * g[2]); return [((Math.atan2(e[1], e[0]) / D2R) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, e[2]))) / D2R]; }
 export const worldRD = (ra, dec, d) => { const g = galVec(ra, dec); return [SUN[0] + d * g[0], SUN[1] + d * g[1], SUN[2] + d * g[2]]; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -67,6 +70,20 @@ function glowMaterial(opt = {}) {
       void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0; if (r2 > 1.0) discard; float a = 1.0 - r2; a *= a;
         gl_FragColor = vec4(vC * uGain, a * vA * uOpacity); }`,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+// Staub: dunkle, weiche Punkte, die das Sternlicht dahinter abschwächen
+function dustMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 500 }, uDpr: { value: 1 }, uOpacity: { value: 1 } },
+    vertexShader: `attribute float asize; attribute float aal; uniform float uScale, uDpr; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float px = asize * uScale * uDpr / max(-mv.z, 1e-9); float p = max(px, 1.5 * uDpr);
+        vA = aal * min(1.0, px * px / (p * p)); gl_PointSize = min(p, 40.0 * uDpr); }`,
+    fragmentShader: `uniform float uOpacity; varying float vA;
+      void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0; if (r2 > 1.0) discard; float a = 1.0 - r2;
+        gl_FragColor = vec4(0.0, 0.0, 0.0, a * vA * uOpacity); }`,
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending,
   });
 }
 function points(pos, size, col, mat) {
@@ -151,10 +168,13 @@ export class CosmosView {
     try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
     let exo = null;
     try { exo = await fetch(base + 'data/cosmos/exo.json').then(r => r.ok ? r.json() : null); } catch { exo = null; }
+    let gm = null;
+    try { gm = await fetch(base + 'data/cosmos/galmod.json').then(r => r.ok ? r.json() : null); } catch { gm = null; }
     this.lv = lv; this.lss = lss;
     this.buildMilkyWay();
     if (exo) this.buildExo(exo);
     this.buildLocal(lv);
+    if (gm) this.buildModels(gm);
     this.buildLarge(lss, base);
     this.buildScale();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
@@ -271,10 +291,49 @@ export class CosmosView {
     if (late) { o.lw = o.name.length * 7 + 24; const k = this.order.findIndex(x => x.prio < o.prio); this.order.splice(k < 0 ? this.order.length : k, 0, o); }
     return o;
   }
+  // ---------- 3D-Modelle großer Galaxien (prozedural, nach RC3-Form und Ausrichtung am Himmel) ----------
+  buildModels(gm) {
+    this.models = []; const small = Math.min(innerWidth, innerHeight) < 600, BIG = new Set(['lmc', 'smc', 'm_031', 'm_033']);
+    const V = a => new THREE.Vector3(...a);
+    for (const m of gm.gal) {
+      const o = this.byId.get(m.k), idx = this.galIdx.get(m.k); if (!o || idx == null) continue;
+      const P = { ...typeParams(m.type, m.T), ...(FEAT[m.k] || {}) }, R = m.a / 2;
+      // Ausrichtung: Sichtlinie g, Osten e, Norden n am Ort der Galaxie; große Achse unter PA (N über O)
+      const c = V(o.pos), gv = c.clone().sub(V(SUN)), d = gv.length(); gv.normalize();
+      const [ra, dec] = eqOf(gv.toArray()), e = V(galVec(ra + 90, 0)), n = V(galVec(ra, dec + 90));
+      const pa = (m.pa ?? 0) * D2R, ax = n.clone().multiplyScalar(Math.cos(pa)).addScaledVector(e, Math.sin(pa));
+      let w = n.clone().multiplyScalar(-Math.sin(pa)).addScaledVector(e, Math.cos(pa));
+      if (m.near != null) { const u = n.clone().multiplyScalar(Math.cos(m.near * D2R)).addScaledVector(e, Math.sin(m.near * D2R)); if (u.dot(w) < 0) w.negate(); }
+      // Neigung: kinematisch, sonst aus dem Achsenverhältnis (Hubble 1926, q0 = 0,2); Elliptische liegen in der Himmelsebene
+      const q = m.q || 1, inc = P.kind === 'ell' ? 90 * D2R : m.i != null ? m.i * D2R : P.inc != null ? P.inc * D2R : Math.acos(Math.sqrt(Math.max(0, (q * q - 0.04) / 0.96)));
+      if (P.kind === 'ell' && P.qi == null) P.qi = q;
+      const yd = w.clone().multiplyScalar(Math.cos(inc)).addScaledVector(gv, -Math.sin(inc)), nz = ax.clone().cross(yd);
+      // benannte Gebiete: Himmelslage → Schnittpunkt der Sichtlinie mit der Scheibe
+      if (P.knots) P.knots = P.knots.map(k => {
+        const s = e.clone().multiplyScalar((((k.ra - ra + 540) % 360) - 180) * Math.cos(dec * D2R) * D2R * d).addScaledVector(n, (k.dec - dec) * D2R * d);
+        s.addScaledVector(gv, -s.dot(nz) / gv.dot(nz)); return { ...k, x: s.dot(ax), y: s.dot(yd), s: k.s };
+      });
+      const N = BIG.has(m.k) ? (small ? 9000 : 16000) : (small ? 3500 : 6000), G = buildGalaxy(m.k, P, R, N);
+      const toW = (a, out) => { for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; out.push(c.x + x * ax.x + y * yd.x + z * nz.x, c.y + x * ax.y + y * yd.y + z * nz.y, c.z + x * ax.z + y * yd.z + z * nz.z); } return out; };
+      const mat = glowMaterial({ minPx: 0.7, maxPx: 400, gain: 1.1 }); this.mats.push(mat);
+      const pts = points(toW(G.pos, []), G.size, G.col, mat); pts.visible = false; this.scene.add(pts);
+      let dust = null, dmat = null;
+      if (G.dpos.length) {
+        dmat = dustMaterial(); this.mats.push(dmat);
+        const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(toW(G.dpos, []), 3));
+        g2.setAttribute('asize', new THREE.Float32BufferAttribute(G.dsize, 1)); g2.setAttribute('aal', new THREE.Float32BufferAttribute(G.dal, 1));
+        dust = new THREE.Points(g2, dmat); dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 2; this.scene.add(dust);
+      }
+      pts.renderOrder = 1;
+      o.r = R; o.view = R * 1.3; o.model = { pts, mat, dust, dmat, idx, R, c, n, face: gv.clone().negate() }; o.gal.D25 = m.a; o.gal.rc3 = m.rc3;
+      this.models.push(o);
+    }
+  }
   // ---------- Nachbarschaft: LVDB ----------
   buildLocal(lv) {
-    const pos = [], size = [], col = [], cc = new THREE.Color();
+    const pos = [], size = [], col = [], cc = new THREE.Color(); this.galIdx = new Map();
     for (const g of lv.gal) {
+      this.galIdx.set(g.k, pos.length / 3);
       const ell = isEll(g.t), dwarf = g.kind !== 'host' && !(g.m > 9.3);
       const D = g.D || Math.max(g.rh ? g.rh * 4 : 0, g.m ? 30 * Math.pow(10, 0.35 * (g.m - 10.7)) : 1);
       cc.set(g.t ? (ell ? GLOW.ell : GLOW.spiral) : dwarf ? GLOW.dwarf : GLOW.spiral);
@@ -286,7 +345,7 @@ export class CosmosView {
         labR: g.k === 'm_031' ? 600 : big ? 380 : mid ? 90 : g.w ? 60 : 22, color: COL.gal, up: 'gal', pick: true });
     }
     this.galMat = glowMaterial({ minPx: 3, maxPx: 900, gain: 1, floor: 0.9 }); this.mats.push(this.galMat);
-    this.gals = points(pos, size, col, this.galMat); this.scene.add(this.gals);
+    this.gals = points(pos, size, col, this.galMat); this.scene.add(this.gals); this.galCol0 = Float32Array.from(col);
     // Kugelsternhaufen (Harris 2010 und Ergänzungen, über die LVDB)
     const gp = [], gs = [], gcl = [];
     for (const [name, x, y, z, d] of lv.gc) {
@@ -389,6 +448,8 @@ export class CosmosView {
     } else {
       const L = T0.distanceTo(T1), hump = Math.max(0, Math.log(L * 1.3 / Math.max(d0, d1)));
       this.fly = { t0: performance.now(), dur: 1300 + 1100 * Math.min(1, hump / 9), T0, T1, d0, d1, hump, up0: cam.up.clone(), up1 };
+      // Galaxienmodelle zuerst so zeigen, wie man sie von der Erde aus sieht
+      if (o.model) { this.fly.dir0 = dir.clone(); this.fly.dir1 = o.model.face.clone(); }
     }
     for (const x of this.objs) if (x.el.classList.contains('focus') !== (x.id === id)) x.el.classList.toggle('focus', x.id === id);
     // Linie des Fokus bernstein und kräftiger, wie die Bahn im Planetenmodell
@@ -429,7 +490,7 @@ export class CosmosView {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);
       c.target.lerpVectors(f.T0, f.T1, e);
       const ld = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
-      const dir = cam.position.clone().sub(c.target); if (dir.lengthSq() < 1e-30) dir.set(0, -1, 0.5);
+      const dir = f.dir1 ? slerpDir(f.dir0, f.dir1, e) : cam.position.clone().sub(c.target); if (dir.lengthSq() < 1e-30) dir.set(0, -1, 0.5);
       cam.position.copy(c.target).addScaledVector(dir.normalize(), Math.exp(ld));
       cam.up.copy(slerpDir(f.up0, f.up1, e));
       if (t >= 1) { this.fly = null; setOrbitUp(c, f.up1); }
@@ -455,7 +516,19 @@ export class CosmosView {
     // Exoplaneten liegen fast alle innerhalb weniger kpc um die Sonne: nur in der Sonnenumgebung zeigen, in der Galaxien-Ansicht ausblenden
     const exoA = Math.min(1, Math.max(0, (Math.log10(12) - Math.log10(dist)) / 0.4));
     if (this.exoPts) { this.exoMat.uniforms.uOpacity.value = exoA; this.exoPts.visible = this.opts.exo && exoA > 0.01; }
-    this.gals.visible = this.opts.galaxies && gA > 0.01; this.gcs.visible = this.opts.gcs && mwPx > 25;
+    this.gals.visible = this.opts.galaxies && gA > 0.01;
+    // 3D-Modelle ab etwa 8 px Radius einblenden, den Leuchtpunkt der Galaxie dafür abdunkeln
+    if (this.models) {
+      const ca = this.gals.geometry.attributes.acol; let dirty = false;
+      for (const o of this.models) {
+        const M = o.model, pr = M.R / Math.max(1e-9, cam.position.distanceTo(M.c)) * kPx, a = this.gals.visible ? Math.min(1, Math.max(0, (pr - 8) / 30)) : 0;
+        M.pts.visible = a > 0.01; M.mat.uniforms.uOpacity.value = a * gA;
+        if (M.dust) { M.dust.visible = a > 0.01; M.dmat.uniforms.uOpacity.value = a * gA; }
+        if (M.a !== a) { M.a = a; const k = 1 - 0.92 * a; for (let j = 0; j < 3; j++) ca.array[M.idx * 3 + j] = this.galCol0[M.idx * 3 + j] * k; dirty = true; }
+      }
+      if (dirty) ca.needsUpdate = true;
+    }
+    this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;
     const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);

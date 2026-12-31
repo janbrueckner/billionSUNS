@@ -69,7 +69,7 @@ export const wikiUrl = title => 'https://de.wikipedia.org/wiki/' + encodeURIComp
 
 export function wikiLink(o) {
   if (o.kind === 'body') return wiki(WIKI_BODY[o.id] || o.label);
-  if (o.kind === 'dso') { const d = o.label.match(/^(.*) \((M\d+)\)$/); return wiki(d ? d[1] : `Messier ${o.id.slice(1)}`); }
+  if (o.kind === 'dso') { const d = o.label.match(/^(.*) \((M\d+|LMC|SMC)\)$/); return wiki(d ? d[1] : `Messier ${o.id.slice(1)}`); }
   if (o.kind === 'con') return wiki(`${o.label} (Sternbild)`);
   if (o.kind === 'star') return wiki(o.label);
   return wiki(o.label);

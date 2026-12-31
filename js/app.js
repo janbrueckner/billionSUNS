@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.23.0';
+export const APP_VERSION = '1.24.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -367,7 +367,7 @@ function objData(o) {
   }
   if (o.kind === 'dso') {
     const d = catalog.dso.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(d.pos[0], d.pos[1])); const h = vecToAltAz(v);
-    return { ...o, cat: dsoCat(d.type), label: d.de ? `${d.de} (${d.id})` : d.id, en: d.en ? `${d.id} ${d.en}` : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || 'Deep-Sky-Objekt',
+    return { ...o, cat: dsoCat(d.type), label: d.de ? `${d.de} (${d.id})` : d.id, en: d.en ? (/^M\d/.test(d.id) ? `${d.id} ${d.en}` : d.en) : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || 'Deep-Sky-Objekt',
       ra: d.pos[0], dec: d.pos[1], v, ...h, mag: d.mag, dim: d.dim, ngc: d.ngc, dtype: d.type };
   }
   if (o.kind === 'con') {
@@ -1089,6 +1089,7 @@ async function openCosmos(focusId) {
   cosmos.setOpts(S.cos); syncCosMenu();
   if (focusId && cosmos.byId.has(focusId)) cosmos.focus(focusId);
   cosmos.start(); renderCosInfo(cosmos.byId.get(cosmos.focusId));
+  if (/[?&]debug\b/.test(location.search)) window.cosmos = cosmos;   // nur für Tests
 }
 function closeCosmos() { $('cosmos').hidden = true; $('btnCosmos').classList.remove('on'); if (cosmos) cosmos.stop(); }
 function syncCosMenu() { document.querySelectorAll('#cosMenu [data-co]').forEach(x => { x.checked = !!S.cos[x.dataset.co]; }); }
@@ -1120,7 +1121,8 @@ function renderCosInfo(o) {
   else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? 'Mittelpunkt entfernt' : ['group', 'scl'].includes(o.kind) ? 'Zentrum entfernt' : 'Entfernung', o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · gemessen` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? ' (aus z)' : '')]);
   if (g) {
     if (f.dSun < 3000) facts.push(['Abstand Milchstraße', both(f.dGc)]);
-    if (g.D) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D)]);
+    if (g.D25) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D25) + ' (D25)']);
+    else if (g.D) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D)]);
     if (g.m) facts.push(['Sternmasse', '≈ ' + solarMass(g.m) + ' M☉']);
     if (g.mv != null) facts.push(['Absolute Helligkeit', fmtNum(g.mv, 1) + ' mag']);
     if (g.v != null) facts.push(['Radialgeschw.', `${g.v > 0 ? '+' : ''}${fmtNum(g.v, 0)} km/s`]);
@@ -1148,6 +1150,7 @@ function renderCosInfo(o) {
   const src = o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“).'
     : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'
+    : o.model ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Form, Größe (D25), Achsenverhältnis und Ausrichtung am Himmel aus dem RC3-Katalog (de Vaucouleurs et al. 1991), Aufbau nach dem Hubble-Typ' + (o.id === 'lmc' ? ', Neigung van der Marel & Cioni 2001' : o.id === 'm_031' ? ', Neigung Corbelli et al. 2010' : o.id === 'm_033' ? ', Neigung Corbelli & Schneider 1997' : '') + '. Von der Erde aus gesehen wie am Himmel ausgerichtet.'
     : 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025); Größen aus Wikipedia-Winkelmaßen. Leuchtflecke zeigen die ungefähre Ausdehnung.';
   $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="Am Himmel zeigen">Himmel</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
