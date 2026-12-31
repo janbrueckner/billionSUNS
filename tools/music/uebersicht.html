@@ -18,7 +18,6 @@ tr.an td{background:var(--hell)}
 .titel{font:600 23px/1.1 "Barlow Condensed",Barlow,sans-serif}
 .fass{color:var(--matt);font-size:14px;margin-top:3px}
 .probe .fass{color:var(--b)}
-.cello{color:var(--b);display:block;margin-top:4px}
 .dauer{font-variant-numeric:tabular-nums;white-space:nowrap}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--linie);border-radius:4px;cursor:pointer;min-height:44px;padding:0 12px}
 button:hover{border-color:var(--t)}
@@ -54,7 +53,7 @@ const S=/*DATEN*/[],$=i=>document.getElementById(i),a=$('ton');
 const PL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',PA='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
 const uhr=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),sek=t=>t.split(':').reduce((x,y)=>x*60+ +y,0);
 let nr=0,ziel=null;
-$('liste').innerHTML=S.map((s,i)=>`<tr class="${s.stand}" data-i="${i}"><td><div class="kopf"><button class="play" data-play="${i}"></button><div><div class="titel">${s.titel}</div><div class="fass">${s.fassung}, ${s.stand==='app'?'in der App':'Hörprobe'}</div></div></div>${s.marken.length?`<div class="marken">${s.marken.map(m=>`<button data-play="${i}" data-ab="${sek(m[0])}"><b>${m[0]}</b> ${m[1]}</button>`).join('')}</div>`:''}</td><td class="dauer">${uhr(s.dauer)}</td><td data-l="Stimmung">${s.stimmung}</td><td data-l="Instrumente">${s.instrumente}${s.cello?`<span class="cello">Cello ${s.cello}</span>`:''}</td><td data-l="Letzte Änderungen">${s.neu}</td></tr>`).join('');
+$('liste').innerHTML=S.map((s,i)=>`<tr class="${s.stand}" data-i="${i}"><td><div class="kopf"><button class="play" data-play="${i}"></button><div><div class="titel">${s.titel}</div><div class="fass">${s.fassung}, ${s.stand==='app'?'in der App':'Hörprobe'}</div></div></div>${s.marken.length?`<div class="marken">${s.marken.map(m=>`<button data-play="${i}" data-ab="${sek(m[0])}"><b>${m[0]}</b> ${m[1]}</button>`).join('')}</div>`:''}</td><td class="dauer">${uhr(s.dauer)}</td><td data-l="Stimmung">${s.stimmung}</td><td data-l="Instrumente">${s.instrumente}${s.cello?`, Cello ${s.cello}`:''}</td><td data-l="Letzte Änderungen">${s.neu}</td></tr>`).join('');
 const zeit=()=>ziel??a.currentTime;
 function balken(){const f=zeit()/S[nr].dauer;[...$('kurve').children].forEach((e,i,l)=>e.className=i/l.length<f?'v':'');
  $('zeit').textContent=uhr(zeit())+' / '+uhr(S[nr].dauer);$('kurve').setAttribute('aria-valuenow',Math.round(zeit()));$('kurve').setAttribute('aria-valuetext',uhr(zeit()))}

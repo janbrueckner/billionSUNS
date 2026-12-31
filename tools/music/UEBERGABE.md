@@ -129,9 +129,9 @@ python3 messen.py mix erde_5.mp3
 - **Fassung 6** (31.12.2026, wartet auf Rückmeldung): Streicher neu, Befreiung ohne Blech und „Ahh“-Chor, das Klavier trägt das Thema, der Schluss löst sich in die Muster vom Anfang auf. Absturz bei 1:54 mit den Synthesizern der Fassung 3.
 - **„Drift“** (Arbeitstitel): 20 Minuten im Stil der ersten 20 Sekunden von „Erde“, wenig Änderung, kaum Streicher, drei dramatische Einschnitte.
 
-- **Rückmeldung zu „Drift“ (Fassung 1):** „wirklich wirklich sehr gut“, „nahezu perfekt“. Aber: am Ende kein Chor zu hören, und **kein Cello** („kein Freund des Cellos“, gilt für alle Stücke).
+- **Rückmeldung zu „Drift“ (Fassung 1):** „wirklich wirklich sehr gut“, „nahezu perfekt“. Aber: am Ende kein Chor zu hören, und das Cello klang „wieder billig“. Jan mag Cello, es muss aber hochwertig klingen.
 - **„Drift“ Fassung 2:** Cello entfernt. Ursache beim Chor: `chm`/`cha` (tiefe Stimmen) verklingen nach 1–2 Sekunden. Neu sind `chor_ahh` und `chor_mmm` (Soprano & Alto – Long Ahh/Mmm, Tasten ab 55), die den Ton halten.
-- **Cello noch enthalten:** Erde Fassung 6 (ab 3:04), Ferne Station, Heliopause, Dämmerung auf Europa, Erdlicht, Weißer Zwerg. Bei der nächsten Überarbeitung entfernen.
+- **Cello noch enthalten:** Erde Fassung 6 (ab 3:04), Ferne Station, Heliopause, Dämmerung auf Europa, Erdlicht, Weißer Zwerg. Bei der nächsten Überarbeitung den Klang prüfen: ersetzen oder weglassen, wenn er billig wirkt. Das Cello aus „Drift“ Fassung 1 (`csl`, Long CS) nicht wieder verwenden.
 
 **Nach jeder Komposition:** Übersicht aller Stücke aktualisieren und zeigen (Jans Wunsch). Eintrag in `uebersicht.py` ändern, dann:
 

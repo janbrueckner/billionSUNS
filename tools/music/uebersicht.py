@@ -22,7 +22,7 @@ V123 = 'Klavier entfernt. Weiche Synthesizer-Muster und Harfe bringen jetzt die 
 STUECKE = [
     dict(id='drift', titel='Drift', fassung='Fassung 2, seit Version 1.32', stimmung='Schwebend, weit, geheimnisvoll. Lange ruhig, drei dramatische Stellen.',
          instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen, Marimba, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Glas, leises Klopfen, Bass, wenige hohe Streicher, Frauenchor',
-         neu='Cello entfernt. Der Frauenchor singt ab 17:08 und noch einmal ganz am Ende.',
+         neu='Jetzt in der App. Cello entfernt, weil es billig klang. Der Frauenchor singt ab 17:08 und noch einmal ganz am Ende.',
          marken=[['6:05', 'Abbruch'], ['12:34', 'Öffnung'], ['17:08', 'Chor']]),
     dict(id='erde', titel='Erde', datei='erde_6.mp3', stand='probe', fassung='Fassung 6', stimmung='Ruhig und geheimnisvoll, öffnet sich warm und löst sich wieder auf.',
          instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen, Marimba, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Harfe, Glas, leises Klopfen, Bass, gedämpfte Streicher',
