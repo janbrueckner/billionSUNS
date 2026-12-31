@@ -106,6 +106,25 @@ Pauken gibt es in Discover nicht.
      - ungerade Sequenzen, Polyrhythmik
   5. Danach alle anderen Stücke auf diesen Stand bringen. Dazu ein **leises Klavierstück** mit Felt Piano (Jans Wunsch, ausdrücklich: leise).
 
+- **Fassung 5** (31.12.2026, wartet auf Jans Rückmeldung): vorderer Teil neu, 40 statt 32 Takte, der Absturz liegt bei 1:54.
+  - Elektronik beginnt allein. Bässe ab etwa 0:34, Celli und Harfe ab 0:45, Violinen ab 0:57.
+  - Metallophon in 7, Marimba in 5, Fingertippen in 3 Sechzehnteln gegen den 4/4-Takt. Dazu Aggro Synths gefiltert, Schale, Glas, Rückwärts-Klavier.
+  - Ab dem Absturz die Spuren der Fassung 4, Orchester gegenüber der Elektronik 1,5 dB leiser.
+
+**Ablauf Fassung 5** (Audio liegt in `billionSUNS/render`, außerhalb des Repositorys):
+
+```
+python3 erde5.py <render>/midi
+<render>/mac/einspielen.sh erde5_vorn <spur>      # je Spur; fünf parallel laufen problemlos
+python3 misch5.py <ordner> erde_5.mp3             # Ordner mit midi/ und wav/ (wav = render/mac/wav)
+python3 messen.py mix erde_5.mp3
+```
+
+- **ffmpeg** ist auf dem Mac nicht installiert. `misch5.py` kommt ohne aus, `produce.py` nicht.
+- **Neue Zustände** in `render/mac/zust_neu`: glas, metall, bowl, aggro, feltrev, feltpad, felt, tap, knock. Claude kann Presets selbst wählen: `render/mac/AURenderUI.app` ist `aurender` als App-Hülle und lässt sich mit Computer Use bedienen.
+- **Schale (Bowl In A Flat):** klingt auf fast jeder Taste als As minus 24 Cent, wird in der Mischung auf G gestimmt.
+- **Felt Piano „Reverse“:** schwillt beim Einspielen nicht an. Rückwärtsklänge entstehen gespiegelt aus Piano Pad (Spur `rueck`).
+
 **Messwerte der Vorbilder** (aus Bildschirmaufnahmen):
 - **Clinton Shorter, The Expanse, „What I Really Wanted“ und „The Ocean“:** dunkel, viel Tiefe, elektronischer Puls (64–144 Einsätze pro Minute), Dynamik 16–23 dB, eine Befreiung nach einem Atemzug.
 - **Dennis McCarthy:** Tonart-Reise, lange hohe Streicherlinie.

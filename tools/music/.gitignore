@@ -5,3 +5,5 @@ mac/zust_si/
 mac/wav/
 mac/*.m4a
 out/
+mac/zust_neu/
+*.wav
