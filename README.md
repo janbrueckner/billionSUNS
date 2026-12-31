@@ -56,9 +56,9 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Kratern und Farben (`js/bodies.js`); ihre Oberflächen liegen vorab berechnet in `data/tex/proc/` (`node tools/bake_bodies.cjs`).
   Das Sonnensystem zeigt beim Öffnen mittig eine Ladeanzeige; Shader und Texturen werden dabei schon vorbereitet, damit es beim Fliegen nicht hakt.
 - **Ton und Musik**: Lautsprecher oben rechts schaltet den ganzen Ton an/aus. Solange er an ist, läuft immer leise ein tiefes
-  Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) elf eigene ruhige Stücke als filmische
+  Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) zwölf eigene ruhige Stücke als filmische
   Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.
-  „Drift“ ist ein 20 Minuten langes Ambient-Stück (`tools/music/drift.py`, `misch_drift.py`).
+  „Drift“ ist ein 20 Minuten langes Ambient-Stück (`tools/music/drift.py`, `misch_drift.py`), „Erde“ ein ruhiges Hybrid-Stück mit Solo-Cello (`erde5.py`, `erde6.py`, `cello.py`, `misch6.py`).
   Die übrigen Stücke liegen ebenfalls als MP3 in `music/` und werden mit `tools/music/cine.py` gerendert: Akkorde aus echten Orchester- und
   Chorproben werden zu Flächen gedehnt (Paulstretch), Melodien als gebundene Linien gespielt (Streicher, Holzbläser, Hörner, Chor), dazu Harfe, weiche Modular-Synth-Arpeggios, Gong, gestrichenes
   Becken, Weingläser, analoge Synth-Drones, zwei Hallräume; Lautheit −18 LUFS. (Partituren: Stücke 1–6 in `tools/music/render.py`, 7–10 in `cine.py`.)
@@ -85,7 +85,7 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
 Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
-Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge in „Drift“: Spitfire Originals (Spitfire Audio). Klänge der übrigen Stücke aus
+Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge in „Drift“ und „Erde“: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio). Klänge der übrigen Stücke aus
 [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (Mattias Westlund, weiterentwickelt im Repository peastman/sso,
 [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/)),
 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) und [VCSL](https://github.com/sgossner/VCSL) (Versilian Studios, CC0).

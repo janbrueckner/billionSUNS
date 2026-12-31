@@ -133,11 +133,11 @@ python3 messen.py mix erde_5.mp3
 - **„Drift“ Fassung 2:** Cello entfernt. Ursache beim Chor: `chm`/`cha` (tiefe Stimmen) verklingen nach 1–2 Sekunden. Neu sind `chor_ahh` und `chor_mmm` (Soprano & Alto – Long Ahh/Mmm, Tasten ab 55), die den Ton halten.
 - **Cello noch enthalten:** Erde Fassung 6 (ab 3:04), Ferne Station, Heliopause, Dämmerung auf Europa, Erdlicht, Weißer Zwerg. Bei der nächsten Überarbeitung den Klang prüfen: ersetzen oder weglassen, wenn er billig wirkt. Das Cello aus „Drift“ Fassung 1 (`csl`, Long CS) nicht wieder verwenden.
 
-- **„Erde“ Fassung 7** (31.12.2026): nur das Cello ab 3:04 ersetzt, bis dahin wie Fassung 6. **Jan hat Cello A gewählt** („auf jeden Fall A, das ist viel realistischer“). Einbau in die App steht noch aus. Erklärung in `cello.py`:
+- **„Erde“ Fassung 7** (31.12.2026): nur das Cello ab 3:04 ersetzt, bis dahin wie Fassung 6. **Jan hat Cello A gewählt** („auf jeden Fall A, das ist viel realistischer“). In der App seit v1.33.0. Erklärung in `cello.py`:
   - **A, „Cello Moods“** (LABS, kostenlos): echte Phrasen der Cellistin Alice Allen. Jede Taste löst eine 8–12 Sekunden lange Phrase aus, immer dieselbe. Viele wandern in fremde Töne, deshalb nur gemessene Phrasen verwenden, die auf einem Ton bleiben. Zustände `vc_awe`, `vc_mel`, `vc_wist` (Tonart Fis, passt zu A-Dur).
   - **B, „Frozen Strings – Cello“** (LABS, kostenlos): weich gestrichene Einzeltöne, Tasten 36–76, hält beliebig lange. Zustand `vc_frozen`. Noch leiser und rauschiger: `vc_tasto`.
   - „Amplified Cello Quartet“ ist verzerrt und passt nicht.
-- **Quellenangabe**, sobald „Erde“ in die App kommt: zusätzlich „LABS (Spitfire Audio)“.
+- **Quellenangabe** für „Drift“ und „Erde“: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio).
 
 **Nach jeder Komposition:** Übersicht aller Stücke aktualisieren und zeigen (Jans Wunsch). Eintrag in `uebersicht.py` ändern, dann:
 
@@ -175,7 +175,7 @@ python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <o
 
 ## Stand der App
 
-Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2, von Jan freigegeben) und noch die alten zehn Stücke aus v1.23. „Erde“ und die übrigen warten auf Freigabe. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
+Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben, dazu noch die alten zehn Stücke aus v1.23. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
 - MP3 nach `music/<id>.mp3`
 - Dauer in PIECES eintragen
 - neue Stücke in PIECES ergänzen
