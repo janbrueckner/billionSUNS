@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.30.1';
+export const APP_VERSION = '1.30.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -23,11 +23,14 @@ const DEFAULTS = {
   night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
-try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
+// Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
+const STORE = 'billionSUNS', OLD_STORE = 'sternenhimmel';
+try { const old = localStorage.getItem(OLD_STORE); if (old != null) { if (localStorage.getItem(STORE) == null) localStorage.setItem(STORE, old); localStorage.removeItem(OLD_STORE); } } catch (e) { /* privat */ }
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
 S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
 if (S.music.v !== 2) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum', mode: S.music.mode === 'music' ? 'music' : 'mix' };
 S.music = { ...DEFAULTS.music, ...S.music };
-const save = () => { try { localStorage.setItem('sternenhimmel', JSON.stringify(S)); } catch (e) { /* privat */ } };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* privat */ } };
 
 let catalog, minorList = [], sky, frame, bodies = [], moon = { fraction: 0.5 };
 let live = true, simTime = new Date(), playing = false, lastTick = performance.now();

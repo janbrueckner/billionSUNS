@@ -11,12 +11,34 @@ import { tl } from './i18n.js';
 const CELL = 0.25, RANGE = 40, MAX_PTS = 400000;
 
 // ---------- Speicher (IndexedDB) ----------
-function db() {
+// Datenbank unter dem App-Namen; ein Scan aus der Datenbank unter dem früheren Projektnamen (bis v1.30.1) wird einmal übernommen
+const DB_NAME = 'billionSUNS', OLD_DB = 'sternenhimmel';
+function openDb(name, create) {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('sternenhimmel', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('files');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => { if (create) r.result.createObjectStore('files'); else r.transaction.abort(); };   // alte Datenbank nie neu anlegen
+    r.onsuccess = () => res(r.result); r.onerror = () => (create ? rej(r.error) : res(null));
   });
+}
+const getScan = d => new Promise(res => { const q = d.transaction('files').objectStore('files').get('scan'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+let dbP = null;
+function db() {
+  if (!dbP) {
+    dbP = (async () => {
+      const d = await openDb(DB_NAME, true);
+      try {
+        const o = await openDb(OLD_DB, false);
+        if (o) {
+          const v = o.objectStoreNames.contains('files') ? await getScan(o) : null; o.close();
+          if (v && !(await getScan(d))) await new Promise(res => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(v, 'scan'); t.oncomplete = res; t.onerror = res; });
+          indexedDB.deleteDatabase(OLD_DB);
+        }
+      } catch (e) { /* ohne alte Daten weiter */ }
+      return d;
+    })();
+    dbP.catch(() => { dbP = null; });
+  }
+  return dbP;
 }
 export async function saveScan(file) {
   const d = await db(); const buf = await file.arrayBuffer();
@@ -25,7 +47,7 @@ export async function saveScan(file) {
 export async function loadScan() {
   try {
     const d = await db();
-    return await new Promise((res) => { const q = d.transaction('files').objectStore('files').get('scan'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+    return await getScan(d);
   } catch (e) { return null; }
 }
 export async function removeScan() {

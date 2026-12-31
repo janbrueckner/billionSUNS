@@ -1,6 +1,6 @@
 # billionSUNS
 
-Web-App (PWA) für iPhone, iPad, Mac und PC: aktueller Sternenhimmel an deinem Standort, AR-Modus, Zeitreise, Nachtmodus,
+Web-App (PWA) für iPhone, iPad, Mac und PC: der aktuelle Himmel an deinem Standort, AR-Modus, Zeitreise, Nachtmodus,
 LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
 
 ## Funktionen
@@ -11,7 +11,7 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
 - **Nachtmodus**: rote Darstellung.
 - **Umgebung (LiDAR)**: Scan mit einer LiDAR-App erstellen (z. B. Polycam, 3d Scanner App), als **GLB, OBJ oder PLY** exportieren
   und unter *Quellen → Umgebung* importieren. Die App vereinfacht den Scan zu glatten Silhouetten, zeigt ihn in 3D
-  (Draufsicht oder Ich-Perspektive mit Sternenhimmel) und blendet die Umgebung als Horizontlinie in die Himmelskarte ein.
+  (Draufsicht oder Ich-Perspektive mit Sternen und Planeten) und blendet die Umgebung als Horizontlinie in die Himmelskarte ein.
   Objekte hinter Hindernissen werden als „verdeckt“ gemeldet. Nordrichtung des Scans mit dem Regler ausrichten,
   Beobachtungsplatz per „Standort im Scan setzen“ festlegen. Der Scan bleibt nur auf diesem Gerät gespeichert.
 - **Teleskopaufnahmen**: Antippen eines Objekts lädt Bilder aus den eingeschalteten Quellen; „Teleskop“ öffnet einen zoombaren Ganzhimmel-Viewer.

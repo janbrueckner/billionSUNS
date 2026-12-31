@@ -11,6 +11,7 @@ werden hier ergänzt: großräumige Helligkeit aus dem bekannten Teil fortgesetz
 fraktales Feindetail in der Stärke des bekannten Teils. Die App weist darauf hin, dass das ergänzt ist.
 Aufruf (im Ordner mit den geholten <name>.jpg): python3 -I tools/moon_maps.py <name> …
 """
+import os
 import sys, numpy as np
 from PIL import Image
 def blur(a, s):
@@ -39,5 +40,5 @@ for k in sys.argv[1:]:
         fill = L + Hf
         w = np.minimum(np.clip(blur(m, 3), 0, 1), m)[..., None]
         a = a * w + fill * (1 - w)
-    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'/home/user/sternenhimmel/data/tex/{k}.jpg', quality=88)
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'tex', f'{k}.jpg'), quality=88)
 print(info)
