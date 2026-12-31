@@ -9,6 +9,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
 import { typeParams, FEAT, orient } from './galaxies.js';
+import { GalaxyImpostors, galaxyParams, seedOf } from './galimp.js';
 
 const D2R = Math.PI / 180;
 export const R0 = 8.275, ZSUN = 0.0208, LY = 3261.56;        // GRAVITY 2021; Bennett & Bovy 2019; Lj pro kpc
@@ -59,13 +60,22 @@ const BAR_ANG = 27, BAR_LEN = 5.0;   // Wegg & Gerhard 2013 (27 ± 2°); Wegg, G
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // Weiche Leuchtpunkte, Größe in kpc; unter minPx energieerhaltend abgedunkelt
+// opt.imp: Punkt tritt zurück, sobald die 3D-Scheibe der Galaxie (Attribut arad = sichtbarer Radius in kpc) einige Pixel groß ist
 function glowMaterial(opt = {}) {
   return new THREE.ShaderMaterial({
+    defines: opt.imp ? { IMP: 1 } : {},
     uniforms: { uScale: { value: 500 }, uMinPx: { value: opt.minPx ?? 1 }, uMaxPx: { value: opt.maxPx ?? 64 }, uGain: { value: opt.gain ?? 1 }, uFloor: { value: opt.floor ?? 0 }, uOpacity: { value: 1 }, uDpr: { value: 1 } },
     vertexShader: `attribute float asize; attribute vec3 acol; uniform float uScale, uMinPx, uMaxPx, uFloor, uDpr; varying vec3 vC; varying float vA;
+      #ifdef IMP
+      attribute float arad;
+      #endif
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float px = asize * uScale * uDpr / max(-mv.z, 1e-9); float p = max(px, uMinPx * uDpr);
-        vA = max(uFloor, min(1.0, px * px / (p * p))); gl_PointSize = min(p, uMaxPx * uDpr); vC = acol; }`,
+        vA = max(uFloor, min(1.0, px * px / (p * p))); gl_PointSize = min(p, uMaxPx * uDpr); vC = acol;
+        #ifdef IMP
+        vA *= 1.0 - 0.85 * clamp((arad * uScale / max(-mv.z, 1e-9) - 1.2) / 3.0, 0.0, 1.0);
+        #endif
+      }`,
     fragmentShader: `uniform float uGain, uOpacity; varying vec3 vC; varying float vA;
       void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0; if (r2 > 1.0) discard; float a = 1.0 - r2; a *= a;
         gl_FragColor = vec4(vC * uGain, a * vA * uOpacity); }`,
@@ -177,16 +187,21 @@ export const METH_DE = { 'Transit': 'Transit', 'Radial Velocity': 'Radialgeschwi
   'Orbital Brightness Modulation': 'Helligkeitsmodulation', 'Pulsar Timing': 'Pulsar-Timing', 'Pulsation Timing Variations': 'Pulsations-Zeitvariationen', 'Disk Kinematics': 'Scheibenkinematik' };
 const C_LSS0 = new THREE.Color(0x2fa9b8), C_INK = new THREE.Color(0xd4f3f6), C_AMB = new THREE.Color(FOCUS);
 const isEll = t => t && /^(E|cE|cD|S0|dSph|dE)/.test(t);
+// Sichtbarer Radius einer 3D-Scheibe (Elliptische: 2,5 R_e; das Rechteck reicht weiter)
+const visR = p => Math.hypot(...p.u) * (p.T <= -4.5 ? 0.4 : 1);
+// MCXC-Kennung → Haufen der Liste unten; Virgo und Fornax mit katalogisierten Mitgliedern (VCC, FDS) statt nachgebildeter
+const CAT_ID = { 'J1230.7+1220': 'virgo', 'J0338.4-3526': 'fornax', 'J1248.7-4118': 'centaurus', 'J1036.6-2731': 'hydra', 'J1614.3-6052': 'norma', 'J0319.7+4130': 'perseus', 'J1259.7+2756': 'coma' };
+const CAT_CL = { 'J1230.7+1220': 1, 'J0338.4-3526': 1 };
 
 // Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien
 export const CLUSTERS = [
-  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 7000, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
-  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 4500, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 18500, cone: 3 },
-  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 2000, view: 9000, parent: 'lan', wiki: null, cone: 2 },
-  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1800, view: 8000, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
+  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 4500, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
+  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 2600, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
+  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 2000, view: 4500, parent: 'lan', wiki: null, cone: 2 },
+  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1800, view: 4000, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
   { id: 'norma', name: 'Norma-Haufen · Großer Attraktor', ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
-  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2500, view: 30000, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
-  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 3000, view: 40000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
+  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2500, view: 7000, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
+  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 3000, view: 7000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
   { id: 'shapley', name: 'Shapley-Superhaufen', ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
 ];
 
@@ -205,7 +220,7 @@ export class CosmosView {
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true };
+    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true };
     this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
   }
   async init(base) {
@@ -214,8 +229,8 @@ export class CosmosView {
     try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
     let exo = null;
     try { exo = await fetch(base + 'data/cosmos/exo.json').then(r => r.ok ? r.json() : null); } catch { exo = null; }
-    let gm = null, gt = null;
-    try { [gm, gt] = await Promise.all(['galmod', 'galtex'].map(f => fetch(base + `data/cosmos/${f}.json`).then(r => r.ok ? r.json() : null))); } catch { gm = null; }
+    let gm = null, gt = null, gx = null, cl = null;
+    try { [gm, gt, gx, cl] = await Promise.all(['galmod', 'galtex', 'galx', 'clusters'].map(f => fetch(base + `data/cosmos/${f}.json`).then(r => r.ok ? r.json() : null).catch(() => null))); } catch { gm = null; }
     this.lv = lv; this.lss = lss;
     // NGC 5195 wechselwirkt mit M51 (Gezeitenbrücke). Ihre LVDB-Entfernungen (7,59 bzw. 7,66 Mpc) unterscheiden sich nur
     // im Rahmen der Messfehler; beide daher auf die Entfernung von M51 gesetzt, Himmelslage unverändert.
@@ -226,7 +241,9 @@ export class CosmosView {
     this.buildLocal(lv);
     if (gm) this.buildModels(gm, gt, base);
     this.buildDwarfs(lv);
-    this.buildLarge(lss, base);
+    this.buildImpostors(lv, gx, cl, lss);
+    this.buildLarge(lss, base, cl);
+    if (cl) this.buildIcm(cl);
     this.buildScale();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
     for (const o of this.objs) o.lw = (o.el.querySelector('span').offsetWidth || o.name.length * 7) + 24;
@@ -455,15 +472,138 @@ export class CosmosView {
     for (const D of top) if (!D.slot) { const S = this.dwSlots.find(s => !s.d); if (S) this.assignDwarf(S, D); }
     for (const S of this.dwSlots) {
       const D = S.d, a = D ? Math.min(1, Math.max(0, (D.pr - 5) / 20)) : 0;
-      S.box.visible = a > 0.01; S.pts.visible = D && D.pr > 30;
+      // den Körper zeichnet die 3D-Scheibe (js/galimp.js); hier nur die aufgelösten Einzelsterne aus der Nähe
+      S.box.visible = !this.imp && a > 0.01; S.pts.visible = D && D.pr > 30;
       if (S.box.visible) { S.mat.uniforms.uOp.value = a * gA; S.mat.uniforms.uCam.value.copy(cam.position).applyMatrix4(S.inv); }
       if (S.pts.visible) S.smat.uniforms.uOpacity.value = Math.min(1, (D.pr - 30) / 120) * gA * Math.min(1, 0.4 + Math.sqrt(D.f));
     }
     for (const D of this.dwarfs) {
-      const a = D.slot ? Math.min(1, Math.max(0, (D.pr - 5) / 20)) : 0;
+      const a = D.slot && !this.imp ? Math.min(1, Math.max(0, (D.pr - 5) / 20)) : 0;
       if (D.a !== a) { D.a = a; const k = 1 - 0.95 * a; for (let j = 0; j < 3; j++) ca.array[D.idx * 3 + j] = this.galCol0[D.idx * 3 + j] * k; dirty = true; }
     }
     return dirty;
+  }
+  // ---------- Alle Galaxien als 3D-Scheiben (js/galimp.js) ----------
+  // Nahe Galaxien (LVDB) mit Strukturdaten aus RC3, UNGC und LVDB (data/cosmos/galx.json); die 2MRS-Galaxien kommen in
+  // loadLss dazu, die Haufenmitglieder unter der 2MRS-Grenze werden hier nachgebildet bzw. aus VCC und FDS übernommen.
+  buildImpostors(lv, gx, cl, lss) {
+    const small = Math.min(innerWidth, innerHeight) < 600;
+    const synth = cl ? this.synthMembers(cl, small ? 12000 : 40000) : [];
+    this.imp = new GalaxyImpostors(this.scene, lv.gal.length + (lss ? lss.n : 0) + synth.length, small);
+    const G = (gx && gx.g) || {}, arad = new Float32Array(lv.gal.length);
+    for (const g of lv.gal) {
+      const x = G[g.k]; if (!x) continue;
+      const [T, bar, R, ba, pa, dw, sf, burst, mb] = x, o = this.byId.get(g.k), M = o && o.model;
+      const q = { key: g.k, c: g.p, R, T, bar: bar < 0 ? null : bar, ba, pa, dw, sf, burst, mb, re: dw === 'sph' && g.rh ? g.rh : null };
+      if (M) { const e = M.box.matrix.elements; q.u = [e[0], e[1], e[2]]; q.v = [e[4], e[5], e[6]]; }   // dieselbe Lage wie das Texturmodell
+      const p = galaxyParams(q, SUN, galVec, eqOf), i = this.imp.add(p);
+      if (M) M.imp = i;
+      arad[this.galIdx.get(g.k)] = visR(p);
+      if (o) { o.gx = x; if (!M) { o.r = R; o.view = Math.max(R * 1.6, 0.05); } }
+    }
+    // Leuchtpunkte treten zurück, sobald die Scheibe einige Pixel groß ist (Shader: IMP)
+    this.gals.geometry.setAttribute('arad', new THREE.Float32BufferAttribute(arad, 1));
+    for (const p of synth) this.imp.add(p);
+    this.imp.done(); this.impLss = this.imp.count;
+  }
+  // Haufenmitglieder unterhalb der 2MRS-Grenze (K = 11,75), nachgebildet: Anzahl nach Lin, Mohr & Stanford 2004
+  // (N(M_K < −21, r < r500) ≈ 36 (M500/10¹⁴ M☉)^0,87, bis 1,2 r200 × 1,5), Leuchtkraftfunktion nach Schechter
+  // (M*_K = −24,0, α = −1,1; Lin et al. 2004) bis M_K = −19,5, räumlich NFW-verteilt (c = 3), Anteil früher Typen nach
+  // Abstand vom Zentrum (Morphologie-Dichte-Beziehung, Dressler 1980). Virgo und Fornax: katalogisierte Mitglieder (VCC, FDS).
+  synthMembers(cl, cap) {
+    const out = [], Ms = -24.0, al = -1.1, Mmin = -19.5;
+    const phi = M => Math.pow(10, 0.4 * (al + 1) * (Ms - M)) * Math.exp(-Math.pow(10, 0.4 * (Ms - M)));
+    const integ = (a, b) => { let s = 0; for (let M = a; M < b; M += 0.05) s += phi(M + 0.025) * 0.05; return s; };
+    const ref = integ(-27, -21);
+    let budget = cap;
+    for (const c of cl.cl.slice().sort((a, b) => b.m5 - a.m5)) {
+      if (CAT_CL[c.id]) continue;
+      const lim = Math.max(c.mlim, -26); if (lim >= Mmin) continue;
+      const N = Math.min(1500, Math.round(36 * Math.pow(c.m5, 0.87) * 1.5 * integ(lim, Mmin) / ref)); if (N <= 0) continue;
+      const R = rng(seedOf(c.id)), r200 = 1.52 * c.r5, cdf = [];
+      let acc = 0; for (let M = lim; M < Mmin; M += 0.05) { acc += phi(M + 0.025); cdf.push([M + 0.025, acc]); }
+      for (let i = 0; i < N && budget > 0; i++, budget--) {
+        const x = R() * acc; let k = 0; while (k < cdf.length - 1 && cdf[k][1] < x) k++; const M = cdf[k][0] + (R() - 0.5) * 0.05;
+        // Radius aus der NFW-Dichte (Verwerfungsverfahren über r³-gleichverteilte Vorschläge), Richtung isotrop
+        let r = 0.02; for (let t = 0; t < 200; t++) { r = Math.max(0.02, Math.pow(R(), 1 / 3) * 1.2); const y = 3 * r; if (R() < 1 / (y * (1 + y) * (1 + y)) * 0.06 / 0.0459) break; }
+        const ct = R() * 2 - 1, st = Math.sqrt(1 - ct * ct), ph = R() * 2 * Math.PI, rr = r * r200;
+        out.push(this.memberParams('s' + c.id + i, [c.p[0] + rr * st * Math.cos(ph), c.p[1] + rr * st * Math.sin(ph), c.p[2] + rr * ct], M, r, R));
+      }
+    }
+    // Virgo (VCC, Binggeli et al. 1985): Himmelslage, Typ und Helligkeit gemessen; Tiefe 16,5 ± 0,6 Mpc (Mei et al. 2007)
+    const R2 = rng(1985), gauss = () => Math.sqrt(-2 * Math.log(R2() + 1e-12)) * Math.cos(2 * Math.PI * R2());
+    const at = (ra, dec, d) => { const g = galVec(ra, dec); return [SUN[0] + g[0] * d, SUN[1] + g[1] * d, SUN[2] + g[2] * d]; };
+    for (const [ra, dec, t, bt] of cl.vcc || []) out.push(this.vccParams('v' + ra + dec, at(ra, dec, 16500 + gauss() * 600), t, bt - 31.09, R2));
+    // Fornax (FDS, Venhola et al. 2018): Form, Lagewinkel, Halblichtradius und Helligkeit gemessen; Tiefe 20,0 ± 0,5 Mpc
+    for (const [ra, dec, pa, ar, re, rm] of cl.fds || []) {
+      const reK = re * 20000 / 206265, mu = rm + 2.5 * Math.log10(2 * Math.PI * re * re);
+      out.push(galaxyParams({ key: 'f' + ra + dec, c: at(ra, dec, 20000 + gauss() * 500), R: reK * 2.5, re: reK, T: -5, ba: ar, pa: pa + 90, dw: 'sph', grp: 2,
+        mb: Math.max(0.03, Math.min(0.8, Math.pow(10, -0.4 * (mu - 24) * 0.6))) }, SUN, galVec, eqOf));
+    }
+    return out;
+  }
+  // Größen aus Größe-Leuchtkraft-Beziehungen: Elliptische R_e ≈ 4 kpc · (L_K/L*)^0,65 (Shen et al. 2003),
+  // Zwergelliptische R_e ≈ 0,8 kpc · 10^(−0,04 (M_B + 16)) (Janz & Lisker 2008), Spiralen R25 ≈ 13 kpc · (L/L*)^0,35
+  memberParams(key, pos, MK, rN, R) {
+    const L = Math.pow(10, -0.4 * (MK + 24)), early = R() < Math.max(0.35, 0.85 - 0.45 * Math.min(1, rN));
+    const q = { key, c: pos, grp: 2, mb: 0.35 + 0.5 * R() };
+    if (early && MK > -21.5) Object.assign(q, { T: -5, dw: 'sph', re: 0.8 * Math.pow(10, -0.04 * (MK + 3 + 16)), mb: 0.12 + 0.25 * R() });
+    else if (early) { const T = MK < -23.5 && R() < 0.5 ? -5 : -3 + Math.round(R() * 3); Object.assign(q, T <= -4 ? { T, re: 4 * Math.pow(L, 0.65) } : { T, R: 13 * Math.pow(L, 0.35) }); }
+    else Object.assign(q, { T: MK > -21 ? 9 + Math.round(R()) : 1 + Math.floor(R() * 8), R: 13 * Math.pow(L, 0.35) });
+    if (q.re) q.R = q.re * 2.5;
+    if (q.T >= 9) q.dw = 'irr';
+    return galaxyParams(q, SUN, galVec, eqOf);
+  }
+  vccParams(key, pos, t, MB, R) {
+    const s = t.replace(/[?:]/g, ''), m = s.match(/^d?E(\d)/), n = s.match(/BCD|dS0|SB0|S0|Sab|Sbc|Scd|Sa|Sb|Sc|Sd|Sm|Im|E/);
+    const q = { key, c: pos, grp: 2, ba: m ? 1 - +m[1] / 10 : null };
+    if (/^d[ES]/.test(s) || !n) Object.assign(q, { T: -5, dw: 'sph', re: 0.8 * Math.pow(10, -0.04 * (MB + 16)), mb: 0.15 + 0.25 * R() });
+    else {
+      const T = { E: -5, S0: -2, SB0: -2, dS0: -2, Sa: 1, Sab: 2, Sb: 3, Sbc: 4, Sc: 5, Scd: 6, Sd: 7, Sm: 9, Im: 10, BCD: 10 }[n[0]];
+      Object.assign(q, { T, bar: /SB/.test(s) ? 1 : null, dw: n[0] === 'BCD' ? 'bcd' : T >= 9 ? 'irr' : null, mb: 0.5 + 0.4 * R() });
+      if (T <= -4) q.re = 4 * Math.pow(Math.pow(10, -0.4 * (MB - 4 + 24)), 0.65); else q.R = 13 * Math.pow(Math.pow(10, -0.4 * (MB - 3 + 24)), 0.35);
+    }
+    if (q.re) q.R = q.re * 2.5;
+    q.R = Math.max(0.3, q.R);
+    return galaxyParams(q, SUN, galVec, eqOf);
+  }
+  // Heißes Haufengas (Röntgenlicht, Falschfarbe): β-Modell (β = 2/3, Kernradius 0,2 r500), Helligkeit nach L500 / r500² (MCXC)
+  buildIcm(cl) {
+    const n = cl.cl.length, g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const C = new Float32Array(n * 3), P = new Float32Array(n * 2);
+    cl.cl.forEach((c, i) => { C.set(c.p, i * 3); P[i * 2] = c.r5 * 0.2; P[i * 2 + 1] = Math.min(2.2, 0.9 * Math.pow(c.l5 / (c.r5 * c.r5 / 1e6), 0.5)); });
+    g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 2)); g.instanceCount = n;
+    this.icmMat = new THREE.ShaderMaterial({
+      uniforms: { uOp: { value: 1 }, uInvVP: { value: new THREE.Matrix4() }, uKpx: { value: 500 } },
+      vertexShader: `attribute vec3 iC; attribute vec2 iP; uniform mat4 uInvVP; uniform float uKpx; varying vec3 vW, vC; varying vec2 vP;
+        void main(){ vC = iC; float ext = iP.x * 9.0, dist = length(iC - cameraPosition);
+          // unter ~2 px Kernradius als Punkt zu schwach: ausblenden
+          vP = vec2(iP.x, iP.y * clamp((iP.x / dist * uKpx - 1.0) / 3.0, 0.0, 1.0));
+          if (vP.y < 1e-3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          if (dist < ext * 1.05) { gl_Position = vec4(position.xy, 0.0, 1.0); vec4 w = uInvVP * vec4(position.xy, 0.5, 1.0); vW = w.xyz / w.w; return; }
+          vec3 f = (iC - cameraPosition) / dist, up = abs(f.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), rt = normalize(cross(f, up)), u2 = cross(rt, f);
+          float s = ext * dist / sqrt(dist * dist - ext * ext); vW = iC + (rt * position.x + u2 * position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      // Emission ∝ n² ∝ (1 + r²/rc²)^−2, entlang des Sehstrahls exakt integriert, auf die zentrale Flächenhelligkeit normiert
+      fragmentShader: `uniform float uOp; varying vec3 vW, vC; varying vec2 vP;
+        float F(float x, float A){ return x / (2.0 * A * (A + x * x)) + atan(x / sqrt(A)) / (2.0 * A * sqrt(A)); }
+        void main(){ vec3 o = (cameraPosition - vC) / vP.x, d = normalize(vW - cameraPosition);
+          float t0 = dot(o, d), c2 = max(dot(o, o) - t0 * t0, 0.0), A = 1.0 + c2;
+          // von innen gesehen etwas zurückgenommen, damit das Gas die Galaxien nicht überdeckt
+          float inside = 0.55 + 0.45 * smoothstep(1.0, 3.0, length(o));
+          float I = (F(1e4, A) - F(t0, A)) / 1.5707963 * vP.y * uOp * inside;
+          gl_FragColor = vec4(vec3(0.44, 0.4, 1.0) * (1.0 - exp(-I * 0.45)), 0.0); }`,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.icm = new THREE.Mesh(g, this.icmMat); this.icm.frustumCulled = false; this.icm.renderOrder = -1; this.scene.add(this.icm);
+    // Alle Röntgenhaufen als wählbare Objekte; die bekannten stehen schon in CLUSTERS
+    for (const c of cl.cl) {
+      const k = CAT_ID[c.id]; if (k) continue;
+      const nm = /^A\d/.test(c.n) ? 'Abell ' + c.n.slice(1).replace(/^0+/, '') : /^RXC/.test(c.n) || !c.n ? 'RXC ' + c.id : c.n;
+      const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 5, parent: 'web', color: COL.cluster,
+        labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: c.z * 299792.458, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
+      o.wiki = /^A\d/.test(c.n) ? o.name : null;
+    }
   }
   // ---------- Nachbarschaft: LVDB ----------
   buildLocal(lv) {
@@ -480,7 +620,7 @@ export class CosmosView {
       this.add({ id: g.k, name: g.n, kind: 'gal', gal: g, pos: g.p, r: D / 2, view: Math.max(D * 1.1, 4), parent, prio: 40 + (g.m || 5) * 4 + (g.w ? 8 : 0),
         labR: g.k === 'm_031' ? 600 : big ? 380 : mid ? 90 : g.w ? 60 : 22, color: COL.gal, up: 'gal', pick: true });
     }
-    this.galMat = glowMaterial({ minPx: 3, maxPx: 900, gain: 1, floor: 0.9 }); this.mats.push(this.galMat);
+    this.galMat = glowMaterial({ minPx: 3, maxPx: 900, gain: 1, floor: 0.9, imp: true }); this.mats.push(this.galMat);
     this.gals = points(pos, size, col, this.galMat); this.scene.add(this.gals); this.galCol0 = Float32Array.from(col);
     // Kugelsternhaufen (Harris 2010 und Ergänzungen, über die LVDB)
     const gp = [], gs = [], gcl = [];
@@ -510,11 +650,14 @@ export class CosmosView {
     this.add({ id: 'lv', name: 'Lokales Volumen', kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg' });
   }
   // ---------- Großräumige Struktur ----------
-  buildLarge(lss, base) {
+  buildLarge(lss, base, cl) {
     const refined = lss && lss.clusters ? lss.clusters : {};
+    // Haufenmitte aus dem Röntgenkatalog (MCXC), Mitglieder dort im Ortsraum; Virgo und Fornax in gemessener Entfernung
+    const mc = {}; if (cl) for (const c of cl.cl) if (CAT_ID[c.id]) mc[CAT_ID[c.id]] = c;
     for (const c of CLUSTERS) {
-      const rv = refined[c.id] ? refined[c.id].v : c.v, w = worldV(c.ra, c.dec, rv);
-      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, vFrame: w.v, dz: w.d, n2: refined[c.id] ? refined[c.id].n : 0 } });
+      const rv = refined[c.id] ? refined[c.id].v : c.v, w = worldV(c.ra, c.dec, rv), X = mc[c.id];
+      if (X) w.p = X.p.slice();
+      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, vFrame: w.v, dz: X ? dist3(X.p, SUN) : w.d, n2: X ? X.n2 : refined[c.id] ? refined[c.id].n : 0, mcxc: X, real: !!X } });
       o.ring = fatLine(circlePts(o.pos, c.ring, SG_N.toArray(), 96), LINE, 1, 0.38); this.rings.add(o.ring);
     }
     const virgo = this.byId.get('virgo'), norma = this.byId.get('norma');
@@ -544,6 +687,7 @@ export class CosmosView {
     try {
       const buf = await fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
       const n = meta.n, q = new Int16Array(buf, 0, n * 3), k = new Uint8Array(buf, n * 6, n), s = meta.unit;
+      const XS = meta.ext || 0, ex = XS >= 6 && buf.byteLength >= n * (7 + XS) ? new Uint8Array(buf, n * 7, n * XS) : null, arad = new Float32Array(n);
       const pos = new Float32Array(n * 3), size = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color();
       for (let i = 0; i < n; i++) {
         pos[i * 3] = q[i * 3] * s + SUN[0]; pos[i * 3 + 1] = q[i * 3 + 1] * s + SUN[1]; pos[i * 3 + 2] = q[i * 3 + 2] * s + SUN[2];
@@ -551,10 +695,19 @@ export class CosmosView {
         size[i] = 120 + 260 * L;
         cc.copy(C_LSS0).lerp(C_INK, L * 0.55); if (L > 0.8) cc.lerp(C_AMB, (L - 0.8) / 0.2 * 0.85); const b = 0.45 + 0.45 * L;   // türkis → hell, die leuchtstärksten bernstein
         col[i * 3] = cc.r * b; col[i * 3 + 1] = cc.g * b; col[i * 3 + 2] = cc.b * b;
+        // Struktur für die 3D-Scheibe: T-Typ, Balken, Achsenverhältnis, Radius, Flächenhelligkeit (2MRS, s. tools/cosmos_lss.py)
+        if (ex && this.imp) {
+          const j = i * XS, bf = ex[j + 1] & 3, pa = ex[j + 5];
+          const p = galaxyParams({ key: 'm' + i, c: [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], T: (ex[j] << 24) >> 24, bar: [null, 0.5, 1, 0][bf],
+            ba: ex[j + 2] / 255, R: Math.pow(10, ex[j + 3] / 85 - 0.3), mb: ex[j + 4] / 100, pa: pa === 255 ? null : pa / 254 * 180, grp: 1 }, SUN, galVec, eqOf);
+          this.imp.add(p); arad[i] = visR(p);
+        }
       }
+      if (ex && this.imp) this.imp.done(this.impLss);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('asize', new THREE.BufferAttribute(size, 1)); g.setAttribute('acol', new THREE.BufferAttribute(col, 3));
-      this.lssMat = glowMaterial({ minPx: 1.4, maxPx: 10, gain: 1, floor: 0.55 }); this.mats.push(this.lssMat);
+      g.setAttribute('arad', new THREE.BufferAttribute(arad, 1));
+      this.lssMat = glowMaterial({ minPx: 1.4, maxPx: 10, gain: 1, floor: 0.55, imp: true }); this.mats.push(this.lssMat);
       this.lssPts = new THREE.Points(g, this.lssMat); this.lssPts.frustumCulled = false; this.scene.add(this.lssPts);
     } catch (e) { console.warn('2MRS nicht geladen', e); }
   }
@@ -662,10 +815,14 @@ export class CosmosView {
         M.box.visible = a > 0.01;
         if (M.box.visible) { M.mat.uniforms.uOp.value = a * gA; M.mat.uniforms.uCam.value.copy(cam.position).applyMatrix4(M.inv); }
         if (M.a !== a) { M.a = a; const k = 1 - 0.95 * a; for (let j = 0; j < 3; j++) ca.array[M.idx * 3 + j] = this.galCol0[M.idx * 3 + j] * k; dirty = true; }
+        // die prozedurale Scheibe macht dem Texturmodell Platz, sobald es geladen ist
+        if (this.imp && M.imp != null) this.imp.setFade(M.imp, M.mat.uniforms.uHasDisc.value || !M.tex ? 1 - a : 1);
       }
       if (this.updateDwarfs(cam, kPx, gA, ca)) dirty = true;
       if (dirty) ca.needsUpdate = true;
     }
+    if (this.imp) this.imp.update(cam, kPx, this.opts.galaxies ? gA : 0, this.opts.web ? 1 : 0, this.opts.web ? 1 : 0);
+    if (this.icm) { this.icm.visible = this.opts.xray; this.icmMat.uniforms.uKpx.value = kPx; this.icmMat.uniforms.uInvVP.value.copy(this.imp ? this.imp.mat.uniforms.uInvVP.value : cam.matrixWorld.clone().multiply(cam.projectionMatrixInverse)); }
     this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;

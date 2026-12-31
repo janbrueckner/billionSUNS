@@ -12,13 +12,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.26.2';
+export const APP_VERSION = '1.27.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -1148,9 +1148,11 @@ function renderCosInfo(o) {
   if (o.cl) {
     const z = o.cl.vFrame / M.C;
     facts.push(['Rotverschiebung', 'z = ' + fmtNum(z, 4)], ['Fluchtgeschw.', fmtNum(o.cl.vFrame, 0) + ' km/s']);
-    if (o.cl.dMeas) facts.push(['Lage im Modell', both(o.cl.dz) + ' (Rotverschiebung)']);
+    if (o.cl.dMeas && !o.cl.real) facts.push(['Lage im Modell', both(o.cl.dz) + ' (Rotverschiebung)']);
     facts.push(['Licht unterwegs', fmtNum(M.lookback(z) * 1000, 0) + ' Mio. Jahre']);
-    if (o.cl.n2) facts.push(['2MRS-Galaxien im Kern', fmtNum(o.cl.n2, 0)]);
+    const X = o.cl.mcxc;
+    if (X) facts.push(['Masse (M500)', '≈ ' + solarMass(14 + Math.log10(X.m5)) + ' M☉'], ['Radius r500', '≈ ' + M.lyText(X.r5)], ['Röntgenleuchtkraft', fmtNum(X.l5, X.l5 < 1 ? 2 : 1) + ' × 10⁴⁴ erg/s'], ['Geschw.-Streuung', '≈ ' + fmtNum(X.sig, 0) + ' km/s (aus der Masse)']);
+    if (o.cl.n2) facts.push(['2MRS-Galaxien im Haufen', fmtNum(o.cl.n2, 0)]);
   }
   if (o.kind === 'scl' && !o.cl) facts.push(['Ausdehnung', '≈ ' + M.lyText(o.r * 2)]);
   if (o.kind === 'web') facts.push(['Galaxien', o.n ? fmtNum(o.n, 0) : 'noch nicht geladen'], ['Reichweite', '≈ ' + M.lyText(o.r)]);
@@ -1159,10 +1161,15 @@ function renderCosInfo(o) {
   const wiki = o.wiki || (g && g.w) || (o.kind === 'gc' ? o.name : o.kind === 'arm' ? (o.id === 'arm:local' ? 'Orionarm' : 'Spiralarm') : o.kind === 'mw' ? 'Milchstraße' : o.kind === 'sun' ? 'Sonne' : o.kind === 'bh' ? 'Sagittarius A*' : o.kind === 'web' ? 'Filament (Kosmologie)' : g ? g.n : null);
   const dso = cosDso(o);
   const type = g ? galType(g) + (g.h === 'mw' ? ' · Begleiter der Milchstraße' : g.h === 'm_031' ? ' · Begleiter von Andromeda' : '') : COS_KIND[o.kind] || '';
-  const src = o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“).'
+  const src = o.cl && o.cl.mcxc ? 'Haufen: Röntgenkatalog MCXC (Piffaretti et al. 2011): Lage, Masse, Radius, Leuchtkraft; das violette Leuchten zeigt das heiße Gas als β-Modell (Falschfarbe). Galaxien: 2MASS Redshift Survey (Huchra et al. 2012), die Mitglieder aus dem Rotverschiebungsraum in den Haufen zurückgesetzt (Tiefe nach NFW-Profil, nachgebildet). '
+      + (o.id === 'virgo' ? 'Dazu 1137 Mitglieder des Virgo Cluster Catalog (Binggeli et al. 1985) mit gemessenem Typ und Helligkeit; Entfernung 16,5 Mpc (Mei et al. 2007), Tiefe nachgebildet.'
+        : o.id === 'fornax' ? 'Dazu 564 Zwerggalaxien der Fornax Deep Survey (Venhola et al. 2018) mit gemessener Form, Größe und Helligkeit; Entfernung 20,0 Mpc (Blakeslee et al. 2009), Tiefe nachgebildet.'
+        : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet: Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion, Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
+    : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“). In den Röntgenhaufen (MCXC) sind die Mitglieder in den Ortsraum zurückgesetzt. Jede Galaxie ist eine 3D-Scheibe nach Typ, Größe (K-Band) und Achsenverhältnis; wo der Typ fehlt (41 %), ist er statistisch ergänzt.'
     : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'
     : o.model ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Form, Größe (D25), Achsenverhältnis und Ausrichtung am Himmel aus dem RC3-Katalog (de Vaucouleurs et al. 1991), Aufbau nach dem Hubble-Typ' + (o.id === 'lmc' ? ', Neigung van der Marel & Cioni 2001' : o.id === 'm_031' ? ', Neigung Corbelli et al. 2010' : o.id === 'm_033' ? ', Neigung Corbelli & Schneider 1997' : '') + '. Von der Erde aus gesehen wie am Himmel ausgerichtet.'
+    : o.gx ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Typ, Größe, Achsenverhältnis, Sternentstehung (Hα, UV) aus dem Updated Nearby Galaxy Catalog (Karachentsev et al. 2013) und der LVDB; Lage einzelner Sternentstehungsgebiete, Arme und Balken nachgebildet' + (o.gx[4] == null ? ', ebenso die Ausrichtung am Himmel' : '') + '.'
     : 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025); Größen aus Wikipedia-Winkelmaßen. Leuchtflecke zeigen die ungefähre Ausdehnung.';
   $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="Am Himmel zeigen">Himmel</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +

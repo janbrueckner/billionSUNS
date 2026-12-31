@@ -23,10 +23,21 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   60 große Galaxien (Magellansche Wolken, Andromeda, M33, M51, M81, Sombrero, NGC 4631 …) als eigene 3D-Modelle: selbst berechnete
   Scheibentexturen (Licht, HII-Gebiete, Staub; `tools/galaxy_tex.mjs` + `tools/galaxy_tex.py` → `data/cosmos/gal/`), im Shader als
   Volumen mit Staubabsorption und analytischem Bulge gerendert; Form, D25, Achsenverhältnis und Positionswinkel aus RC3
-  (`tools/cosmos_galmod.py` → `data/cosmos/galmod.json`), keine Fremdbilder. Rund 600 Zwerggalaxien als Ellipsoide nach
-  Halblichtradius, Elliptizität, Lagewinkel und M_V aus der LVDB, aus der Nähe in einzelne Sterne aufgelöst;
-  kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
-  Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
+  (`tools/cosmos_galmod.py` → `data/cosmos/galmod.json`), keine Fremdbilder.
+  **Alle übrigen Galaxien als prozedurale 3D-Scheiben** (`js/galimp.js`, instanziert, ein Zeichenaufruf): Sehstrahl durch eine dicke
+  Schicht alter Sterne mit Staub und eine dünne Schicht junger Sterne (Spiralarme, Balken, HII-Gebiete, Sternentstehungsausbrüche),
+  Bulge bzw. Elliptische als analytisch integrierte Gaußsumme. Parameter: nahe Galaxien aus RC3, Updated Nearby Galaxy Catalog
+  (Karachentsev et al. 2013: Typ, Holmberg-Durchmesser, Achsenverhältnis, Flächenhelligkeit, Hα/FUV) und LVDB
+  (`tools/cosmos_galx.py` → `data/cosmos/galx.json`); die 43 000 2MRS-Galaxien mit Typ, Achsenverhältnis und K-Ausdehnung aus 2MRS
+  und Lagewinkel aus dem 2MASS Extended Source Catalog. Nachgebildet (nicht gemessen): Lage der Arme und HII-Gebiete, Balkenphase,
+  fehlende Typen (statistisch) und fehlende Lagewinkel. Aus der Nähe lösen sich Zwerge der LVDB in einzelne Sterne auf.
+  **Galaxienhaufen**: alle 497 Röntgenhaufen des MCXC (Piffaretti et al. 2011) bis z = 0,08 mit Masse, Radius und Leuchtkraft;
+  heißes Gas als β-Modell (Falschfarbe, abschaltbar); 2MRS-Mitglieder aus dem Rotverschiebungs- in den Ortsraum gesetzt (NFW-Tiefe);
+  Virgo mit 1137 Mitgliedern des VCC (Binggeli et al. 1985), Fornax mit 564 Zwergen der Fornax Deep Survey (Venhola et al. 2018);
+  in den übrigen Haufen lichtschwache Mitglieder nach Lin et al. 2004 (Anzahl), Schechter-Funktion und Morphologie-Dichte-Beziehung
+  nachgebildet. Kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
+  Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py`, `tools/cosmos_galx.py` und `tools/cosmos_lss.py`
+  (Kataloge von VizieR: J/ApJS/199/26, J/AJ/145/101, VII/155, VII/233, J/A+A/534/A109, J/AJ/90/1681, J/A+A/620/A165).
 - **Monde und Kleinkörper**: Karten von Mimas, Tethys, Dione, Rhea, Iapetus (Cassini), Miranda, Ariel, Umbriel, Titania, Oberon,
   Triton (Voyager 2) und Charon (New Horizons), gemeinfrei über CDS-HiPS; nie fotografierte Gebiete ergänzt (`tools/moon_maps.py`).
   Phobos, Deimos, Amalthea, Hyperion, Proteus, Haumea, Arrokoth, ʻOumuamua u. a. als nachgebildete Körper mit gemessenen Achsen,
@@ -64,4 +75,4 @@ Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge aus
 [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (Mattias Westlund, weiterentwickelt im Repository peastman/sso,
 [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/)),
 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) und [VCSL](https://github.com/sgossner/VCSL) (Versilian Studios, CC0).
-Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012, über VizieR), Planck PR3 CMB (ESA/Planck, über CDS HiPS), bestätigte Exoplaneten aus dem NASA Exoplanet Archive (Tabelle pscomppars, Stand 30.12.2026, `tools/cosmos_exo.py`).
+Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012), UNGC (Karachentsev et al. 2013), RC3 (de Vaucouleurs et al. 1991), 2MASS XSC (Skrutskie et al. 2006), MCXC (Piffaretti et al. 2011), VCC (Binggeli et al. 1985), FDS (Venhola et al. 2018), alle über VizieR, Planck PR3 CMB (ESA/Planck, über CDS HiPS), bestätigte Exoplaneten aus dem NASA Exoplanet Archive (Tabelle pscomppars, Stand 30.12.2026, `tools/cosmos_exo.py`).
