@@ -33,7 +33,7 @@ CELLO = [(70, 'vc_wist', 46, 0, 12.4, -1, -27.5, -.15), (88, 'vc_mel', 56, 0, 5.
 SPUR = dict(
     hauch=dict(z='feltpad', lu=-31, h1=.45, h2=.5, hp=60, kv=[(0, .3), (30, .8), (STUMM, .9), (STUMM + 20, .4), (ANTWORT, .5), (300, 1), (HEIM, .8), (ENDE, .5)],
                lp=[(0, 700), (GLOCKE, 1100), (STUMM, 500), (ANTWORT + 20, 1500), (ENDE, 700)]),
-    glocke=dict(z='metall', lu=-30, pan=.18, h1=.5, h2=.7, hp=200, eq=[('shelf_hi', 3500, -7)], echo=(1.5, .5)),
+    glocke=dict(z='metall', lu=-34.5, pan=.18, h1=.5, h2=.7, hp=200, eq=[('shelf_hi', 3500, -7)], echo=(1.5, .5)),
     rauch=dict(z='vc_tasto', art='streich', lu=-32.5, pan=-.3, h1=.45, h2=.5, dunkel=1300, hell=4200,
                kv=[(30, 0), (46, .55), (62, .3), (82, .6), (GLOCKE, .5), (190, .75), (STUMM, .35), (250, .7), (ANTWORT, .5), (310, .8), (HEIM, .6), (ENDE - 6, 0)]),
     rauch2=dict(z='vc_tasto', art='streich', lu=-33.5, pan=.3, h1=.45, h2=.5, dunkel=1300, hell=4200,
@@ -42,7 +42,7 @@ SPUR = dict(
               kv=[(GLOCKE - 2, 0), (GLOCKE + 14, .6), (STUMM - 8, .8), (STUMM + 6, 0), (ANTWORT + 14, 0), (ANTWORT + 36, .7), (350, .95), (HEIM + 20, 0)]),
     ferne=dict(z='css', art='streich', lu=-33.5, pan=-.05, h1=.5, h2=.6, dunkel=1300, hell=4200,
                kv=[(ANTWORT, 0), (ANTWORT + 20, .5), (350, .9), (HEIM, .6), (ENDE - 10, 0)]),
-    mech=dict(z='tap', lu=-40, pan=-.5, h1=.4, h2=.35, hp=260, echo=(.75, .35)),
+    mech=dict(z='tap', lu=-38, pan=-.5, h1=.4, h2=.35, hp=260, echo=(.75, .35)),
     mech2=dict(z='knock', lu=-36, pan=.45, h1=.35, h2=.5, lp=[(0, 700), (ENDE, 700)]),
     glas=dict(z='glas', lu=-40, pan=-.35, h1=.4, h2=.85, lp=[(0, 3600), (ENDE, 3600)], echo=(1.25, .55)))
 # Rufe (Schlag): unregelmäßig, vor der Stille immer seltener; Antworten ab ANTWORT
@@ -123,5 +123,5 @@ def extra(n, spb):
     b = np.zeros((n, 2), np.float32)
     for t, q in ((0, .05), (CELLO_AB, .06), (GLOCKE, .07), (STUMM, .12), (ANTWORT, .10), (336, .07)):
         setzen(b, schlag(60, 49 if t >= ANTWORT else 36.7, 8), t * spb, q)
-    return dict(RUF=(ruf * .030, .3, .8), ANTWORT=(antw * .030, .3, .8), GRUND=(g * k1[:, None] * .02 + h * k2[:, None] * .02, 0, 0),
-                LUFT=(luft * .014, .2, .2), SCHLAG=(b, .15, .5))
+    return dict(RUF=(ruf * .062, .3, .8), ANTWORT=(antw * .062, .3, .8), GRUND=(g * k1[:, None] * .02 + h * k2[:, None] * .02, 0, 0),
+                LUFT=(luft * .045, .2, .2), SCHLAG=(b, .15, .5))

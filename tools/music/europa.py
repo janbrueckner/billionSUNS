@@ -172,4 +172,4 @@ def extra(n, spb):
     b = np.zeros((n, 2), np.float32)
     for x, q, f in ((0, .05, 38.9), (BLAU, .10, 30.9), (SONNE, .17, 38.9), (368, .09, 38.9)):
         setzen(b, schlag(62, f, 8), x * spb, q)
-    return dict(EIS=(e * .045, .3, .9), GRUND=((g * k[:, None] + h * kh[:, None]) * .018, 0, 0), WIND=(w * .012, .2, .3), SCHLAG=(b, .15, .5))
+    return dict(EIS=(e * .15, .3, .9), GRUND=((g * k[:, None] + h * kh[:, None]) * .018, 0, 0), WIND=(w * .035, .2, .3), SCHLAG=(b, .15, .5))

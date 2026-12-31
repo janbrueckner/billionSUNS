@@ -35,11 +35,12 @@ CELLO = [(A2 + 16.5, 'vc_wist', 64, 5.4, 9.0, 0, -30, .22),                     
          (WEITE + .3, 'vc_awe', 70, 0, 7.4, 1, -26.5, .2), (WEITE + 12.4, 'vc_wist', 73, 5.9, 11.2, 1, -27, .2), (WEITE + 24, 'vc_awe', 77, 6, 11.4, 1, -28, .2),
          (WEITE + 32.3, 'vc_mel', 70, .6, 7.4, 1, -26, .2), (WEITE + 44.4, 'vc_mel', 68, .4, 6.6, 1, -26, .2), (WEITE + 56, 'vc_wist', 73, 0, 5.7, 1, -26.5, .2), (WEITE + 68, 'vc_mel', 73, 1.4, 8, 1, -28.5, .2),
          (ZURUECK + 32, 'vc_awe', 49, 0, 5, 1, -29.5, .2), (SCHLUSS + 1, 'vc_mel', 53, 0, 6.8, 1, -28.5, .2)]
+CELLO = [(*c[:6], c[6] + 3, c[7]) for c in CELLO]          # zweite Stimme, soll neben dem Klavier bestehen
 SPUR = dict(
-    nah=dict(z='upclose', lu=-24.5, pan=-.06, h1=.22, h2=.1, hp=38, eq=[('shelf_hi', 5000, -2)]),
+    nah=dict(z='upclose', lu=-25.5, pan=-.06, h1=.22, h2=.1, hp=38, eq=[('peak', 260, -2.5, .8), ('shelf_hi', 2500, 2)]),
     raum=dict(z='felt', lu=-31, pan=.05, h1=.4, h2=.35, hp=70),
     gitarre=dict(z='gitarre', lu=-31, pan=.32, h1=.35, h2=.25, hp=90, eq=[('shelf_hi', 4500, -3)],
-                 kv=[(A2 - 2, .8), (MOLL, .8), (ES, 1.3), (WEITE, 1), (ZURUECK, .9), (ENDE, .9)]),
+                 kv=[(A2 - 2, 1.3), (MOLL, 1.3), (ES - 6, .7), (WEITE - 6, .62), (WEITE + 24, 1.4), (ZURUECK, 1.4), (ENDE, 1.1)]),
     oben=dict(z='hviolin', art='streich', lu=-38, pan=-.3, h1=.5, h2=.6, dunkel=2600, hell=6000,
               kv=[(ES - 2, 0), (ES + 10, .7), (ES + 34, .8), (WEITE + 2, 0), (SCHLUSS - 2, 0), (SCHLUSS + 8, .55), (ENDE - 4, 0)]),
     warm=dict(z='csl', art='streich', lu=-33.5, pan=-.2, h1=.4, h2=.25, dunkel=900, hell=3000,
