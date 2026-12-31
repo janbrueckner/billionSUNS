@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { procBody } from './bodies.js';
 export { SHAPES } from './bodies.js';
+import { tl, EN, moonName } from './i18n.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
@@ -13,16 +14,16 @@ const D2R = Math.PI / 180, AU = 149597870.7, C_KM_S = 299792.458;
 
 // Radien (km), Pole und Rotation nach IAU-WGCCRE; Karten: NASA-Missionsmosaike über CDS-HiPS
 export const BODIES = {
-  Mercury: { de: 'Merkur', r: 2439.7, pole: (T) => [281.0103 - 0.0328 * T, 61.4155 - 0.0049 * T], W: [329.5988, 6.1385108], tex: 'mercury', map: 'MESSENGER MDIS' },
-  Venus: { de: 'Venus', r: 6051.8, pole: () => [272.76, 67.16], W: [160.20, -1.4813688], proc: 'venus', map: 'Wolkenhülle (schematisch)' },
+  Mercury: { de: tl('Merkur', 'Mercury'), wde: 'Merkur', r: 2439.7, pole: (T) => [281.0103 - 0.0328 * T, 61.4155 - 0.0049 * T], W: [329.5988, 6.1385108], tex: 'mercury', map: 'MESSENGER MDIS' },
+  Venus: { de: 'Venus', r: 6051.8, pole: () => [272.76, 67.16], W: [160.20, -1.4813688], proc: 'venus', map: 'Wolkenhülle (schematisch)', mapEn: 'cloud cover (schematic)' },
   Mars: { de: 'Mars', r: 3396.2, rp: 3376.2, pole: (T) => [317.269202 - 0.10927547 * T, 54.432516 - 0.05827105 * T], W: [176.049863, 350.891982443297], tex: 'mars', map: 'Viking MDIM 2.1' },
   Jupiter: { de: 'Jupiter', r: 71492, rp: 66854, pole: (T) => [268.056595 - 0.006499 * T, 64.495303 + 0.002413 * T], W: [284.95, 870.536], tex: 'jupiter', map: 'Cassini PIA07782' },
-  Saturn: { de: 'Saturn', r: 60268, rp: 54364, pole: (T) => [40.589 - 0.036 * T, 83.537 - 0.004 * T], W: [38.90, 810.7939024], proc: 'saturn', rings: 'saturn', map: 'Wolkenbänder (schematisch)' },
-  Uranus: { de: 'Uranus', r: 25559, rp: 24973, pole: () => [257.311, -15.175], W: [203.81, -501.1600928], proc: 'uranus', rings: 'uranus', map: 'schematisch' },
-  Neptune: { de: 'Neptun', r: 24764, rp: 24341, pole: (T) => { const N = (357.85 + 52.316 * T) * D2R; return [299.36 + 0.70 * Math.sin(N), 43.46 - 0.51 * Math.cos(N)]; }, W: [249.978, 541.1397757], tex: 'neptune', map: 'Voyager 2' },
+  Saturn: { de: 'Saturn', r: 60268, rp: 54364, pole: (T) => [40.589 - 0.036 * T, 83.537 - 0.004 * T], W: [38.90, 810.7939024], proc: 'saturn', rings: 'saturn', map: 'Wolkenbänder (schematisch)', mapEn: 'cloud bands (schematic)' },
+  Uranus: { de: 'Uranus', r: 25559, rp: 24973, pole: () => [257.311, -15.175], W: [203.81, -501.1600928], proc: 'uranus', rings: 'uranus', map: 'schematisch', mapEn: 'schematic' },
+  Neptune: { de: tl('Neptun', 'Neptune'), wde: 'Neptun', r: 24764, rp: 24341, pole: (T) => { const N = (357.85 + 52.316 * T) * D2R; return [299.36 + 0.70 * Math.sin(N), 43.46 - 0.51 * Math.cos(N)]; }, W: [249.978, 541.1397757], tex: 'neptune', map: 'Voyager 2' },
   Pluto: { de: 'Pluto', r: 1188.3, pole: () => [132.993, -6.163], W: [302.695, 56.3625225], tex: 'pluto', map: 'New Horizons' },
-  Earth: { de: 'Erde', r: 6378.137, rp: 6356.752, pole: (T) => [0.00 - 0.641 * T, 90.00 - 0.557 * T], W: [190.147, 360.9856235], tex: 'earth', map: 'NASA Blue Marble' },
-  Moon: { de: 'Mond', r: 1737.4, pole: (T) => [269.9949 + 0.0031 * T, 66.5392 + 0.0130 * T], W: [38.3213, 13.17635815], tex: 'moon', map: 'LRO WAC' },
+  Earth: { de: tl('Erde', 'Earth'), wde: 'Erde', r: 6378.137, rp: 6356.752, pole: (T) => [0.00 - 0.641 * T, 90.00 - 0.557 * T], W: [190.147, 360.9856235], tex: 'earth', map: 'NASA Blue Marble' },
+  Moon: { de: tl('Mond', 'Moon'), wde: 'Mond', r: 1737.4, pole: (T) => [269.9949 + 0.0031 * T, 66.5392 + 0.0130 * T], W: [38.3213, 13.17635815], tex: 'moon', map: 'LRO WAC' },
   'minor:1': { de: 'Ceres', r: 482.1, rp: 445.9, pole: () => [291.418, 66.764], W: [170.650, 952.1532635], tex: 'ceres', map: 'Dawn FC', helio: true },
 };
 export const MOON_TEX = { Io: 'io', Europa: 'europa', Ganymed: 'ganymede', Kallisto: 'callisto', Enceladus: 'enceladus',
@@ -322,7 +323,7 @@ export class Orrery {
       // nur bei neuem System neu aufbauen (sonst flackert die Markierung beim Zeitregler)
       this.labelsEl.innerHTML = ''; this.labels = new Map();
       for (const m of sys.moonList) {
-        const el = document.createElement('div'); el.className = 'olabel'; el.innerHTML = `<i></i><span>${m.name}</span>`;
+        const el = document.createElement('div'); el.className = 'olabel'; el.innerHTML = `<i></i><span>${moonName(m.name)}</span>`;
         this.labelsEl.appendChild(el); this.labels.set(m.name, el);
       }
       this.lw = new Map([...this.labels].map(([n, el]) => [n, el.querySelector('span').offsetWidth + 22]));

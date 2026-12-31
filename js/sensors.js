@@ -1,12 +1,13 @@
 // Standort und Lagesensoren (AR-Modus).
 import { D2R } from './astro.js';
+import { tl } from './i18n.js';
 
 export function getPosition() {
   return new Promise((res, rej) => {
-    if (!navigator.geolocation) return rej(new Error('Dieses Gerät bietet keine Ortung an.'));
+    if (!navigator.geolocation) return rej(new Error(tl('Dieses Gerät bietet keine Ortung an.', 'This device does not offer location services.')));
     navigator.geolocation.getCurrentPosition(
       p => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
-      e => rej(new Error(e.code === 1 ? 'Ortung wurde nicht erlaubt.' : 'Position konnte nicht ermittelt werden.')),
+      e => rej(new Error(e.code === 1 ? tl('Ortung wurde nicht erlaubt.', 'Location access was not allowed.') : tl('Position konnte nicht ermittelt werden.', 'Position could not be determined.'))),
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
   });
 }
@@ -22,16 +23,16 @@ export class Orientation {
   }
   async start() {
     const DOE = window.DeviceOrientationEvent;
-    if (!DOE) throw new Error('Dieses Gerät hat keine Lagesensoren (AR ist für iPhone und iPad gedacht).');
+    if (!DOE) throw new Error(tl('Dieses Gerät hat keine Lagesensoren (AR ist für iPhone und iPad gedacht).', 'This device has no orientation sensors (AR is meant for iPhone and iPad).'));
     if (typeof DOE.requestPermission === 'function') {
       const r = await DOE.requestPermission();
-      if (r !== 'granted') throw new Error('Zugriff auf Bewegung & Ausrichtung wurde nicht erlaubt.');
+      if (r !== 'granted') throw new Error(tl('Zugriff auf Bewegung & Ausrichtung wurde nicht erlaubt.', 'Access to motion & orientation was not allowed.'));
     }
     this.active = true; this.basis = null; this.headingCorr = null; this.got = false;
     window.addEventListener('deviceorientationabsolute', this._ha);
     window.addEventListener('deviceorientation', this._h);
     await new Promise(r => setTimeout(r, 1500));
-    if (!this.got) { this.stop(); throw new Error('Keine Sensordaten erhalten. Auf dem Mac/PC gibt es keinen AR-Modus.'); }
+    if (!this.got) { this.stop(); throw new Error(tl('Keine Sensordaten erhalten. Auf dem Mac/PC gibt es keinen AR-Modus.', 'No sensor data received. There is no AR mode on Mac/PC.')); }
   }
   stop() {
     this.active = false;

@@ -11,6 +11,7 @@ import { BODIES, bodyAxes, mapTex, procTex, ringMesh, MOON_TEX, MOON_COLOR, moon
 import { procBody } from './bodies.js';
 import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
+import { tl, moonName } from './i18n.js';
 import { Belts, Heliosphere, probePos } from './belts.js';
 export { probePos };
 
@@ -112,7 +113,7 @@ export class SolarView {
       this.stars.renderOrder = -1; this.scene.add(this.stars);
     }
     // Sonne
-    const sun = this.add({ id: 'Sun', name: 'Sonne', kind: 'sun', cat: 'sun', r: SUN_R, color: COL.sun, prio: 100 });
+    const sun = this.add({ id: 'Sun', name: tl('Sonne', 'Sun'), wde: 'Sonne', kind: 'sun', cat: 'sun', r: SUN_R, color: COL.sun, prio: 100 });
     sun.node = new THREE.Group();
     const sm = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial({ color: 0xffd98a })); sun.node.add(sm);
     sun.node.scale.setScalar(SUN_R / AU); this.scene.add(sun.node);
@@ -121,25 +122,25 @@ export class SolarView {
     // Planeten und Pluto
     for (const id of [...PLANETS, 'Pluto']) {
       const def = BODIES[id];
-      const o = this.add({ id, name: def.de, kind: id === 'Pluto' ? 'dwarf' : 'planet', cat: id === 'Pluto' ? 'dwarf' : 'planet', r: def.r, def, color: id === 'Pluto' ? COL.dwarf : COL.planet, prio: id === 'Pluto' ? 50 : 60 + def.r / 10000 });
+      const o = this.add({ id, name: def.de, wde: def.wde, kind: id === 'Pluto' ? 'dwarf' : 'planet', cat: id === 'Pluto' ? 'dwarf' : 'planet', r: def.r, def, color: id === 'Pluto' ? COL.dwarf : COL.planet, prio: id === 'Pluto' ? 50 : 60 + def.r / 10000 });
       o.node = this.bodyNode(def, 64);
     }
     // Erdmond
     const md = BODIES.Moon;
-    const mo = this.add({ id: 'Moon', name: 'Mond', kind: 'moon', parent: 'Earth', r: md.r, def: md, color: COL.moon, prio: 40 + md.r / 1000, period: 27.321661 });
+    const mo = this.add({ id: 'Moon', name: tl('Mond', 'Moon'), wde: 'Mond', kind: 'moon', parent: 'Earth', r: md.r, def: md, color: COL.moon, prio: 40 + md.r / 1000, period: 27.321661 });
     mo.node = this.bodyNode(md, 48);
     // Monde der Planeten
     for (const p of ['Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) {
       for (const m of moonPositions(p, t)) {
         const tex = MOON_TEX[m.name];
-        const o = this.add({ id: 'moon:' + m.name, name: m.name, kind: 'moon', parent: p, r: m.r, color: COL.moon, prio: 30 + m.r / 1000, period: m.period });
+        const o = this.add({ id: 'moon:' + m.name, name: moonName(m.name), key: m.name, kind: 'moon', parent: p, r: m.r, color: COL.moon, prio: 30 + m.r / 1000, period: m.period });
         o.node = this.plainNode(tex ? mapTex(tex) : (MOON_COLOR[m.name] || '#a8a39a'), 48, m.r, tex ? null : m.name);
       }
     }
     // Zwergplaneten, Kuipergürtel, interstellare Besucher
     for (const el of this.minorList) {
       const id = 'minor:' + el.id, r = MINOR_R[el.id] ?? 100;
-      const o = this.add({ id, name: el.de, kind: 'minor', cat: el.cat, r: el.id === '1' ? BODIES['minor:1'].r : r, el0: el, color: COL[el.cat] || COL.kbo, prio: el.cat === 'dwarf' ? 45 : el.cat === 'kbo' ? 20 : 15 });
+      const o = this.add({ id, name: el.de, wde: el.wde, kind: 'minor', cat: el.cat, r: el.id === '1' ? BODIES['minor:1'].r : r, el0: el, color: COL[el.cat] || COL.kbo, prio: el.cat === 'dwarf' ? 45 : el.cat === 'kbo' ? 20 : 15 });
       o.node = el.id === '1' ? this.bodyNode(BODIES['minor:1'], 48) : this.plainNode('#8f8a84', 32, r, id);
       if (el.id === '1') o.def = BODIES['minor:1'];
     }
@@ -153,9 +154,9 @@ export class SolarView {
   buildRegions() {
     const small = Math.min(innerWidth, innerHeight) < 600, ecl = (l, r) => { const a = l * D2R; return [r * Math.cos(a), r * Math.sin(a) * Math.cos(EPS), r * Math.sin(a) * Math.sin(EPS)]; };
     const reg = (id, name, lab, view, range, wiki, prio) => { const o = this.add({ id, name, kind: 'region', r: 1, color: '#c3b39c', prio, center: [0, 0, 0], view, labRange: range, wiki }); o.pos = lab; o.node = new THREE.Group(); this.scene.add(o.node); return o; };
-    reg('belt:main', 'Asteroidengürtel', ecl(300, 2.8), 3.6, [1.2, 40], 'Asteroidengürtel', 26);
-    reg('belt:kuiper', 'Kuipergürtel', ecl(120, 44), 55, [18, 700], 'Kuipergürtel', 27);
-    reg('belt:trojan', 'Jupiter-Trojaner', [0, 0, 0], 7, [2.5, 60], 'Trojaner (Astronomie)', 25);
+    reg('belt:main', tl('Asteroidengürtel', 'Asteroid belt'), ecl(300, 2.8), 3.6, [1.2, 40], 'Asteroidengürtel', 26);
+    reg('belt:kuiper', tl('Kuipergürtel', 'Kuiper belt'), ecl(120, 44), 55, [18, 700], 'Kuipergürtel', 27);
+    reg('belt:trojan', tl('Jupiter-Trojaner', 'Jupiter trojans'), [0, 0, 0], 7, [2.5, 60], 'Trojaner (Astronomie)', 25);
     const H = this.probeData && this.probeData.helio;
     if (H) {
       this.helio = new Heliosphere(this.scene, H, small);

@@ -1,26 +1,44 @@
-// Wikipedia-Artikel direkt in der App anzeigen (deutschsprachige Wikipedia, MediaWiki-API mit CORS).
+// Wikipedia-Artikel direkt in der App anzeigen (Wikipedia in der Sprache der App, MediaWiki-API mit CORS).
 // Externe Fenster öffnen sich in installierten iOS-Web-Apps unzuverlässig – deshalb ein eigener Leser.
-const API = 'https://de.wikipedia.org/w/api.php';
-const SKIP_NS = /^(Datei|File|Bild|Spezial|Special|Hilfe|Kategorie|Wikipedia|Portal|Vorlage|Diskussion|Benutzer|WP):/i;
-const DROP_SECTIONS = /^(Einzelnachweise|Anmerkungen|Weblinks|Literatur|Quellen|Siehe auch|Filme|Dokumentationen)$/;
+// Die App nennt Artikel mit deutschen Titeln; auf Englisch wird über die Sprachverknüpfung (langlinks)
+// der deutschen Wikipedia der passende englische Artikel gesucht.
+import { LANG, tl } from './i18n.js';
+const apiOf = l => `https://${l}.wikipedia.org/w/api.php`;
+const SKIP_NS = /^(Datei|File|Bild|Image|Spezial|Special|Hilfe|Help|Kategorie|Category|Wikipedia|Portal|Vorlage|Template|Diskussion|Talk|Benutzer|User|WP|Draft|Module|Modul):/i;
+const DROP_SECTIONS = /^(Einzelnachweise|Anmerkungen|Weblinks|Literatur|Quellen|Siehe auch|Filme|Dokumentationen|References|Notes|External links|Further reading|Sources|See also|Bibliography|Citations|Footnotes|Explanatory notes)$/;
 
-async function api(params) {
-  const u = API + '?' + new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params });
+async function api(params, l = LANG) {
+  const u = apiOf(l) + '?' + new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params });
   const r = await fetch(u);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
 const parse = page => api({ action: 'parse', page, prop: 'text', redirects: '1', disableeditsection: '1', disabletoc: '1', disablelimitreport: '1' });
+const search = async (q, l) => {
+  const s = await api({ action: 'query', list: 'search', srsearch: q, srlimit: '1', srnamespace: '0' }, l);
+  const hit = s.query && s.query.search && s.query.search[0];
+  return hit ? hit.title : null;
+};
+// Englischer Titel zum deutschen Artikel (oder null)
+async function enTitle(deTitle) {
+  const j = await api({ action: 'query', titles: deTitle, prop: 'langlinks', lllang: 'en', redirects: '1' }, 'de');
+  const p = j.query && j.query.pages && j.query.pages[0];
+  return p && !p.missing && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null;
+}
+async function parseOrNull(q) { if (!q) return null; const j = await parse(q); return j.error ? null : j; }
 
-export async function fetchArticle(q) {
-  let j = await parse(q);
-  if (j.error) {
-    const s = await api({ action: 'query', list: 'search', srsearch: q, srlimit: '1', srnamespace: '0' });
-    const hit = s.query && s.query.search && s.query.search[0];
-    if (!hit) throw new Error('nicht gefunden');
-    j = await parse(hit.title);
-    if (j.error) throw new Error(j.error.info || 'Fehler');
+// q: Artikelname; fromApp: Titel stammt aus der App (deutsch), sonst aus einem Link im Artikel selbst
+export async function fetchArticle(q, fromApp = true) {
+  let j;
+  if (LANG === 'en' && fromApp) {
+    j = await parseOrNull(await enTitle(q).catch(() => null))
+      || await parseOrNull(q)
+      || await parseOrNull(await search(q, 'de').then(h => h && enTitle(h)).catch(() => null))
+      || await parseOrNull(await search(q.replace(/\s*\((Planet|Mond|Sternbild|Teleskop|Kosmologie|Zwergplanet|Asteroid)\)$/, ''), 'en'));
+  } else {
+    j = await parseOrNull(q) || await parseOrNull(await search(q, LANG));
   }
+  if (!j) throw new Error(tl('nicht gefunden', 'not found'));
   return { title: j.parse.title, node: clean(j.parse.text) };
 }
 
@@ -42,7 +60,7 @@ export function clean(html) {
   }
   root.querySelectorAll('script,style,link,meta,iframe,object,embed,form,input,button,noscript,audio,video,' +
     '.mw-editsection,.navbox,.navigation-not-searchable,.metadata,.mw-empty-elt,sup.reference,.mw-references-wrap,.references,.reflist,' +
-    '.noprint,.sisterproject,.mw-authority-control,.normdaten,.hintergrundfarbe-basis.toccolours.nav,#toc,.toc').forEach(e => e.remove());
+    '.noprint,.sisterproject,.hatnote,.shortdescription,.ambox,.mw-indicators,.mw-authority-control,.normdaten,.hintergrundfarbe-basis.toccolours.nav,#toc,.toc').forEach(e => e.remove());
   // Quellen- und Linksammlungen am Ende entfernen
   root.querySelectorAll('h2').forEach(h => {
     if (!DROP_SECTIONS.test(h.textContent.trim())) return;
@@ -56,7 +74,7 @@ export function clean(html) {
   });
   root.querySelectorAll('a').forEach(a => {
     const h = a.getAttribute('href') || '';
-    const m = h.match(/^(?:(?:https?:)?\/\/de\.(?:m\.)?wikipedia\.org)?\/wiki\/([^#?]+)/) || h.match(/^\.\/([^#?]+)/);
+    const m = h.match(/^(?:(?:https?:)?\/\/(?:de|en)\.(?:m\.)?wikipedia\.org)?\/wiki\/([^#?]+)/) || h.match(/^\.\/([^#?]+)/);
     let title = null;
     try { title = m ? decodeURIComponent(m[1]).replace(/_/g, ' ') : null; } catch (e) { title = null; }
     if (title && !SKIP_NS.test(title) && !a.querySelector('img')) {

@@ -1,3 +1,4 @@
+import { tl, EN, LOC, LANG, LANG_PREF, setLang, translateDom, localizeCatalog, localizeMinor, moonName } from './i18n.js';
 import { Frame, PLANETS, moonInfo, riseSet, observeWindow, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
 import { SkyView, DSO_DE } from './sky.js';
 import { frameable, SRC_WIKI, nasaDetail, translateDe, zoomable } from './links.js';
@@ -12,7 +13,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.28.2';
+export const APP_VERSION = '1.29.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -36,7 +37,7 @@ let scene = null, scanRaw = null, scanAn = null, placeMode = false;
 // Früh registrieren, weil das Ereignis schon beim Laden der Seite kommen kann.
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btnInstall').hidden = false; });
-window.addEventListener('appinstalled', () => { installEvt = null; $('btnInstall').hidden = true; toast('billionSUNS ist installiert und startet jetzt wie ein Programm, auch über das Startmenü.', 6000); });
+window.addEventListener('appinstalled', () => { installEvt = null; $('btnInstall').hidden = true; toast(tl('billionSUNS ist installiert und startet jetzt wie ein Programm, auch über das Startmenü.', 'billionSUNS is installed and now starts like an app, also from the Start menu.'), 6000); });
 $('btnInstall').onclick = async () => {
   const e = installEvt; if (!e) return; installEvt = null; $('btnInstall').hidden = true;
   try { await e.prompt(); } catch { /* bereits angezeigt */ }
@@ -45,21 +46,22 @@ function toast(msg, ms = 3500) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
 }
-const fmtTime = d => d ? d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–';
-const fmtDate = d => d.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const fmtNum = (x, d = 1) => x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtTime = d => d ? d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }) : '–';
+const fmtDate = d => d.toLocaleString(LOC, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtNum = (x, d = 1) => x.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 const now = () => live ? new Date() : simTime;
 
 // ---------- Start ----------
 async function init() {
+  translateDom();
   if (S.night) document.body.classList.add('night');
-  const r = await fetch('data/catalog.json'); catalog = await r.json();
-  try { minorList = (await (await fetch('data/minor.json')).json()).objects; } catch (e) { minorList = []; }
+  const r = await fetch('data/catalog.json'); catalog = localizeCatalog(await r.json());
+  try { minorList = localizeMinor((await (await fetch('data/minor.json')).json()).objects); } catch (e) { minorList = []; }
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
   if (STREAM) { S.lat = 51.16; S.lon = 10.45; S.night = false; document.body.classList.remove('night'); }
   else if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
-  $('ver').textContent = 'billionSUNS v' + APP_VERSION; $('verAbout').textContent = 'billionSUNS · Version ' + APP_VERSION;
+  $('ver').textContent = 'billionSUNS v' + APP_VERSION; $('verAbout').textContent = 'billionSUNS · ' + tl('Version ', 'version ') + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
   requestAnimationFrame(loop);
@@ -82,26 +84,26 @@ async function locate(silent) {
   try {
     const p = await getPosition();
     S.lat = +p.lat.toFixed(4); S.lon = +p.lon.toFixed(4); save(); updateLocLabel(); recompute();
-    if (!silent) toast('Standort aktualisiert.');
+    if (!silent) toast(tl('Standort aktualisiert.', 'Location updated.'));
   } catch (e) {
-    toast(e.message + (silent ? ' Es wird die Mitte Deutschlands verwendet; ändern unter „Quellen" → Standort.' : ''), 6000);
+    toast(e.message + (silent ? tl(' Es wird die Mitte Deutschlands verwendet; ändern unter „Quellen" → Standort.', ' Using the center of Germany; change it under “Sources” → Location.') : ''), 6000);
   }
 }
 function updateLocLabel() {
-  $('locLabel').textContent = `${fmtNum(Math.abs(S.lat), 2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${fmtNum(Math.abs(S.lon), 2)}° ${S.lon >= 0 ? 'O' : 'W'}`;
+  $('locLabel').textContent = `${fmtNum(Math.abs(S.lat), 2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${fmtNum(Math.abs(S.lon), 2)}° ${S.lon >= 0 ? tl('O', 'E') : 'W'}`;
   $('latIn').value = S.lat; $('lonIn').value = S.lon;
 }
 
 function recompute() {
-  const t = now();
-  frame = new Frame(t, S.lat, S.lon);
+  const tm = now();
+  frame = new Frame(tm, S.lat, S.lon);
   bodies = [...frame.bodies(), ...minorPositions(minorList, frame)];
-  moon = moonInfo(t);
+  moon = moonInfo(tm);
   if (selected) { refreshSelected(); updateTrack(); }
   const sun = bodies[0];
-  const phase = sun.alt > 0 ? 'Tag' : sun.alt > -6 ? 'Bürgerliche Dämmerung' : sun.alt > -12 ? 'Nautische Dämmerung' : sun.alt > -18 ? 'Astronomische Dämmerung' : 'Astronomische Nacht';
-  $('sunInfo').textContent = `${phase} · Mond: ${moon.name} (${Math.round(moon.fraction * 100)} %)`;
-  $('timeLabel').textContent = live ? 'Jetzt' : fmtDate(t);
+  const phase = sun.alt > 0 ? tl('Tag', 'Day') : sun.alt > -6 ? tl('Bürgerliche Dämmerung', 'Civil twilight') : sun.alt > -12 ? tl('Nautische Dämmerung', 'Nautical twilight') : sun.alt > -18 ? tl('Astronomische Dämmerung', 'Astronomical twilight') : tl('Astronomische Nacht', 'Astronomical night');
+  $('sunInfo').textContent = `${phase} · ${tl('Mond', 'Moon')}: ${moon.name} (${Math.round(moon.fraction * 100)} %)`;
+  $('timeLabel').textContent = live ? tl('Jetzt', 'Now') : fmtDate(tm);
   if (scene && !$('scene3d').hidden) scene.setSky(frame, catalog, bodies.filter(b => S.filter[b.cat] !== false));
   dirty = true;
 }
@@ -116,7 +118,7 @@ function loop(ts) {
     sky.draw(frame, bodies, { ...S.opts, planetImgs: planetLayers(), track: S.track, filter: S.filter, magLimit: S.magLimit, moonFraction: moon.fraction, scopeAlpha: sa * 0.95, reticle: sa });
     gapColor(bodies[0].alt);
     const c = sky.centerDir();
-    $('dirLabel').textContent = `Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${fmtFov(sky.view.fov)}`;
+    $('dirLabel').textContent = tl(`Blick ${dirName(c.az)} ${Math.round(c.az)}° · Höhe ${Math.round(c.alt)}° · Feld ${fmtFov(sky.view.fov)}`, `View ${dirName(c.az)} ${Math.round(c.az)}° · Alt ${Math.round(c.alt)}° · Field ${fmtFov(sky.view.fov)}`);
     dirty = false;
   }
   requestAnimationFrame(loop);
@@ -173,11 +175,11 @@ function bindSky() {
 let minFov = 0.05;
 function setFov(f) {
   const lo = S.autoScope ? minFov : 0.3;
-  if (f < lo && sky.view.fov <= lo * 1.02) toast('Höchste verfügbare Auflösung für diese Himmelsregion erreicht.', 2200);
+  if (f < lo && sky.view.fov <= lo * 1.02) toast(tl('Höchste verfügbare Auflösung für diese Himmelsregion erreicht.', 'Highest available resolution for this sky region reached.'), 2200);
   sky.view.fov = Math.max(lo, Math.min(200, f)); if (orient) orient.fov = sky.view.fov; dirty = true; updateStatus(); scopeTick();
 }
 // Vergrößerung relativ zum bloßen Auge (60° Bildfeld = 1×)
-const fmtMag = fov => { const m = 60 / fov; return (m < 10 ? fmtNum(m, 1) : Math.round(m).toLocaleString('de-DE')) + '×'; };
+const fmtMag = fov => { const m = 60 / fov; return (m < 10 ? fmtNum(m, 1) : Math.round(m).toLocaleString(LOC)) + '×'; };
 const fmtFov = f => f >= 1 ? fmtNum(f, f < 10 ? 1 : 0) + '°' : f * 60 >= 1 ? fmtNum(f * 60, f * 60 < 10 ? 1 : 0) + '′' : Math.round(f * 3600) + '″';
 
 function panBasis({ f, r, u }, a, b) {
@@ -209,11 +211,11 @@ function updateStatus() {
   let line1 = '';
   if (inScope) {
     const L = scopeState.layer;
-    if (scopeState.loading) line1 = `<span class="spin"></span>Lade Aufnahme${L ? ': ' + esc(L.name) : ''} …`;
+    if (scopeState.loading) line1 = `<span class="spin"></span>${tl('Lade Aufnahme', 'Loading image')}${L ? ': ' + esc(L.name) : ''} …`;
     else if (scopeState.msg) line1 = esc(scopeState.msg);
-    else if (L) line1 = `Teleskop: <b>${esc(L.name)}</b> <span class="muted">· ${esc(L.org)}</span>`;
+    else if (L) line1 = `${tl('Teleskop', 'Telescope')}: <b>${esc(L.name)}</b> <span class="muted">· ${esc(L.org)}</span>`;
   }
-  const line2 = `Vergrößerung <b>${fmtMag(fov)}</b> · Feld ${fmtFov(fov)}`;
+  const line2 = `${tl('Vergrößerung', 'Magnification')} <b>${fmtMag(fov)}</b> · ${tl('Feld', 'Field')} ${fmtFov(fov)}`;
   el.innerHTML = (line1 ? `<div class="l1">${line1}</div>` : '') + `<div>${line2}</div>`;
   el.hidden = false;
   $('freezeChip').hidden = !frozen;
@@ -319,7 +321,7 @@ function scopeTick() {
       sky.overlay = { img, ra: rd.ra, dec: rd.dec, fov: needFov, layer: layer.id }; dirty = true;
       scopeState.loading = false; scopeState.layer = layer; updateStatus(); };
     img.onerror = () => { if (id !== scopeReq) return; pendingOv = null; scopeState.loading = false;
-      scopeState.msg = `${layer.name}: keine Aufnahme dieser Region`; updateStatus(); };
+      scopeState.msg = `${layer.name}: ${tl('keine Aufnahme dieser Region', 'no image of this region')}`; updateStatus(); };
     img.src = hips2fits(layer.hips, rd.ra, rd.dec, needFov, size, layer.allSky ? 'jpg' : 'png');
   }
   updateStatus();
@@ -331,15 +333,15 @@ function scopeTick() {
   cardKey = key;
   const strip = $('scStrip'); strip.innerHTML = ''; strip._items = [];
   if (!o) {
-    $('scTitle').textContent = 'Himmelsregion'; $('scSub').textContent = ` · RA ${raStr(rd.ra)} / Dek. ${decStr(rd.dec)}`;
+    $('scTitle').textContent = tl('Himmelsregion', 'Sky region'); $('scSub').textContent = ` · RA ${raStr(rd.ra)} / ${tl('Dek.', 'Dec')} ${decStr(rd.dec)}`;
     $('scMore').hidden = true; strip.hidden = true; return;
   }
   const d = objData(o); $('scMore').hidden = false; strip.hidden = false;
-  $('scTitle').textContent = d.label; $('scSub').textContent = ` · ${d.type}, Höhe ${Math.round(d.alt)}°`;
+  $('scTitle').textContent = d.label; $('scSub').textContent = ` · ${d.type}, ${tl('Höhe', 'alt.')} ${Math.round(d.alt)}°`;
   $('scMore').onclick = () => select(o, false);
   const queries = archiveQueries({ ...d, kind: o.kind, id: o.id });
-  if (!queries.length) { strip.innerHTML = '<p class="muted small">Keine Bildarchive eingeschaltet.</p>'; return; }
-  strip.innerHTML = '<div class="loading"><span class="spin"></span>Lade Archivaufnahmen …</div>';
+  if (!queries.length) { strip.innerHTML = tl('<p class="muted small">Keine Bildarchive eingeschaltet.</p>', '<p class="muted small">No image archives switched on.</p>'); return; }
+  strip.innerHTML = tl('<div class="loading"><span class="spin"></span>Lade Archivaufnahmen …</div>', '<div class="loading"><span class="spin"></span>Loading archive images …</div>');
   if (!nasaCache.has(key)) nasaCache.set(key, (async () => {
     const res = await Promise.all(queries.map(s => nasaSearch(s.q).then(r => r.map(x => ({ ...x, src: s.src, tag: s.tag }))).catch(() => [])));
     const seen = new Set(), out = [];
@@ -348,7 +350,7 @@ function scopeTick() {
   })());
   nasaCache.get(key).then(items => {
     if (cardKey !== key) return;
-    if (!items.length) { strip.innerHTML = '<p class="muted small">Keine Archivaufnahmen gefunden.</p>'; return; }
+    if (!items.length) { strip.innerHTML = tl('<p class="muted small">Keine Archivaufnahmen gefunden.</p>', '<p class="muted small">No archive images found.</p>'); return; }
     renderGallery(strip, items);
   });
 }
@@ -358,21 +360,21 @@ setInterval(scopeTick, 300);
 function objData(o) {
   if (o.kind === 'body') {
     const b = bodies.find(x => x.id === o.id);
-    return { ...o, label: b.de, en: b.minor ? b.en : b.id === 'Moon' ? 'Moon' : b.id === 'Sun' ? 'Sun' : b.id, type: b.type, cat: b.cat, minor: b.minor, full: b.full, sunDist: b.sunDist, soln: b.soln,
+    return { ...o, label: b.de, wde: b.wde ?? b.de, en: b.minor ? b.en : b.id === 'Moon' ? 'Moon' : b.id === 'Sun' ? 'Sun' : b.id, type: b.type, cat: b.cat, minor: b.minor, full: b.full, sunDist: b.sunDist, soln: b.soln,
       ra: b.ra, dec: b.dec, v: b.v, alt: b.alt, az: b.az, mag: b.mag, dist: b.dist };
   }
   if (o.kind === 'star') {
     const s = catalog.stars[o.idx]; const v = frame.eqjToEnu(raDecToVec(s[0], s[1])); const h = vecToAltAz(v);
-    return { ...o, cat: 'star', label: s[4] || s[5] || 'HIP ' + s[6], en: s[7] || s[5] || 'HIP ' + s[6], type: 'Stern', ra: s[0], dec: s[1], v, ...h, mag: s[2], bv: s[3], desig: s[5], hip: s[6] };
+    return { ...o, cat: 'star', label: s[4] || s[5] || 'HIP ' + s[6], wde: s[8] ?? s[4], en: s[7] || s[5] || 'HIP ' + s[6], type: tl('Stern', 'Star'), ra: s[0], dec: s[1], v, ...h, mag: s[2], bv: s[3], desig: s[5], hip: s[6] };
   }
   if (o.kind === 'dso') {
     const d = catalog.dso.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(d.pos[0], d.pos[1])); const h = vecToAltAz(v);
-    return { ...o, cat: dsoCat(d.type), label: d.de ? `${d.de} (${d.id})` : d.id, en: d.en ? (/^M\d/.test(d.id) ? `${d.id} ${d.en}` : d.en) : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || 'Deep-Sky-Objekt',
+    return { ...o, cat: dsoCat(d.type), label: d.de ? `${d.de} (${d.id})` : d.id, wde: (d.wde ?? d.de) ? `${d.wde ?? d.de} (${d.id})` : d.id, en: d.en ? (/^M\d/.test(d.id) ? `${d.id} ${d.en}` : d.en) : `Messier ${d.id.slice(1)}`, type: DSO_DE[d.type] || tl('Deep-Sky-Objekt', 'Deep-sky object'),
       ra: d.pos[0], dec: d.pos[1], v, ...h, mag: d.mag, dim: d.dim, ngc: d.ngc, dtype: d.type };
   }
   if (o.kind === 'con') {
     const c = catalog.cons.find(x => x.id === o.id); const v = frame.eqjToEnu(raDecToVec(c.pos[0], c.pos[1])); const h = vecToAltAz(v);
-    return { ...o, label: c.de, en: c.la + ' constellation', type: 'Sternbild', ra: c.pos[0], dec: c.pos[1], v, ...h, la: c.la, gen: c.gen };
+    return { ...o, label: c.de, wde: c.wde ?? c.de, en: c.la + ' constellation', type: tl('Sternbild', 'Constellation'), ra: c.pos[0], dec: c.pos[1], v, ...h, la: c.la, gen: c.gen };
   }
 }
 function refreshSelected() { const d = objData(selected.ref); Object.assign(selected, d); sky.selected = selected; }
@@ -397,26 +399,27 @@ function showInfo() {
   const conObj = catalog.cons.find(c => c.id === con);
   const cc = CAT[o.cat];
   $('infoSub').innerHTML = (cc ? `<span class="catdot" style="background:${cc.color}"></span>${esc(cc.group)} · ` : '') +
-    esc([o.type, o.kind !== 'con' && conObj ? 'im Sternbild ' + conObj.de : '', o.desig, o.ngc, o.minor ? o.full : ''].filter(Boolean).join(' · '));
+    esc([o.type, o.kind !== 'con' && conObj ? tl('im Sternbild ', 'in ') + conObj.de : '', o.desig, o.ngc, o.minor ? o.full : ''].filter(Boolean).join(' · '));
   const facts = [];
   const hz = sky.horizonAlt(o.az);
-  let vis = o.alt > 0 ? 'über dem Horizont' : 'unter dem Horizont';
-  if (o.alt > 0 && sky.horizon && o.alt < hz) vis = `verdeckt durch Umgebung (frei ab ${Math.round(hz)}° Höhe)`;
-  facts.push(['Position', `${dirName(o.az)} ${Math.round(o.az)}°, Höhe ${fmtNum(o.alt, 1)}°` + (o.alt > 0 && vis === 'über dem Horizont' ? '' : ' · ' + vis)]);
-  const obsT = observeText(o); if (obsT) facts.push(['Beobachtbar', obsT]);
-  if (o.mag != null && o.kind !== 'con') facts.push(['Helligkeit', fmtNum(o.mag, 1) + ' mag']);
-  if (o.minor) facts.push(['Abstand zur Sonne', fmtNum(o.sunDist, 2) + ' AE'], ['Bahndaten', 'NASA/JPL Small-Body Database, Lösung vom ' + (o.soln || '').slice(0, 10)]);
-  if (o.minor && o.mag > 14) facts.push(['Hinweis', o.cat === 'visitor' ? 'Längst wieder weit draußen – nur noch die berechnete Position, für Teleskope unsichtbar.' : 'Nur mit großen Teleskopen sichtbar.']);
-  if (o.kind === 'body' && o.dist) facts.push(['Entfernung', o.id === 'Moon' ? Math.round(o.dist * 149597870.7).toLocaleString('de-DE') + ' km' : fmtNum(o.dist, 3) + ' AE (' + fmtNum(o.dist * 8.317, 1) + ' Lichtminuten)']);
-  if (o.id === 'Moon') facts.push(['Phase', `${moon.name}, ${Math.round(moon.fraction * 100)} % beleuchtet`]);
-  if (o.dim) facts.push(['Ausdehnung', o.dim + '′']);
-  facts.push(['RA / Dek. (J2000)', `${raStr(o.ra)} / ${decStr(o.dec)}`]);
+  const above = tl('über dem Horizont', 'above the horizon');
+  let vis = o.alt > 0 ? above : tl('unter dem Horizont', 'below the horizon');
+  if (o.alt > 0 && sky.horizon && o.alt < hz) vis = tl(`verdeckt durch Umgebung (frei ab ${Math.round(hz)}° Höhe)`, `hidden by surroundings (clear above ${Math.round(hz)}°)`);
+  facts.push([tl('Position', 'Position'), `${dirName(o.az)} ${Math.round(o.az)}°, ${tl('Höhe', 'alt.')} ${fmtNum(o.alt, 1)}°` + (o.alt > 0 && vis === above ? '' : ' · ' + vis)]);
+  const obsT = observeText(o); if (obsT) facts.push([tl('Beobachtbar', 'Observable'), obsT]);
+  if (o.mag != null && o.kind !== 'con') facts.push([tl('Helligkeit', 'Brightness'), fmtNum(o.mag, 1) + ' mag']);
+  if (o.minor) facts.push([tl('Abstand zur Sonne', 'Distance from Sun'), fmtNum(o.sunDist, 2) + ' ' + tl('AE', 'AU')], [tl('Bahndaten', 'Orbit data'), tl('NASA/JPL Small-Body Database, Lösung vom ', 'NASA/JPL Small-Body Database, solution of ') + (o.soln || '').slice(0, 10)]);
+  if (o.minor && o.mag > 14) facts.push([tl('Hinweis', 'Note'), o.cat === 'visitor' ? tl('Längst wieder weit draußen – nur noch die berechnete Position, für Teleskope unsichtbar.', 'Long gone far out again – only the computed position, invisible to telescopes.') : tl('Nur mit großen Teleskopen sichtbar.', 'Visible only with large telescopes.')]);
+  if (o.kind === 'body' && o.dist) facts.push([tl('Entfernung', 'Distance'), o.id === 'Moon' ? Math.round(o.dist * 149597870.7).toLocaleString(LOC) + ' km' : fmtNum(o.dist, 3) + tl(' AE (', ' AU (') + fmtNum(o.dist * 8.317, 1) + tl(' Lichtminuten)', ' light minutes)')]);
+  if (o.id === 'Moon') facts.push(['Phase', `${moon.name}, ${Math.round(moon.fraction * 100)} % ${tl('beleuchtet', 'illuminated')}`]);
+  if (o.dim) facts.push([tl('Ausdehnung', 'Size'), o.dim + '′']);
+  facts.push([tl('RA / Dek. (J2000)', 'RA / Dec (J2000)'), `${raStr(o.ra)} / ${decStr(o.dec)}`]);
   if (o.kind !== 'con') {
     try {
       const rs = riseSet(o, now(), S.lat, S.lon);
-      if (!rs.rise && !rs.set) facts.push(['Auf-/Untergang', rs.transitAlt > 0 ? 'zirkumpolar (geht nie unter)' : 'geht heute nicht auf']);
-      else facts.push(['Aufgang', rs.rise ? fmtWhen(rs.rise) : '–'], ['Untergang', rs.set ? fmtWhen(rs.set) : '–']);
-      if (rs.transit) facts.push(['Höchststand', `${fmtWhen(rs.transit)} (${Math.round(rs.transitAlt)}°)`]);
+      if (!rs.rise && !rs.set) facts.push([tl('Auf-/Untergang', 'Rise/set'), rs.transitAlt > 0 ? tl('zirkumpolar (geht nie unter)', 'circumpolar (never sets)') : tl('geht heute nicht auf', 'does not rise today')]);
+      else facts.push([tl('Aufgang', 'Rise'), rs.rise ? fmtWhen(rs.rise) : '–'], [tl('Untergang', 'Set'), rs.set ? fmtWhen(rs.set) : '–']);
+      if (rs.transit) facts.push([tl('Höchststand', 'Transit'), `${fmtWhen(rs.transit)} (${Math.round(rs.transitAlt)}°)`]);
     } catch (e) { /* ignorieren */ }
   }
   $('infoFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -437,13 +440,13 @@ async function loadGallery(o) {
       const fov = s.id === 'mellinger' || s.id === 'fermi' || s.id === 'halpha' ? Math.max(base, 3) : Math.min(base, 10);
       if (o.kind === 'con' && !['mellinger', 'halpha', 'fermi', 'wise'].includes(s.id)) continue;
       items.push({ thumb: hips2fits(s.hips, o.ra, o.dec, fov, 300), large: hips2fits(s.hips, o.ra, o.dec, fov, 1000), title: s.name,
-        desc: `${s.desc} Bildfeld ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, srcId: s.id, survey: s.hips });
+        desc: `${s.desc} ${tl('Bildfeld', 'Field of view')} ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, srcId: s.id, survey: s.hips });
     }
   }
   renderGallery(g, items);
   const searches = archiveQueries({ ...o, id: o.ref ? o.ref.id : o.id });
-  if (!searches.length && !items.length) { note.textContent = 'Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").'; return; }
-  const loading = document.createElement('div'); loading.className = 'loading'; loading.textContent = 'Lade Aufnahmen aus den Archiven …'; g.after(loading);
+  if (!searches.length && !items.length) { note.textContent = tl('Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").', 'All image sources are switched off (settings under “Sources”).'); return; }
+  const loading = document.createElement('div'); loading.className = 'loading'; loading.textContent = tl('Lade Aufnahmen aus den Archiven …', 'Loading images from the archives …'); g.after(loading);
   const seen = new Set(); let errors = 0;
   await Promise.all(searches.map(async s => {
     try {
@@ -455,8 +458,8 @@ async function loadGallery(o) {
   }));
   loading.remove();
   if (tok !== galleryToken) return;
-  if (!items.length) note.textContent = 'Keine Aufnahmen gefunden.';
-  if (errors) note.textContent += ` ${errors} Quelle(n) nicht erreichbar – bist du online?`;
+  if (!items.length) note.textContent = tl('Keine Aufnahmen gefunden.', 'No images found.');
+  if (errors) note.textContent += tl(` ${errors} Quelle(n) nicht erreichbar – bist du online?`, ` ${errors} source(s) unreachable – are you online?`);
 }
 function renderGallery(g, items) {
   g.innerHTML = items.map((it, i) => `<figure data-i="${i}"><img loading="lazy" src="${esc(it.thumb)}" alt="${esc(it.title)}">${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ''}<figcaption><b>${esc(it.src || '')}</b> ${esc(it.src === it.title ? '' : it.title)}</figcaption></figure>`).join('');
@@ -472,10 +475,10 @@ function srcLinks(id, url) {
 }
 function lbCaption(it, extra = '') {
   const desc = (it.desc || '').replace(/<[^>]*>/g, '');
-  const more = it.nasaId ? `<button id="lbDetail">Details &amp; volle Auflösung</button>` :
+  const more = it.nasaId ? `<button id="lbDetail">${tl('Details &amp; volle Auflösung', 'Details &amp; full resolution')}</button>` :
     it.srcId ? srcLinks(it.srcId, it.link) : it.link && frameable(it.link) ? `<a data-web="${esc(it.link)}" role="link">Website</a>` : '';
   $('lbCap').innerHTML = `<b>${esc(it.title || '')}</b>${it.date ? ' · ' + esc(it.date) : ''}<br>${esc(desc)}${extra}<br>
-    Quelle: ${esc(it.credit || it.src || '')}${more ? ' · ' + more : ''}`;
+    ${tl('Quelle', 'Source')}: ${esc(it.credit || it.src || '')}${more ? ' · ' + more : ''}`;
   const b = $('lbDetail'); if (b) b.onclick = () => lbNasaDetail(it);
 }
 function openLightbox(it) {
@@ -487,18 +490,18 @@ function openLightbox(it) {
   $('lightbox').hidden = false;
 }
 async function lbNasaDetail(it) {
-  const tok = lbTok, b = $('lbDetail'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> Lade …'; }
+  const tok = lbTok, b = $('lbDetail'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> ' + tl('Lade …', 'Loading …'); }
   try {
     const d = await nasaDetail(it.nasaId); if (tok !== lbTok) return;
     const m = d.meta, kw = (m.keywords || []).slice(0, 12).join(', ');
-    const facts = [['Datum', (m.date_created || '').slice(0, 10)], ['Zentrum', m.center], ['Urheber', m.photographer || m.secondary_creator], ['Schlagworte', kw], ['NASA-ID', m.nasa_id]]
+    const facts = [[tl('Datum', 'Date'), (m.date_created || '').slice(0, 10)], [tl('Zentrum', 'Center'), m.center], [tl('Urheber', 'Creator'), m.photographer || m.secondary_creator], [tl('Schlagworte', 'Keywords'), kw], ['NASA ID', m.nasa_id]]
       .filter(f => f[1]).map(([k, v]) => `<span class="muted">${k}:</span> ${esc(v)}`).join('<br>');
     lbCaption({ ...it, nasaId: '', title: m.title || it.title, desc: m.description || it.desc, credit: m.photographer || m.secondary_creator || it.credit },
-      `<br><span class="small">${facts}</span>` + (d.full ? `<br><button id="lbFull">Volle Auflösung laden</button> <span class="muted small">Bild mit zwei Fingern zoomen, Doppeltipp vergrößert.</span>` : ''));
+      `<br><span class="small">${facts}</span>` + (d.full ? `<br><button id="lbFull">${tl('Volle Auflösung laden', 'Load full resolution')}</button> <span class="muted small">${tl('Bild mit zwei Fingern zoomen, Doppeltipp vergrößert.', 'Pinch to zoom, double-tap to enlarge.')}</span>` : ''));
     if (d.view) $('lbImg').src = d.view;
     $('lbCap').scrollTop = 0;
-    const f = $('lbFull'); if (f) f.onclick = () => { f.disabled = true; f.innerHTML = '<span class="spin"></span> Lade volle Auflösung …'; const im = $('lbImg'); im.onload = () => { f.textContent = 'Volle Auflösung geladen'; im.onload = null; }; im.src = d.full; };
-  } catch (e) { if (b) { b.disabled = false; b.textContent = 'Details nicht erreichbar – erneut versuchen'; } }
+    const f = $('lbFull'); if (f) f.onclick = () => { f.disabled = true; f.innerHTML = '<span class="spin"></span> ' + tl('Lade volle Auflösung …', 'Loading full resolution …'); const im = $('lbImg'); im.onload = () => { f.textContent = tl('Volle Auflösung geladen', 'Full resolution loaded'); im.onload = null; }; im.src = d.full; };
+  } catch (e) { if (b) { b.disabled = false; b.textContent = tl('Details nicht erreichbar – erneut versuchen', 'Details unavailable – try again'); } }
 }
 // Einbettbare Webseite in der App anzeigen
 function openWeb(url, title) {
@@ -515,11 +518,11 @@ const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 let index = [];
 function buildSearch() {
   index = [
-    ...bodies.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + (p.en || '') + ' ' + p.id + ' ' + (p.full || '')) })),
-    ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: 'Sternbild', keys: norm(c.de + ' ' + c.la + ' ' + c.id) })),
-    ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.ngc} messier ${d.id.slice(1)}`) })),
+    ...bodies.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + (p.en || '') + ' ' + (p.wde || '') + ' ' + p.id + ' ' + (p.full || '')) })),
+    ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: tl('Sternbild', 'Constellation'), keys: norm(c.de + ' ' + c.la + ' ' + c.id + ' ' + (c.wde || '')) })),
+    ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.wde || ''} ${d.ngc} messier ${d.id.slice(1)}`) })),
     // Sterne mit Eigennamen, dazu alle mit Bayer-Buchstaben (z. B. „υ4 Eri“)
-    ...catalog.stars.map((s, i) => s[4] || s[7] || /^[α-ω]/.test(s[5] || '') ? { o: { kind: 'star', idx: i }, name: s[4] || s[7] || s[5], extra: 'Stern' + (s[4] || s[7] ? ' ' + (s[5] || '') : ''), keys: norm(`${s[4] || ''} ${s[7] || ''} ${s[5]}`) } : null).filter(Boolean),
+    ...catalog.stars.map((s, i) => s[4] || s[7] || /^[α-ω]/.test(s[5] || '') ? { o: { kind: 'star', idx: i }, name: s[4] || s[7] || s[5], extra: tl('Stern', 'Star') + (s[4] || s[7] ? ' ' + (s[5] || '') : ''), keys: norm(`${s[4] || ''} ${s[7] || ''} ${s[8] || ''} ${s[5]}`) } : null).filter(Boolean),
   ];
   const inp = $('search'), ul = $('searchResults');
   let hits = [];
@@ -527,7 +530,7 @@ function buildSearch() {
     const q = norm(inp.value.trim());
     if (!q) { ul.hidden = true; return; }
     hits = index.filter(x => x.keys.includes(q)).sort((a, b) => (a.keys.startsWith(q) ? 0 : 1) - (b.keys.startsWith(q) ? 0 : 1)).slice(0, 8);
-    ul.innerHTML = hits.map((h, i) => `<li data-i="${i}">${esc(h.name)}<small>${esc(h.extra)}</small></li>`).join('') || '<li class="muted">Nichts gefunden</li>';
+    ul.innerHTML = hits.map((h, i) => `<li data-i="${i}">${esc(h.name)}<small>${esc(h.extra)}</small></li>`).join('') || `<li class="muted">${tl('Nichts gefunden', 'No results')}</li>`;
     ul.hidden = false;
   });
   const choose = h => { if (!h) return; ul.hidden = true; inp.value = ''; inp.blur(); select(h.o, true); };
@@ -572,20 +575,20 @@ function musicState(st) {
   const on = !!st.on, pieces = on && S.music.on;
   $('btnSound').innerHTML = on ? SOUND_ON : SOUND_OFF;
   $('btnSound').classList.toggle('off', !on);
-  $('btnSound').title = on ? 'Ton aus' : 'Ton an';
+  $('btnSound').title = on ? tl('Ton aus', 'Sound off') : tl('Ton an', 'Sound on');
   $('btnSound').setAttribute('aria-label', $('btnSound').title);
   $('btnMusic').classList.toggle('on', pieces);
-  $('btnMusic').title = pieces && st.kind === 'piece' ? 'Musik – ' + st.title : 'Musik';
-  $('musToggle').textContent = pieces ? 'Musik anhalten' : 'Musik starten';
+  $('btnMusic').title = pieces && st.kind === 'piece' ? tl('Musik – ', 'Music – ') + st.title : tl('Musik', 'Music');
+  $('musToggle').textContent = pieces ? tl('Musik anhalten', 'Pause music') : tl('Musik starten', 'Start music');
   $('musNext').disabled = !pieces;
   for (const b of document.querySelectorAll('#musList button')) {
     const cur = on && S.music.on && st.kind === 'piece' && st.id === b.dataset.id;
     b.classList.toggle('on', cur); b.setAttribute('aria-pressed', cur);
   }
-  $('musNow').textContent = !on ? (S.music.sound && !music ? 'Ton startet mit der ersten Berührung.' : 'Ton aus.') : !S.music.on ? 'Nur Schiffsbrummen.' : st.kind === 'piece' ? `Läuft: „${st.title}“` : st.kind === 'rest' ? 'Ruhephase: nur Schiffsbrummen' : 'Gleich folgt das nächste Stück.';
+  $('musNow').textContent = !on ? (S.music.sound && !music ? tl('Ton startet mit der ersten Berührung.', 'Sound starts with the first touch.') : tl('Ton aus.', 'Sound off.')) : !S.music.on ? tl('Nur Schiffsbrummen.', 'Ship’s hum only.') : st.kind === 'piece' ? tl(`Läuft: „${st.title}“`, `Playing: “${st.title}”`) : st.kind === 'rest' ? tl('Ruhephase: nur Schiffsbrummen', 'Quiet phase: ship’s hum only') : tl('Gleich folgt das nächste Stück.', 'The next piece follows shortly.');
 }
 function ensureMusic() {
-  if (!Music.supported) { toast('Dieser Browser kann keinen Ton erzeugen.'); return false; }
+  if (!Music.supported) { toast(tl('Dieser Browser kann keinen Ton erzeugen.', 'This browser cannot produce sound.')); return false; }
   if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; music.pieces = S.music.on; }
   return true;
 }
@@ -601,20 +604,20 @@ function piecesOn(on) {
   music.setPieces(on);
   // Musik-Knopf bei ausgeschaltetem Ton: Ton an und gleich ein Stück
   if (on && !wasOn) { soundOn(true); if (music.state().kind !== 'piece') music.startPiece(); }
-  if (on) { const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); }
+  if (on) { const st = music.state(); if (st.kind === 'piece') toast(tl(`♪ „${st.title}“`, `♪ “${st.title}”`), 2500); }
 }
 function bindMusic() {
   $('btnSound').onclick = () => soundOn(!(music && music.on));
   const toggle = () => piecesOn(!(music && music.on && S.music.on));
   $('btnMusic').onclick = toggle; $('musToggle').onclick = toggle;
-  $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(`♪ „${st.title}“`, 2500); };
+  $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(tl(`♪ „${st.title}“`, `♪ “${st.title}”`), 2500); };
   const mmss = d => Math.floor(d / 60) + ':' + String(Math.round(d % 60)).padStart(2, '0');
   $('musList').innerHTML = PIECES.map(p => `<button data-id="${p.id}"><span>${p.title}</span><span class="muted">${mmss(p.dur)}</span></button>`).join('');
   $('musList').onclick = e => {
     const b = e.target.closest('button'); if (!b || !ensureMusic()) return;
     S.music.on = true; S.music.sound = true; save();
     music.play(b.dataset.id);
-    toast(`♪ „${PIECES.find(p => p.id === b.dataset.id).title}“`, 2500);
+    toast(tl(`♪ „${PIECES.find(p => p.id === b.dataset.id).title}“`, `♪ “${PIECES.find(p => p.id === b.dataset.id).title}”`), 2500);
   };
   $('musMode').value = S.music.mode;
   $('musMode').onchange = e => { S.music.mode = e.target.value; save(); if (music) music.setMode(S.music.mode); };
@@ -657,8 +660,8 @@ function bindUI() {
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
   $('timeSlider').oninput = e => setTime(new Date(Date.now() + +e.target.value * 60000));
   $('dateInput').onchange = e => { const d = new Date(e.target.value); if (!isNaN(d)) setTime(d); };
-  $('btnNow').onclick = () => { live = true; playing = false; $('btnPlay').textContent = '▶ Zeitraffer'; recompute(); syncTimeInputs(); };
-  $('btnPlay').onclick = () => { if (live) { simTime = new Date(); live = false; } playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : '▶ Zeitraffer'; };
+  $('btnNow').onclick = () => { live = true; playing = false; $('btnPlay').textContent = tl('▶ Zeitraffer', '▶ Time-lapse'); recompute(); syncTimeInputs(); };
+  $('btnPlay').onclick = () => { if (live) { simTime = new Date(); live = false; } playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : tl('▶ Zeitraffer', '▶ Time-lapse'); };
 
   $('btnNight').onclick = () => { S.night = !S.night; document.body.classList.toggle('night', S.night); save(); syncDock(); };
   $('btnClean').onclick = () => toggleClean();
@@ -679,7 +682,7 @@ function bindUI() {
   $('btnScope').onclick = () => $('scope').hidden ? openScope(selected) : closeScope();
   $('btnInfoScope').onclick = () => openScope(selected);
   $('btnInfo3D').onclick = () => selected && openOrrery(selected.ref.id);
-  $('btnWiki').onclick = () => selected && openWiki(wikiLink(selected), true);
+  $('btnWiki').onclick = () => selected && openWiki(wikiLink(selected), true, selected.label);
   $('wikiBack').onclick = () => { wikiHist.pop(); const q = wikiHist.pop(); if (q) openWiki(q, false); };
   document.addEventListener('click', e => {
     const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, !w.closest('#wikiBody')); return; }
@@ -693,7 +696,7 @@ function bindUI() {
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
   $('zOut').onclick = () => setFov(sky.view.fov * 1.6);
   $('scStrip').addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); if (f) openLightbox($('scStrip')._items[+f.dataset.i]); });
-  $('btnCenter').onclick = () => { if (selected) { if (arOn) toast('Im AR-Modus folgt die Karte dem Gerät – der gelbe Pfeil zeigt zum Objekt.'); else select(selected.ref, true); } };
+  $('btnCenter').onclick = () => { if (selected) { if (arOn) toast(tl('Im AR-Modus folgt die Karte dem Gerät – der gelbe Pfeil zeigt zum Objekt.', 'In AR mode the map follows the device – the yellow arrow points to the object.')); else select(selected.ref, true); } };
 
   for (const g of [$('gallery'), $('archiveResults'), $('tab-mars'), $('tab-earth')]) {
     g.addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); const host = e.target.closest('.gallery'); if (f && host) openLightbox(host._items[+f.dataset.i]); });
@@ -704,8 +707,8 @@ function bindUI() {
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   $('archiveForm').onsubmit = async e => {
     e.preventDefault(); const q = $('archiveQ').value.trim(); if (!q) return;
-    const g = $('archiveResults'); g.innerHTML = '<div class="loading">Suche …</div>';
-    try { const r = await nasaSearch(q); r.forEach(x => (x.src = 'NASA')); renderGallery(g, r); if (!r.length) g.innerHTML = '<p class="muted">Keine Treffer.</p>'; }
+    const g = $('archiveResults'); g.innerHTML = `<div class="loading">${tl('Suche …', 'Searching …')}</div>`;
+    try { const r = await nasaSearch(q); r.forEach(x => (x.src = 'NASA')); renderGallery(g, r); if (!r.length) g.innerHTML = `<p class="muted">${tl('Keine Treffer.', 'No results.')}</p>`; }
     catch (err) { g.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   };
 }
@@ -770,7 +773,7 @@ function toggleClean(on = !document.body.classList.contains('clean')) {
   if (on) { $('filter').hidden = true; syncDock(); }
 }
 function setInfoExpanded(on) {
-  $('info').classList.toggle('peek', !on); $('infoMore').textContent = on ? 'Weniger ▴' : 'Mehr ▾';
+  $('info').classList.toggle('peek', !on); $('infoMore').textContent = on ? tl('Weniger ▴', 'Less ▴') : tl('Mehr ▾', 'More ▾');
   $('infoMore').setAttribute('aria-expanded', on); if (!on) $('info').scrollTop = 0;
 }
 
@@ -809,25 +812,25 @@ function uiObstacles() {
 // ---------- Wikipedia-Leser ----------
 let wikiHist = [], wikiTok = 0;
 function standalone() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
-async function openWiki(q, fresh) {
+async function openWiki(q, fresh, label) {
   if (fresh) wikiHist = [];
   const tok = ++wikiTok, body = $('wikiBody');
-  $('wiki').hidden = false; $('wikiTitle').textContent = q;
-  body.innerHTML = '<p class="muted"><span class="spin"></span> Lade Wikipedia …</p>'; $('wikiFoot').textContent = '';
+  $('wiki').hidden = false; $('wikiTitle').textContent = (EN && fresh && label) || q;
+  body.innerHTML = `<p class="muted"><span class="spin"></span> ${tl('Lade Wikipedia …', 'Loading Wikipedia …')}</p>`; $('wikiFoot').textContent = '';
   try {
     const { fetchArticle } = await import('./wiki.js');
-    const a = await fetchArticle(q);
+    const a = await fetchArticle(q, fresh);
     if (tok !== wikiTok) return;
     if (wikiHist[wikiHist.length - 1] !== a.title) wikiHist.push(a.title);
     $('wikiBack').hidden = wikiHist.length < 2;
     $('wikiTitle').textContent = a.title;
     body.innerHTML = ''; body.appendChild(a.node); body.scrollTop = 0;
     const url = wikiUrl(a.title);
-    $('wikiFoot').innerHTML = `Text aus der Wikipedia, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · ` +
+    $('wikiFoot').innerHTML = tl(`Text aus der Wikipedia, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · `, `Text from Wikipedia, article “${esc(a.title)}”, license CC BY-SA 4.0 · `) +
       (standalone() ? `<span class="mono">${esc(url.replace('https://', ''))}</span>` : `<a href="${esc(url)}" target="_blank" rel="noopener">Original</a>`);
   } catch (e) {
     if (tok !== wikiTok) return;
-    body.innerHTML = `<p>Wikipedia ist gerade nicht erreichbar${navigator.onLine === false ? ' (offline)' : ''}. Bitte später noch einmal versuchen.</p>`;
+    body.innerHTML = tl(`<p>Wikipedia ist gerade nicht erreichbar${navigator.onLine === false ? ' (offline)' : ''}. Bitte später noch einmal versuchen.</p>`, `<p>Wikipedia is currently unreachable${navigator.onLine === false ? ' (offline)' : ''}. Please try again later.</p>`);
   }
 }
 function closeWiki() { $('wiki').hidden = true; wikiTok++; wikiHist = []; }
@@ -855,7 +858,7 @@ function applyOrOpts() {
 async function openOrrery(id, moonName) {
   closeViews('orrery');
   let m;
-  try { m = await ensure3D(); } catch (e) { toast('3D-Modell konnte nicht geladen werden.'); return; }
+  try { m = await ensure3D(); } catch (e) { toast(tl('3D-Modell konnte nicht geladen werden.', 'Could not load the 3D model.')); return; }
   $('orrery').hidden = false; $('orMenu').hidden = true;
   if (!orrery) { orrery = new m.Orrery($('orHost'), $('orLabels')); orrery.onPick = name => pickMoon(name); orrery.onEmptyDouble = () => pickMoon(null); }
   orSys = new m.SystemScene(id); orOffset = 0; $('orTime').value = 0;
@@ -877,7 +880,7 @@ function pickMoon(name) {
 }
 const fmtWhen = d => {
   const n = now(), t = new Date(n); t.setDate(t.getDate() + 1);
-  const day = d.toDateString() === n.toDateString() ? '' : d.toDateString() === t.toDateString() ? 'morgen ' : d.toLocaleDateString('de-DE', { weekday: 'short' }) + ' ';
+  const day = d.toDateString() === n.toDateString() ? '' : d.toDateString() === t.toDateString() ? tl('morgen ', 'tomorrow ') : d.toLocaleDateString(LOC, { weekday: 'short' }) + ' ';
   return day + fmtTime(d);
 };
 // Wann ist ein Objekt beobachtbar? (mind. 10° hoch, Sonne mind. 6° unter dem Horizont)
@@ -885,53 +888,54 @@ function observeText(o) {
   if (o.id === 'Sun' || o.kind === 'con') return null;
   try {
     const w = observeWindow(o, now(), S.lat, S.lon);
-    if (w.none) return w.reason === 'day' ? 'nein – in den nächsten 24 h nur am Taghimmel' : 'nein – in den nächsten 24 h nachts zu tief';
-    return `${w.now ? 'jetzt' : fmtWhen(w.start)} bis ${w.end ? fmtWhen(w.end) : 'über 24 h hinaus'} · am besten ${fmtWhen(w.maxAt)} (${Math.round(w.maxAlt)}° ${dirName(w.maxAz)})`;
+    if (w.none) return w.reason === 'day' ? tl('nein – in den nächsten 24 h nur am Taghimmel', 'no – only in the daytime sky for the next 24 h') : tl('nein – in den nächsten 24 h nachts zu tief', 'no – too low at night for the next 24 h');
+    return tl(`${w.now ? 'jetzt' : fmtWhen(w.start)} bis ${w.end ? fmtWhen(w.end) : 'über 24 h hinaus'} · am besten ${fmtWhen(w.maxAt)} (${Math.round(w.maxAlt)}° ${dirName(w.maxAz)})`,
+      `${w.now ? 'now' : fmtWhen(w.start)} to ${w.end ? fmtWhen(w.end) : 'beyond 24 h'} · best ${fmtWhen(w.maxAt)} (${Math.round(w.maxAlt)}° ${dirName(w.maxAz)})`);
   } catch (e) { return null; }
 }
 function riseText(o) {
   try {
     const rs = riseSet(o, now(), S.lat, S.lon);
-    if (!rs.rise && !rs.set) return rs.transitAlt > 0 ? 'zirkumpolar – geht nie unter' : 'geht heute nicht auf';
-    return `Aufgang ${rs.rise ? fmtWhen(rs.rise) : '–'} · Höchststand ${rs.transit ? fmtWhen(rs.transit) + ' (' + Math.round(rs.transitAlt) + '°)' : '–'} · Untergang ${rs.set ? fmtWhen(rs.set) : '–'}`;
+    if (!rs.rise && !rs.set) return rs.transitAlt > 0 ? tl('zirkumpolar – geht nie unter', 'circumpolar – never sets') : tl('geht heute nicht auf', 'does not rise today');
+    return `${tl('Aufgang', 'Rise')} ${rs.rise ? fmtWhen(rs.rise) : '–'} · ${tl('Höchststand', 'Transit')} ${rs.transit ? fmtWhen(rs.transit) + ' (' + Math.round(rs.transitAlt) + '°)' : '–'} · ${tl('Untergang', 'Set')} ${rs.set ? fmtWhen(rs.set) : '–'}`;
   } catch (e) { return ''; }
 }
 function renderOrInfo() {
   const s = orSys, def = p3d.BODIES[s.id], d = new Date(now().getTime() + orOffset * 3600000);
   const b = bodies.find(x => x.id === s.id);
-  $('orTitle').textContent = `${def.de} · ${s.moonList.length ? s.moonList.length + (s.moonList.length === 1 ? ' Mond' : ' Monde') : 'ohne Monde'} · ${fmtDate(d)}`;
-  $('orTimeLbl').textContent = orOffset ? (orOffset > 0 ? '+' : '−') + fmtNum(Math.abs(orOffset), 2) + ' h' : 'jetzt';
+  $('orTitle').textContent = `${def.de} · ${s.moonList.length ? s.moonList.length + (s.moonList.length === 1 ? tl(' Mond', ' moon') : tl(' Monde', ' moons')) : tl('ohne Monde', 'no moons')} · ${fmtDate(d)}`;
+  $('orTimeLbl').textContent = orOffset ? (orOffset > 0 ? '+' : '−') + fmtNum(Math.abs(orOffset), 2) + ' h' : tl('jetzt', 'now');
   const g = s.gdir;
   const st = m => {
     const along = g ? (m.v[0] * g[0] + m.v[1] * g[1] + m.v[2] * g[2]) / def.r : -1;
     const sep = Math.sqrt(Math.max(0, m.distR ** 2 - along ** 2));
-    return sep < 1 ? (along < 0 ? 'vor der Scheibe' : 'verdeckt') : (along < 0 ? 'davor' : 'dahinter');
+    return sep < 1 ? (along < 0 ? tl('vor der Scheibe', 'in front of the disk') : tl('verdeckt', 'occulted')) : (along < 0 ? tl('davor', 'in front') : tl('dahinter', 'behind'));
   };
   const moons = s.moonList.slice().sort((a, b2) => a.distR - b2.distR);
-  const chips = moons.map(m => `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(m.name)}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
+  const chips = moons.map(m => `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(moonName(m.name))}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
   const f = s.focus && moons.find(m => m.name === s.focus);
-  const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
-      <p class="muted small">Durchmesser ${Math.round(f.r * 2).toLocaleString('de-DE')} km · Umlauf ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + ' Tage'} · Abstand ${Math.round(f.distR * def.r).toLocaleString('de-DE')} km · ${st(f)}
+  const focusHtml = f ? `<div class="orFocus"><h4>${esc(moonName(f.name))}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
+      <p class="muted small">${tl('Durchmesser', 'Diameter')} ${Math.round(f.r * 2).toLocaleString(LOC)} km · ${tl('Umlauf', 'Orbit')} ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + tl(' Tage', ' days')} · ${tl('Abstand', 'Distance')} ${Math.round(f.distR * def.r).toLocaleString(LOC)} km · ${st(f)}
       · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p><p class="muted small">${esc(moonSurface(f.name))}</p></div>` : '';
   const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
   const anyApprox = s.moonList.some(m => m.approx), open = !!S.or.infoOpen;
   $('orInfo').classList.toggle('open', open);
   $('orInfo').innerHTML =
-    `<div class="orHead" data-ci role="button" aria-expanded="${open}"><div class="orObs"><span class="k">Beobachtbar</span> <b>${esc(obsT || '–')}</b></div><b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+    `<div class="orHead" data-ci role="button" aria-expanded="${open}"><div class="orObs"><span class="k">${tl('Beobachtbar', 'Observable')}</span> <b>${esc(obsT || '–')}</b></div><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     (chips ? `<div class="orMoons">${chips}</div>` : '') + focusHtml +
     `<div class="cosBody"><p class="orObs muted">${esc(riseT)}</p><p class="orText">${esc(BODY_TEXT[s.id] || '')} <a data-wiki="${esc(wikiLink({ kind: 'body', id: s.id, label: def.de }))}" role="link">Wikipedia</a></p>` +
-    `<p class="muted small">Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche: ${esc(def.map)}${def.tex ? ' (NASA, über CDS Straßburg)' : ''}. ` +
-    (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
-      ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +
-    `„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.</p></div>`;
+    `<p class="muted small">${tl('Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche', 'Observable means: at least 10° above the horizon, Sun at least 6° below it. Surface')}: ${esc(tl(def.map, def.mapEn || def.map))}${def.tex ? tl(' (NASA, über CDS Straßburg)', ' (NASA, via CDS Strasbourg)') : ''}. ` +
+    (s.moonList.length ? (s.id === 'Jupiter' ? tl('Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde', 'Io, Europa, Ganymede, Callisto from L1.2 theory; other moons') : tl('Monde', 'Moons')) +
+      tl(' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius', ' from JPL Horizons orbit data (error below 0.3 % of the orbit radius') + (anyApprox ? tl(', außerhalb 2026–2028 nur genähert', ', only approximate outside 2026–2028') : '') + tl('). Kleinstmonde nicht dargestellt. ', '). Smallest moons not shown. ') : '') +
+    tl(`„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.`, `“From Earth”: viewing direction as seen from Earth, planet’s pole up; light and shadow from the Sun’s position. Swipe to rotate around the axis, pinch to zoom, tap a moon to fly there, double-tap empty space to return.`) + `</p></div>`;
 }
 // Herkunft der Oberfläche eines Mondes in der 3D-Ansicht
 function moonSurface(n) {
   const T = p3d ? p3d.MOON_TEX : {}, F = p3d ? p3d.MOON_FILL : {}, Sh = p3d ? p3d.SHAPES : {};
-  if (n === 'Titan') return 'Oberfläche: Dunsthülle im sichtbaren Licht, darunter schwach die Cassini-Karte (ISS 938 nm; NASA, über CDS Straßburg).';
-  if (T[n]) return 'Oberfläche: Missionskarte (NASA, über CDS Straßburg)' + (F[n] ? `; nie fotografierte Gebiete (${Math.round(F[n] * 100)} %) sind ergänzt.` : '.');
-  if (Sh[n]) return 'Form und Oberfläche nachgebildet: Ellipsoid mit gemessenen Achsen, Krater und Farbe nach Messungen (' + Sh[n].src + ').';
-  return 'Oberfläche nicht kartiert: einfarbige Kugel.';
+  if (n === 'Titan') return tl('Oberfläche: Dunsthülle im sichtbaren Licht, darunter schwach die Cassini-Karte (ISS 938 nm; NASA, über CDS Straßburg).', 'Surface: haze layer in visible light, faintly the Cassini map beneath (ISS 938 nm; NASA, via CDS Strasbourg).');
+  if (T[n]) return tl('Oberfläche: Missionskarte (NASA, über CDS Straßburg)', 'Surface: mission map (NASA, via CDS Strasbourg)') + (F[n] ? tl(`; nie fotografierte Gebiete (${Math.round(F[n] * 100)} %) sind ergänzt.`, `; never-photographed areas (${Math.round(F[n] * 100)} %) are filled in.`) : '.');
+  if (Sh[n]) return tl('Form und Oberfläche nachgebildet: Ellipsoid mit gemessenen Achsen, Krater und Farbe nach Messungen (', 'Shape and surface modeled: ellipsoid with measured axes, craters and color from measurements (') + Sh[n].src + ').';
+  return tl('Oberfläche nicht kartiert: einfarbige Kugel.', 'Surface not mapped: plain sphere.');
 }
 function bindOrrery() {
   $('orTools').onclick = e => {
@@ -953,7 +957,8 @@ function bindOrrery() {
 }
 // ---------- Sonnensystem ----------
 let solMod = null, solar = null, solOffset = 0, solPlay = false, solLastT = 0, solInfoT = 0, solHudT = 0;
-const SOL_CHIPS = [['overview', 'Übersicht'], ['Sun', 'Sonne'], ['Mercury', 'Merkur'], ['Venus', 'Venus'], ['Earth', 'Erde'], ['Moon', 'Mond'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptun'], ['Pluto', 'Pluto']];
+const SOL_CHIPS = EN ? [['overview', 'Overview'], ['Sun', 'Sun'], ['Mercury', 'Mercury'], ['Venus', 'Venus'], ['Earth', 'Earth'], ['Moon', 'Moon'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptune'], ['Pluto', 'Pluto']]
+  : [['overview', 'Übersicht'], ['Sun', 'Sonne'], ['Mercury', 'Merkur'], ['Venus', 'Venus'], ['Earth', 'Erde'], ['Moon', 'Mond'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptun'], ['Pluto', 'Pluto']];
 const solDays = v => Math.sign(v) * Math.pow(Math.abs(v) / 1000, 3) * 3650;   // Regler: fein um „jetzt“, ±10 Jahre am Rand
 const solSlider = d => Math.sign(d) * Math.cbrt(Math.min(1, Math.abs(d) / 3650)) * 1000;
 const solDate = () => new Date(now().getTime() + solOffset * 86400000);
@@ -975,7 +980,7 @@ async function openSolar(focusId) {
   closeViews('solar');
   $('solar').hidden = false; $('solMenu').hidden = true; $('btnSolar').classList.add('on');
   const had = !!solar;
-  try { await loadSolar(); } catch (e) { console.error(e); toast('Sonnensystem konnte nicht geladen werden.'); closeSolar(); return; }
+  try { await loadSolar(); } catch (e) { console.error(e); toast(tl('Sonnensystem konnte nicht geladen werden.', 'Could not load the Solar System.')); closeSolar(); return; }
   if ($('solar').hidden) return;   // inzwischen geschlossen
   if (had) solar.setTime(solDate());
   solar.setOpts(S.sol); syncSolMenu(); solTimeUi();
@@ -993,8 +998,8 @@ function buildSolChips() {
 function syncSolMenu() { document.querySelectorAll('#solMenu [data-so]').forEach(x => { x.checked = !!S.sol[x.dataset.so]; }); }
 function solTimeUi() {
   const d = solDate(), a = Math.abs(solOffset), sg = solOffset > 0 ? '+' : '−';
-  $('solTitle').textContent = `Sonnensystem · ${fmtDate(d)}${Math.abs(d.getFullYear() - now().getFullYear()) ? ' ' + d.getFullYear() : ''}`;
-  $('solTimeLbl').textContent = a < 1 / 1440 ? 'jetzt' : a < 1 ? sg + fmtNum(a * 24, 1) + ' h' : a < 400 ? sg + fmtNum(a, a < 10 ? 1 : 0) + ' T' : sg + fmtNum(a / 365.25, 1) + ' J';
+  $('solTitle').textContent = `${tl('Sonnensystem', 'Solar System')} · ${fmtDate(d)}${Math.abs(d.getFullYear() - now().getFullYear()) ? ' ' + d.getFullYear() : ''}`;
+  $('solTimeLbl').textContent = a < 1 / 1440 ? tl('jetzt', 'now') : a < 1 ? sg + fmtNum(a * 24, 1) + ' h' : a < 400 ? sg + fmtNum(a, a < 10 ? 1 : 0) + tl(' T', ' d') : sg + fmtNum(a / 365.25, 1) + tl(' J', ' y');
   $('solTime').value = Math.round(solSlider(solOffset));
 }
 function solSetOffset(days) {
@@ -1014,41 +1019,41 @@ function solTick(dist, fo) {
   if (t - solHudT > 150 && fo) {
     solHudT = t;
     const km = dist * 149597870.7;
-    $('solHud').innerHTML = `Fokus <b>${esc(fo.name)}</b> · Kamera ${dist < 0.02 ? Math.round(km).toLocaleString('de-DE') + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + ' AE'}`;
+    $('solHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${dist < 0.02 ? Math.round(km).toLocaleString(LOC) + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + tl(' AE', ' AU')}`;
   }
 }
-const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? 'Grenze der Heliosphäre' : 'Kleinkörpergürtel') : o.kind === 'probe' ? 'Raumsonde' : o.kind === 'sun' ? 'Stern' : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? 'Zwergplanet' : o.id === 'Moon' ? 'Mond der Erde'
-  : o.kind === 'moon' ? `${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond` : ({ dwarf: 'Zwergplanet', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
+const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
+  : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor' } : { dwarf: 'Zwergplanet', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
 function renderSolInfo(o) {
   if (!o || !solar) return;
   if (o.kind === 'region' || o.kind === 'probe') return renderSolRegion(o);
-  const f = solar.facts(o), kmFmt = x => Math.round(x).toLocaleString('de-DE') + ' km';
-  const au = x => fmtNum(x, x < 10 ? 3 : 1) + ' AE';
-  const lm = x => { const m = x * 499.004784 / 60; return m < 60 ? fmtNum(m, 1) + ' Lichtminuten' : fmtNum(m / 60, 1) + ' Lichtstunden'; };
+  const f = solar.facts(o), kmFmt = x => Math.round(x).toLocaleString(LOC) + ' km';
+  const au = x => fmtNum(x, x < 10 ? 3 : 1) + tl(' AE', ' AU');
+  const lm = x => { const m = x * 499.004784 / 60; return m < 60 ? fmtNum(m, 1) + tl(' Lichtminuten', ' light minutes') : fmtNum(m / 60, 1) + tl(' Lichtstunden', ' light hours'); };
   const facts = [];
-  if (o.kind !== 'sun') facts.push(['Abstand Sonne', au(f.sunD)]);
-  if (o.id !== 'Earth') facts.push(['Abstand Erde', o.id === 'Moon' ? kmFmt(f.earthD * 149597870.7) : au(f.earthD) + ' · ' + lm(f.earthD)]);
-  if (o.kind === 'moon' && o.id !== 'Moon') facts.push([`Abstand ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`, kmFmt(f.parentD)]);
-  if (o.kind !== 'minor' || o.def) facts.push(['Durchmesser', kmFmt(o.r * 2)]);
+  if (o.kind !== 'sun') facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)]);
+  if (o.id !== 'Earth') facts.push([tl('Abstand Erde', 'From Earth'), o.id === 'Moon' ? kmFmt(f.earthD * 149597870.7) : au(f.earthD) + ' · ' + lm(f.earthD)]);
+  if (o.kind === 'moon' && o.id !== 'Moon') facts.push([`${tl('Abstand', 'From')} ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`, kmFmt(f.parentD)]);
+  if (o.kind !== 'minor' || o.def) facts.push([tl('Durchmesser', 'Diameter'), kmFmt(o.r * 2)]);
   const per = o.kind === 'moon' ? o.period : solMod.PERIOD[o.id];
-  if (per) facts.push(['Umlauf', per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 800 ? fmtNum(per, per < 100 ? 2 : 0) + ' Tage' : fmtNum(per / 365.25, 2) + ' Jahre']);
+  if (per) facts.push([tl('Umlauf', 'Orbit'), per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 800 ? fmtNum(per, per < 100 ? 2 : 0) + tl(' Tage', ' days') : fmtNum(per / 365.25, 2) + tl(' Jahre', ' years')]);
   else if (o.el0) {
     const e = o.el0;
-    if (e.e < 1) facts.push(['Umlauf', fmtNum(Math.pow(e.a ?? e.q / (1 - e.e), 1.5), 0) + ' Jahre']);
-    else facts.push(['Bahn', 'offen – verlässt das Sonnensystem']);
+    if (e.e < 1) facts.push([tl('Umlauf', 'Orbit'), fmtNum(Math.pow(e.a ?? e.q / (1 - e.e), 1.5), 0) + tl(' Jahre', ' years')]);
+    else facts.push([tl('Bahn', 'Orbit'), tl('offen – verlässt das Sonnensystem', 'open – leaving the Solar System')]);
   }
-  const text = o.kind === 'moon' && o.id !== 'Moon' ? MOON_TEXT[o.name] : BODY_TEXT[o.id];
-  const wiki = o.kind === 'moon' && o.id !== 'Moon' ? moonWiki(o.name) : wikiLink({ kind: 'body', id: o.id, label: o.name });
+  const text = o.kind === 'moon' && o.id !== 'Moon' ? MOON_TEXT[o.key || o.name] : BODY_TEXT[o.id];
+  const wiki = o.kind === 'moon' && o.id !== 'Moon' ? moonWiki(o.key || o.name) : wikiLink({ kind: 'body', id: o.id, label: o.wde || o.name });
   const inSky = bodies.some(b => b.id === o.id), modelId = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id;
   const acts = [], open = !!S.sol.infoOpen;
-  if (inSky) acts.push(`<b class="cosMore" data-sa="sky" title="Am Himmel zeigen">Himmel</b>`);
-  if (hasModel(modelId)) acts.push(`<b class="cosMore" data-sa="model" title="${o.kind === 'moon' && o.id !== 'Moon' ? 'Im Planetenmodell' : '3D-Modell'}">Modell</b>`);
-  const plain = (o.kind === 'minor' && !o.def) || (o.kind === 'moon' && !['Moon', 'Io', 'Europa', 'Ganymed', 'Kallisto', 'Enceladus'].includes(o.name.replace('moon:', '')));
-  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span>${acts.join('')}<b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+  if (inSky) acts.push(`<b class="cosMore" data-sa="sky" title="${tl('Am Himmel zeigen', 'Show in the sky')}">${tl('Himmel', 'Sky')}</b>`);
+  if (hasModel(modelId)) acts.push(`<b class="cosMore" data-sa="model" title="${o.kind === 'moon' && o.id !== 'Moon' ? tl('Im Planetenmodell', 'In the planet model') : tl('3D-Modell', '3D model')}">${tl('Modell', 'Model')}</b>`);
+  const plain = (o.kind === 'minor' && !o.def) || (o.kind === 'moon' && !['Moon', 'Io', 'Europa', 'Ganymed', 'Kallisto', 'Enceladus'].includes((o.key || o.name).replace('moon:', '')));
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span>${acts.join('')}<b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody">` + (text ? `<p class="orText">${esc(text)} <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>` : `<p class="orText"><a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>`) +
-    (plain ? `<p class="muted small">Oberfläche nicht kartiert: neutrale Kugel in ungefährer Größe.</p>` : '') +
-    `<p class="muted small">Orte berechnet mit Astronomy Engine, Monde aus JPL-Horizons-Bahndaten, Kleinkörper aus JPL-Bahnelementen; Größen und Abstände maßstäblich, Kreise markieren die Lage. Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p></div>`;
+    (plain ? `<p class="muted small">${tl('Oberfläche nicht kartiert: neutrale Kugel in ungefährer Größe.', 'Surface not mapped: neutral sphere of approximate size.')}</p>` : '') +
+    `<p class="muted small">${tl('Orte berechnet mit Astronomy Engine, Monde aus JPL-Horizons-Bahndaten, Kleinkörper aus JPL-Bahnelementen; Größen und Abstände maßstäblich, Kreise markieren die Lage. Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.', 'Positions computed with Astronomy Engine, moons from JPL Horizons orbit data, small bodies from JPL orbital elements; sizes and distances to scale, circles mark the positions. Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space for the overview.')}</p></div>`;
   $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
 }
 // Gürtel, Heliosphäre und Raumsonden (js/belts.js)
@@ -1064,28 +1069,40 @@ const SOL_REGION = {
   'probe:-24': 'Gestartet am 6. April 1973, flog an Jupiter (1974) und als erste Sonde an Saturn (1979) vorbei. Der Kontakt endete 1995; die Bahn ist hier weitergerechnet.',
   'probe:-98': 'Gestartet am 19. Januar 2006, flog am 14. Juli 2015 an Pluto und am 1. Januar 2019 an Arrokoth vorbei, dem fernsten je besuchten Körper.',
 };
+const SOL_REGION_EN = {
+  'belt:main': 'Between Mars and Jupiter, about 2.1 to 3.3 AU from the Sun, more than 1.5 million known asteroids orbit. Together they have only about 3 % of the Moon’s mass (Pitjeva & Pitjev 2018), and Ceres alone accounts for almost 40 % of that. Where the orbital period is in a simple ratio to Jupiter’s, gaps stay empty – the Kirkwood gaps, for example at 2.5 and 2.8 AU. The Hilda group at 4 AU moves in a 3:2 resonance with Jupiter and forms a triangle.',
+  'belt:trojan': 'Two swarms of asteroids share Jupiter’s orbit: 60° ahead of it (Lagrange point L4) and 60° behind it (L5). There, the pull of the Sun and Jupiter and the centrifugal force balance out. The Lucy probe has been on its way to them since 2021.',
+  'belt:kuiper': 'Beyond Neptune’s orbit, about 30 to 50 AU from the Sun, icy small bodies orbit – leftovers from the formation of the Solar System. Pluto and the plutinos move in a 3:2 resonance with Neptune at 39.4 AU; the classical objects lie between about 42 and 48 AU. Farther out follows the scattered disk with highly eccentric orbits.',
+  'helio:ts': 'Here the solar wind, moving at around 400 km/s, abruptly slows to subsonic speed and piles up. Voyager 1 crossed this shock front on 16 December 2004 at 94 AU, Voyager 2 on 30 August 2007 at 84 AU: the heliosphere is not round.',
+  'helio:hp': 'The heliopause separates the solar wind from the interstellar gas. Voyager 1 crossed it on 25 August 2012 at 121.6 AU, Voyager 2 on 5 November 2018 at 119 AU; both have been flying through interstellar space ever since. The interstellar gas flows against the heliosphere from the direction of Ophiuchus; on the far side it stretches into a tail whose length and shape are still debated.',
+  'probe:-31': 'Launched on 5 September 1977, flew past Jupiter (1979) and Saturn (1980). Since 2012 the first human-made object in interstellar space and the most distant one.',
+  'probe:-32': 'Launched on 20 August 1977. Still the only probe to have visited Uranus (1986) and Neptune (1989); in interstellar space since November 2018.',
+  'probe:-23': 'Launched on 3 March 1972, the first probe through the asteroid belt and past Jupiter (1973). Contact ended in 2003; the trajectory is extrapolated here.',
+  'probe:-24': 'Launched on 6 April 1973, flew past Jupiter (1974) and, as the first probe, Saturn (1979). Contact ended in 1995; the trajectory is extrapolated here.',
+  'probe:-98': 'Launched on 19 January 2006, flew past Pluto on 14 July 2015 and Arrokoth on 1 January 2019 – the most distant body ever visited.',
+};
 function renderSolRegion(o) {
-  const f = solar.facts(o), B = solar.belts, H = solar.probeData && solar.probeData.helio, au = x => fmtNum(x, x < 10 ? 2 : 1) + ' AE', facts = [], c = B ? B.count : null;
+  const f = solar.facts(o), B = solar.belts, H = solar.probeData && solar.probeData.helio, au = x => fmtNum(x, x < 10 ? 2 : 1) + tl(' AE', ' AU'), facts = [], c = B ? B.count : null;
   const de = n => fmtNum(n, 0);
-  if (o.id === 'belt:main') facts.push(['Abstand Sonne', '2,1–3,3 AE'], ['Bekannt', 'über 1,5 Millionen'], ['Gezeigt', c ? de(c.main + c.hilda) + ' · die hellsten' : '…']);
-  if (o.id === 'belt:trojan') facts.push(['Lage', '60° vor und hinter Jupiter'], ['Gezeigt', c ? de(c.trojan) + ' (alle bekannten)' : '…']);
-  if (o.id === 'belt:kuiper') facts.push(['Abstand Sonne', '30–50 AE'], ['Bekannt', c ? de(c.tno) + ' transneptunische Objekte' : '…'], ['Nachgebildet', B ? de(B.nClones) + ' klassische Objekte' : '…']);
-  if (o.id === 'helio:ts' && H) facts.push(['Nase (Modell)', au(H.ts.R0)], ['Voyager 1', '94 AE · 16.12.2004'], ['Voyager 2', '84 AE · 30.8.2007']);
-  if (o.id === 'helio:hp' && H) facts.push(['Nase (Modell)', au(H.hp.R0)], ['Voyager 1', '121,6 AE · 25.8.2012'], ['Voyager 2', '119 AE · 5.11.2018']);
+  if (o.id === 'belt:main') facts.push([tl('Abstand Sonne', 'From Sun'), tl('2,1–3,3 AE', '2.1–3.3 AU')], [tl('Bekannt', 'Known'), tl('über 1,5 Millionen', 'over 1.5 million')], [tl('Gezeigt', 'Shown'), c ? de(c.main + c.hilda) + tl(' · die hellsten', ' · the brightest') : '…']);
+  if (o.id === 'belt:trojan') facts.push([tl('Lage', 'Location'), tl('60° vor und hinter Jupiter', '60° ahead of and behind Jupiter')], [tl('Gezeigt', 'Shown'), c ? de(c.trojan) + tl(' (alle bekannten)', ' (all known)') : '…']);
+  if (o.id === 'belt:kuiper') facts.push([tl('Abstand Sonne', 'From Sun'), tl('30–50 AE', '30–50 AU')], [tl('Bekannt', 'Known'), c ? de(c.tno) + tl(' transneptunische Objekte', ' trans-Neptunian objects') : '…'], [tl('Nachgebildet', 'Simulated'), B ? de(B.nClones) + tl(' klassische Objekte', ' classical objects') : '…']);
+  if (o.id === 'helio:ts' && H) facts.push([tl('Nase (Modell)', 'Nose (model)'), au(H.ts.R0)], ['Voyager 1', tl('94 AE · 16.12.2004', '94 AU · 16 Dec 2004')], ['Voyager 2', tl('84 AE · 30.8.2007', '84 AU · 30 Aug 2007')]);
+  if (o.id === 'helio:hp' && H) facts.push([tl('Nase (Modell)', 'Nose (model)'), au(H.hp.R0)], ['Voyager 1', tl('121,6 AE · 25.8.2012', '121.6 AU · 25 Aug 2012')], ['Voyager 2', tl('119 AE · 5.11.2018', '119 AU · 5 Nov 2018')]);
   if (o.kind === 'probe') {
     // Geschwindigkeit zum gezeigten Zeitpunkt aus der Bahn (±5 Tage)
     const jd = 2451545 + solar.time.tt, a = solMod.probePos(o.probe, jd - 5), b = solMod.probePos(o.probe, jd + 5), kms = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 10 * 149597870.7 / 86400 : 0;
-    if (o.gone) facts.push(['Status', 'noch nicht gestartet']);
-    else facts.push(['Abstand Sonne', au(f.sunD)], ['Abstand Erde', au(f.earthD)], ['Licht braucht', fmtNum(f.earthD * 499.004784 / 3600, 1) + ' Stunden'], ['Geschwindigkeit', '≈ ' + fmtNum(kms, 1) + ' km/s']);
+    if (o.gone) facts.push(['Status', tl('noch nicht gestartet', 'not yet launched')]);
+    else facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)], [tl('Abstand Erde', 'From Earth'), au(f.earthD)], [tl('Licht braucht', 'Light time'), fmtNum(f.earthD * 499.004784 / 3600, 1) + tl(' Stunden', ' hours')], [tl('Geschwindigkeit', 'Speed'), '≈ ' + fmtNum(kms, 1) + ' km/s']);
   }
-  const src = o.kind === 'probe' ? 'Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet.'
-    : o.id.startsWith('helio') ? 'Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.'
-    : 'Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.' + (o.id === 'belt:kuiper' ? ' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.' : '');
+  const src = o.kind === 'probe' ? tl('Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet.', 'Trajectory: NASA/JPL Horizons (to the end of 2026), extrapolated in a straight line after that.')
+    : o.id.startsWith('helio') ? tl('Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.', 'Shape: streamlined half-body (flow model after Parker 1961) for the heliopause and a closed surface for the termination shock, both fitted through the Voyager crossings; inflow direction λ = 255.7°, β = 5.1° (IBEX, McComas et al. 2015). The far side and tail are not measured, only modeled.')
+    : tl('Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.', 'Orbits: NASA/JPL Small-Body Database (as of 31 Dec 2026), computed on the GPU for every point in time using Kepler’s laws.') + (o.id === 'belt:kuiper' ? tl(' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.', ' Only a small fraction of the objects is known; the simulated ones take on the orbit shapes of the known classical objects (42–47.5 AU) at random positions.') : '');
   const open = !!S.sol.infoOpen;
-  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span><b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
-    `<div class="cosBody"><p class="orText">${esc(SOL_REGION[o.id] || '')} <a data-wiki="${esc(o.wiki || o.name)}" role="link">Wikipedia</a></p>` +
-    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p></div>`;
+    `<div class="cosBody"><p class="orText">${esc((EN ? SOL_REGION_EN : SOL_REGION)[o.id] || '')} <a data-wiki="${esc(o.wiki || o.wde || o.name)}" role="link">Wikipedia</a></p>` +
+    `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space for the overview.')}</p></div>`;
   $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
 }
 function bindSolar() {
@@ -1105,11 +1122,12 @@ function bindSolar() {
     if (!a) { if (e.target.closest('[data-ci]')) { S.sol = { ...S.sol, infoOpen: !S.sol.infoOpen }; save(); renderSolInfo(solar.byId.get($('solInfo').dataset.id)); $('solInfo').scrollTop = 0; } return; }
     const o = solar.byId.get($('solInfo').dataset.id); if (!o) return;
     if (a.dataset.sa === 'sky') { closeSolar(); select({ kind: 'body', id: o.id }, true); }
-    if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? o.name : null); }
+    if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? (o.key || o.name) : null); }
   };
 }
 // ---------- Kosmos ----------
 let cosMod = null, cosmos = null, cosText = null, cosHudT = 0;
+const COS_CHIPS_EN = { sun: 'Sun', exoall: 'Exoplanets', mw: 'Milky Way', lmc: 'Large Magellanic Cloud', smc: 'Small Magellanic Cloud', sagittarius_1: 'Sagittarius Dwarf', m_033: 'Triangulum Galaxy', lg: 'Local Group', 'grp:M81-Gruppe': 'M81 Group', lv: 'Local Volume', virgo: 'Virgo Cluster', fornax: 'Fornax Cluster', vsc: 'Virgo Supercluster', norma: 'Great Attractor', perseus: 'Perseus Cluster', coma: 'Coma Cluster', web: 'Cosmic web', univ: 'Cosmic microwave background' };
 const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
   ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
   ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
@@ -1124,7 +1142,7 @@ function loadCosmos() {
     v.onFocus = o => { renderCosInfo(o); document.querySelectorAll('#cosChips [data-cf]').forEach(b => b.classList.toggle('on', b.dataset.cf === o.id)); const b = document.querySelector(`#cosChips [data-cf="${CSS.escape(o.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
     v.onEmptyDouble = () => { const p = v.parentOf(v.focusId); if (p) v.focus(p); };
     v.onFrame = cosTick;
-    $('cosChips').innerHTML = COS_CHIPS.map(([id, n]) => `<button data-cf="${esc(id)}">${esc(n)}</button>`).join('');
+    $('cosChips').innerHTML = COS_CHIPS.map(([id, n]) => `<button data-cf="${esc(id)}">${esc(EN ? COS_CHIPS_EN[id] || n : n)}</button>`).join('');
     try { await v.init('./'); } catch (e) { v.renderer.domElement.remove(); $('cosLabels').innerHTML = ''; throw e; }
     cosmos = v; return v;
   })().catch(e => { cosLoading = null; throw e; });
@@ -1133,8 +1151,8 @@ function loadCosmos() {
 async function openCosmos(focusId) {
   closeViews('cosmos');
   $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
-  if (!cosmos) $('cosHud').textContent = 'Lade Kosmos-Daten …';
-  try { await loadCosmos(); } catch (e) { console.error(e); toast('Kosmos konnte nicht geladen werden.'); closeCosmos(); return; }
+  if (!cosmos) $('cosHud').textContent = tl('Lade Kosmos-Daten …', 'Loading cosmos data …');
+  try { await loadCosmos(); } catch (e) { console.error(e); toast(tl('Kosmos konnte nicht geladen werden.', 'Could not load the Cosmos view.')); closeCosmos(); return; }
   if ($('cosmos').hidden) return;   // inzwischen geschlossen
   cosmos.setOpts(S.cos); syncCosMenu();
   if (focusId && cosmos.byId.has(focusId)) cosmos.focus(focusId);
@@ -1145,62 +1163,75 @@ function closeCosmos() { $('cosmos').hidden = true; $('btnCosmos').classList.rem
 function syncCosMenu() { document.querySelectorAll('#cosMenu [data-co]').forEach(x => { x.checked = !!S.cos[x.dataset.co]; }); }
 function cosTick(dist, fo) {
   const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
-  $('cosHud').innerHTML = `Fokus <b>${esc(fo.name)}</b> · Kamera ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj'))}`;
+  $('cosHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj').replace('light-years', 'ly'))}`;
 }
-const COS_KIND = { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
+const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
 function galType(g) {
-  const t = g.t || '', base = /^dSph/.test(t) ? 'Zwerg-Sphäroidalgalaxie' : /^(E|cE|cD)/.test(t) ? 'Elliptische Galaxie' : /^S0/.test(t) ? 'Linsenförmige Galaxie' : /^SB|^SAB|^\(R\)SAB/.test(t) ? 'Balkenspiralgalaxie' : /^S|^\(R\)S/.test(t) ? 'Spiralgalaxie' : /^I/.test(t) ? 'Irreguläre Galaxie' : '';
+  const t = g.t || '', base = /^dSph/.test(t) ? tl('Zwerg-Sphäroidalgalaxie', 'Dwarf spheroidal galaxy') : /^(E|cE|cD)/.test(t) ? tl('Elliptische Galaxie', 'Elliptical galaxy') : /^S0/.test(t) ? tl('Linsenförmige Galaxie', 'Lenticular galaxy') : /^SB|^SAB|^\(R\)SAB/.test(t) ? tl('Balkenspiralgalaxie', 'Barred spiral galaxy') : /^S|^\(R\)S/.test(t) ? tl('Spiralgalaxie', 'Spiral galaxy') : /^I/.test(t) ? tl('Irreguläre Galaxie', 'Irregular galaxy') : '';
   if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
-  return g.kind === 'host' || (g.m || 0) > 9.3 ? 'Galaxie' : 'Zwerggalaxie';
+  return g.kind === 'host' || (g.m || 0) > 9.3 ? tl('Galaxie', 'Galaxy') : tl('Zwerggalaxie', 'Dwarf galaxy');
 }
-function solarMass(lg) { const x = Math.pow(10, lg); return x >= 1e12 ? fmtNum(x / 1e12, 1) + ' Billionen' : x >= 1e9 ? fmtNum(x / 1e9, x < 1e10 ? 1 : 0) + ' Milliarden' : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + ' Millionen' : Math.round(x).toLocaleString('de-DE'); }
+function solarMass(lg) { const x = Math.pow(10, lg); return x >= 1e12 ? fmtNum(x / 1e12, 1) + tl(' Billionen', ' trillion') : x >= 1e9 ? fmtNum(x / 1e9, x < 1e10 ? 1 : 0) + tl(' Milliarden', ' billion') : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + tl(' Millionen', ' million') : Math.round(x).toLocaleString(LOC); }
 function cosDso(o) {
   const names = [];
   if (o.gal) { const k = o.gal.k, mm = /^m_0*(\d+)$/.exec(k), nn = /^ngc_0*(\d+)$/.exec(k); if (mm) names.push('M' + mm[1]); if (nn) names.push('NGC ' + nn[1]); names.push(o.gal.n); }
   if (o.kind === 'gc') names.push(o.name.replace(/^NGC\s*0*/, 'NGC '));
   if (o.id === 'virgo') names.push('M87');
-  return catalog.dso.find(d => names.some(n => n === d.id || n === d.ngc || (d.de && n.startsWith(d.de))));
+  return catalog.dso.find(d => names.some(n => n === d.id || n === d.ngc || (d.de && n.startsWith(d.de)) || (d.wde && n.startsWith(d.wde))));
+}
+// Quellenangaben der Kosmos-Ansicht auf Englisch (gleiche Logik wie in renderCosInfo)
+function cosSrcEn(o) {
+  return o.cl && o.cl.mcxc ? 'Cluster: X-ray catalog MCXC (Piffaretti et al. 2011): position, mass, radius, luminosity; the violet glow shows the hot gas as a β model (false color), the golden sheen the intracluster light, i.e. stars drifting freely between the galaxies (shape modeled, cf. Zibetti et al. 2005). Galaxies: 2MASS Redshift Survey (Huchra et al. 2012), members moved back from redshift space into the cluster (depth from an NFW profile, modeled). '
+      + (o.id === 'virgo' ? 'Plus 1137 members of the Virgo Cluster Catalog (Binggeli et al. 1985) with measured type and brightness; distance 16.5 Mpc (Mei et al. 2007), depth modeled.'
+        : o.id === 'fornax' ? 'Plus 564 dwarf galaxies from the Fornax Deep Survey (Venhola et al. 2018) with measured shape, size and brightness; distance 20.0 Mpc (Blakeslee et al. 2009), depth modeled.'
+        : 'Faint members below the 2MRS limit modeled down to M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': number from the mass (Lin et al. 2004), brightnesses from a Schechter function with more dwarf galaxies at the faint end (Popesso et al. 2006), types from the morphology–density relation, positions random within the NFW profile.') + ' All galaxies are 3D disks by type, size and axis ratio; spiral arms, bar orientation and unknown orientations are modeled.'
+    : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxies: 2MASS Redshift Survey (Huchra et al. 2012). Distances from redshift with H₀ = 70 km/s/Mpc; clusters therefore appear stretched along the line of sight (“fingers of God”). In the X-ray clusters (MCXC) the members are moved back into real space. Each galaxy is a 3D disk by type, size (K band) and axis ratio; where the type is missing (41 %), it is filled in statistically.'
+    : o.kind === 'univ' ? 'Map: Planck PR3 (ESA/Planck Collaboration), via CDS HiPS, smoothed to 0.5°.'
+    : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milky Way as a model: spiral arms Reid et al. 2019, bar Wegg & Gerhard 2013, disk Bland-Hawthorn & Gerhard 2016, Sun’s distance GRAVITY 2021.'
+    : o.model ? 'Position and properties: Local Volume Database v1.1.3 (Pace 2025). Own 3D model, not an image: shape, size (D25), axis ratio and orientation on the sky from the RC3 catalog (de Vaucouleurs et al. 1991), structure from the Hubble type' + (o.id === 'lmc' ? ', inclination van der Marel & Cioni 2001' : o.id === 'm_031' ? ', inclination Corbelli et al. 2010' : o.id === 'm_033' ? ', inclination Corbelli & Schneider 1997' : '') + '. Oriented as seen on the sky from Earth.'
+    : o.gx ? 'Position and properties: Local Volume Database v1.1.3 (Pace 2025). Own 3D model, not an image: type, size, axis ratio, star formation (Hα, UV) from the Updated Nearby Galaxy Catalog (Karachentsev et al. 2013) and the LVDB; positions of individual star-forming regions, arms and bars modeled' + (o.gx[4] == null ? ', as is the orientation on the sky' : '') + '.'
+    : 'Position and properties: Local Volume Database v1.1.3 (Pace 2025); sizes from Wikipedia angular sizes. Glowing patches show the approximate extent.';
 }
 function renderCosInfo(o) {
   if (!o || !cosmos) return;
   const M = cosMod, f = cosmos.facts(o), facts = [], g = o.gal;
   const both = k => `${M.lyText(k)} · ${M.distUnit(k)}`;
   if (o.kind === 'exo' || o.kind === 'exoall') return renderExoInfo(o);
-  if (o.kind === 'sun') facts.push(['Abstand zum Zentrum', both(f.dGc)]);
-  else if (o.kind === 'mw') facts.push(['Sonne – Zentrum', both(f.dSun)]);
-  else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? 'Mittelpunkt entfernt' : ['group', 'scl'].includes(o.kind) ? 'Zentrum entfernt' : 'Entfernung', o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · gemessen` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? ' (aus z)' : '')]);
+  if (o.kind === 'sun') facts.push([tl('Abstand zum Zentrum', 'From the center'), both(f.dGc)]);
+  else if (o.kind === 'mw') facts.push([tl('Sonne – Zentrum', 'Sun – center'), both(f.dSun)]);
+  else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? tl('Mittelpunkt entfernt', 'Center distance') : ['group', 'scl'].includes(o.kind) ? tl('Zentrum entfernt', 'Center distance') : tl('Entfernung', 'Distance'), o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · ${tl('gemessen', 'measured')}` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? tl(' (aus z)', ' (from z)') : '')]);
   if (g) {
-    if (f.dSun < 3000) facts.push(['Abstand Milchstraße', both(f.dGc)]);
-    if (g.D25) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D25) + ' (D25)']);
-    else if (g.D) facts.push(['Durchmesser', '≈ ' + M.lyText(g.D)]);
-    if (g.m) facts.push(['Sternmasse', '≈ ' + solarMass(g.m) + ' M☉']);
-    if (g.mv != null) facts.push(['Absolute Helligkeit', fmtNum(g.mv, 1) + ' mag']);
-    if (g.v != null) facts.push(['Radialgeschw.', `${g.v > 0 ? '+' : ''}${fmtNum(g.v, 0)} km/s`]);
-    facts.push(['Licht unterwegs', M.lyText(f.dSun).replace('Lichtjahre', 'Jahre')]);
+    if (f.dSun < 3000) facts.push([tl('Abstand Milchstraße', 'From the Milky Way'), both(f.dGc)]);
+    if (g.D25) facts.push([tl('Durchmesser', 'Diameter'), '≈ ' + M.lyText(g.D25) + ' (D25)']);
+    else if (g.D) facts.push([tl('Durchmesser', 'Diameter'), '≈ ' + M.lyText(g.D)]);
+    if (g.m) facts.push([tl('Sternmasse', 'Stellar mass'), '≈ ' + solarMass(g.m) + ' M☉']);
+    if (g.mv != null) facts.push([tl('Absolute Helligkeit', 'Absolute magnitude'), fmtNum(g.mv, 1) + ' mag']);
+    if (g.v != null) facts.push([tl('Radialgeschw.', 'Radial velocity'), `${g.v > 0 ? '+' : ''}${fmtNum(g.v, 0)} km/s`]);
+    facts.push([tl('Licht unterwegs', 'Light travel time'), M.lyText(f.dSun).replace('Lichtjahre', 'Jahre').replace('light-years', 'years')]);
   }
-  if (o.kind === 'gc') facts.push(['Abstand zum Zentrum', both(f.dGc)]);
-  if (o.kind === 'mw') facts.push(['Durchmesser', '82.000–90.000 Lj (D25)'], ['Sterne', '100 bis über 400 Milliarden'], ['Masse', '≈ 1,5 Billionen M☉']);
-  if (o.kind === 'bh') facts.push(['Masse', '≈ 4,3 Millionen M☉']);
-  if (o.kind === 'arm') facts.push(['Knick bei', `R = ${fmtNum(o.arm.rk, 2)} kpc`], ['Steigungswinkel', `${fmtNum(o.arm.pl, 1)}° / ${fmtNum(o.arm.ph, 1)}°`], ['Vermessen', `Azimut ${o.arm.b0}° bis ${o.arm.b1}°`]);
-  if (o.members) facts.push(['Galaxien im Katalog', fmtNum(o.members, 0)]);
+  if (o.kind === 'gc') facts.push([tl('Abstand zum Zentrum', 'From the center'), both(f.dGc)]);
+  if (o.kind === 'mw') facts.push([tl('Durchmesser', 'Diameter'), tl('82.000–90.000 Lj (D25)', '82,000–90,000 ly (D25)')], [tl('Sterne', 'Stars'), tl('100 bis über 400 Milliarden', '100 to over 400 billion')], [tl('Masse', 'Mass'), tl('≈ 1,5 Billionen M☉', '≈ 1.5 trillion M☉')]);
+  if (o.kind === 'bh') facts.push([tl('Masse', 'Mass'), tl('≈ 4,3 Millionen M☉', '≈ 4.3 million M☉')]);
+  if (o.kind === 'arm') facts.push([tl('Knick bei', 'Kink at'), `R = ${fmtNum(o.arm.rk, 2)} kpc`], [tl('Steigungswinkel', 'Pitch angle'), `${fmtNum(o.arm.pl, 1)}° / ${fmtNum(o.arm.ph, 1)}°`], [tl('Vermessen', 'Measured'), tl(`Azimut ${o.arm.b0}° bis ${o.arm.b1}°`, `azimuth ${o.arm.b0}° to ${o.arm.b1}°`)]);
+  if (o.members) facts.push([tl('Galaxien im Katalog', 'Galaxies in catalog'), fmtNum(o.members, 0)]);
   if (o.cl) {
     const z = o.cl.vFrame / M.C;
     // z wie gemessen (heliozentrisch); die Fluchtgeschwindigkeit für die Entfernung ist um die Bewegung der Milchstraße bereinigt
-    facts.push(['Rotverschiebung', 'z = ' + fmtNum(o.cl.zh ?? z, 4)], ['Fluchtgeschw.', fmtNum(o.cl.vFrame, 0) + ' km/s (ohne Bewegung der Milchstraße)']);
-    if (o.cl.dMeas && !o.cl.real) facts.push(['Lage im Modell', both(o.cl.dz) + ' (Rotverschiebung)']);
-    facts.push(['Licht unterwegs', fmtNum(M.lookback(z) * 1000, 0) + ' Mio. Jahre']);
+    facts.push([tl('Rotverschiebung', 'Redshift'), 'z = ' + fmtNum(o.cl.zh ?? z, 4)], [tl('Fluchtgeschw.', 'Recession velocity'), fmtNum(o.cl.vFrame, 0) + tl(' km/s (ohne Bewegung der Milchstraße)', ' km/s (without Milky Way motion)')]);
+    if (o.cl.dMeas && !o.cl.real) facts.push([tl('Lage im Modell', 'Position in model'), both(o.cl.dz) + tl(' (Rotverschiebung)', ' (redshift)')]);
+    facts.push([tl('Licht unterwegs', 'Light travel time'), fmtNum(M.lookback(z) * 1000, 0) + tl(' Mio. Jahre', ' million years')]);
     const X = o.cl.mcxc;
-    if (X) facts.push(['Masse (M500)', '≈ ' + solarMass(14 + Math.log10(X.m5)) + ' M☉'], ['Radius r500', '≈ ' + M.lyText(X.r5)], ['Röntgenleuchtkraft', fmtNum(X.l5, X.l5 < 1 ? 2 : 1) + ' × 10⁴⁴ erg/s'], ['Geschw.-Streuung', '≈ ' + fmtNum(X.sig, 0) + ' km/s (aus der Masse)']);
-    if (o.cl.n2) facts.push(['2MRS-Galaxien im Haufen', fmtNum(o.cl.n2, 0)]);
+    if (X) facts.push([tl('Masse (M500)', 'Mass (M500)'), '≈ ' + solarMass(14 + Math.log10(X.m5)) + ' M☉'], ['Radius r500', '≈ ' + M.lyText(X.r5)], [tl('Röntgenleuchtkraft', 'X-ray luminosity'), fmtNum(X.l5, X.l5 < 1 ? 2 : 1) + ' × 10⁴⁴ erg/s'], [tl('Geschw.-Streuung', 'Velocity dispersion'), '≈ ' + fmtNum(X.sig, 0) + tl(' km/s (aus der Masse)', ' km/s (from mass)')]);
+    if (o.cl.n2) facts.push([tl('2MRS-Galaxien im Haufen', '2MRS galaxies in cluster'), fmtNum(o.cl.n2, 0)]);
   }
-  if (o.kind === 'scl' && !o.cl) facts.push(['Ausdehnung', '≈ ' + M.lyText(o.r * 2)]);
-  if (o.kind === 'web') facts.push(['Galaxien', o.n ? fmtNum(o.n, 0) : 'noch nicht geladen'], ['Reichweite', '≈ ' + M.lyText(o.r)]);
-  if (o.kind === 'univ') facts.push(['Radius', '≈ 46 Mrd. Lichtjahre'], ['Temperatur', '2,725 K']);
+  if (o.kind === 'scl' && !o.cl) facts.push([tl('Ausdehnung', 'Extent'), '≈ ' + M.lyText(o.r * 2)]);
+  if (o.kind === 'web') facts.push([tl('Galaxien', 'Galaxies'), o.n ? fmtNum(o.n, 0) : tl('noch nicht geladen', 'not loaded yet')], [tl('Reichweite', 'Range'), '≈ ' + M.lyText(o.r)]);
+  if (o.kind === 'univ') facts.push(['Radius', tl('≈ 46 Mrd. Lichtjahre', '≈ 46 billion light-years')], [tl('Temperatur', 'Temperature'), tl('2,725 K', '2.725 K')]);
   const text = cosText[o.id] || (o.kind === 'arm' ? cosText.arm : o.kind === 'gc' ? cosText.gc : '');
   const wiki = o.wiki || (g && g.w) || (o.kind === 'gc' ? o.name : o.kind === 'arm' ? (o.id === 'arm:local' ? 'Orionarm' : 'Spiralarm') : o.kind === 'mw' ? 'Milchstraße' : o.kind === 'sun' ? 'Sonne' : o.kind === 'bh' ? 'Sagittarius A*' : o.kind === 'web' ? 'Filament (Kosmologie)' : g ? g.n : null);
   const dso = cosDso(o);
-  const type = g ? galType(g) + (g.h === 'mw' ? ' · Begleiter der Milchstraße' : g.h === 'm_031' ? ' · Begleiter von Andromeda' : '') : COS_KIND[o.kind] || '';
-  const src = o.cl && o.cl.mcxc ? 'Haufen: Röntgenkatalog MCXC (Piffaretti et al. 2011): Lage, Masse, Radius, Leuchtkraft; das violette Leuchten zeigt das heiße Gas als β-Modell (Falschfarbe), der goldene Schein das Intracluster-Licht, also Sterne, die frei zwischen den Galaxien treiben (Form nachgebildet, vgl. Zibetti et al. 2005). Galaxien: 2MASS Redshift Survey (Huchra et al. 2012), die Mitglieder aus dem Rotverschiebungsraum in den Haufen zurückgesetzt (Tiefe nach NFW-Profil, nachgebildet). '
+  const type = g ? galType(g) + (g.h === 'mw' ? tl(' · Begleiter der Milchstraße', ' · satellite of the Milky Way') : g.h === 'm_031' ? tl(' · Begleiter von Andromeda', ' · satellite of Andromeda') : '') : COS_KIND[o.kind] || '';
+  const src = EN ? cosSrcEn(o) : o.cl && o.cl.mcxc ? 'Haufen: Röntgenkatalog MCXC (Piffaretti et al. 2011): Lage, Masse, Radius, Leuchtkraft; das violette Leuchten zeigt das heiße Gas als β-Modell (Falschfarbe), der goldene Schein das Intracluster-Licht, also Sterne, die frei zwischen den Galaxien treiben (Form nachgebildet, vgl. Zibetti et al. 2005). Galaxien: 2MASS Redshift Survey (Huchra et al. 2012), die Mitglieder aus dem Rotverschiebungsraum in den Haufen zurückgesetzt (Tiefe nach NFW-Profil, nachgebildet). '
       + (o.id === 'virgo' ? 'Dazu 1137 Mitglieder des Virgo Cluster Catalog (Binggeli et al. 1985) mit gemessenem Typ und Helligkeit; Entfernung 16,5 Mpc (Mei et al. 2007), Tiefe nachgebildet.'
         : o.id === 'fornax' ? 'Dazu 564 Zwerggalaxien der Fornax Deep Survey (Venhola et al. 2018) mit gemessener Form, Größe und Helligkeit; Entfernung 20,0 Mpc (Blakeslee et al. 2009), Tiefe nachgebildet.'
         : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet, bis M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion mit mehr Zwerggalaxien am schwachen Ende (Popesso et al. 2006), Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
@@ -1210,10 +1241,10 @@ function renderCosInfo(o) {
     : o.model ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Form, Größe (D25), Achsenverhältnis und Ausrichtung am Himmel aus dem RC3-Katalog (de Vaucouleurs et al. 1991), Aufbau nach dem Hubble-Typ' + (o.id === 'lmc' ? ', Neigung van der Marel & Cioni 2001' : o.id === 'm_031' ? ', Neigung Corbelli et al. 2010' : o.id === 'm_033' ? ', Neigung Corbelli & Schneider 1997' : '') + '. Von der Erde aus gesehen wie am Himmel ausgerichtet.'
     : o.gx ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Typ, Größe, Achsenverhältnis, Sternentstehung (Hα, UV) aus dem Updated Nearby Galaxy Catalog (Karachentsev et al. 2013) und der LVDB; Lage einzelner Sternentstehungsgebiete, Arme und Balken nachgebildet' + (o.gx[4] == null ? ', ebenso die Ausrichtung am Himmel' : '') + '.'
     : 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025); Größen aus Wikipedia-Winkelmaßen. Leuchtflecke zeigen die ungefähre Ausdehnung.';
-  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="Am Himmel zeigen">Himmel</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="${tl('Am Himmel zeigen', 'Show in the sky')}">${tl('Himmel', 'Sky')}</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
-    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p></div>`;
+    `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
   $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }
 // Exoplaneten: Daten aus dem NASA Exoplanet Archive (data/cosmos/exo.json, siehe tools/cosmos_exo.py)
@@ -1223,41 +1254,42 @@ function exoPlanet(p, ex) {
   if (m != null) { const pre = mp === 2 || calc & 4 ? '≈ ' : '', mm = m >= 50 ? fmtNum(m / M_JUP, m / M_JUP < 10 ? 2 : 1) + ' Mᴊ' : fmtNum(m, m < 10 ? 2 : 1) + ' M⊕'; part.push(pre + mm + (mp === 1 ? ' (min.)' : '')); }
   if (r != null) part.push((calc & 1 ? '≈ ' : '') + (r >= 6 ? fmtNum(r / R_JUP, 2) + ' Rᴊ' : fmtNum(r, 2) + ' R⊕'));
   const orb = [];
-  if (per != null) orb.push(per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 1000 ? fmtNum(per, per < 10 ? 2 : 1) + ' Tage' : fmtNum(per / 365.25, per < 36525 ? 1 : 0) + ' Jahre');
-  if (a != null) orb.push(fmtNum(a, a < 0.1 ? 3 : a < 10 ? 2 : 0) + ' AE');
+  if (per != null) orb.push(per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 1000 ? fmtNum(per, per < 10 ? 2 : 1) + tl(' Tage', ' days') : fmtNum(per / 365.25, per < 36525 ? 1 : 0) + tl(' Jahre', ' years'));
+  if (a != null) orb.push(fmtNum(a, a < 0.1 ? 3 : a < 10 ? 2 : 0) + tl(' AE', ' AU'));
   if (teq != null) orb.push((calc & 2 ? '≈ ' : '') + fmtNum(teq, 0) + ' K');
   if (ecc) orb.push('e = ' + fmtNum(ecc, 2));
-  const meth = cosMod.METH_DE[ex.meth[mi]] || ex.meth[mi];
-  return `<div class="exoPl"><b>${esc(l)}</b><span>${esc(part.join(' · ') || 'Masse/Radius unbekannt')}</span><span>${esc(orb.join(' · '))}</span>` +
-    `<span class="muted">${yr} · ${esc(meth)} · ${esc(ex.fac[fi])}${contro ? ' · <i>umstritten</i>' : ''}</span></div>`;
+  const meth = (EN ? ex.meth[mi] : cosMod.METH_DE[ex.meth[mi]]) || ex.meth[mi];
+  return `<div class="exoPl"><b>${esc(l)}</b><span>${esc(part.join(' · ') || tl('Masse/Radius unbekannt', 'mass/radius unknown'))}</span><span>${esc(orb.join(' · '))}</span>` +
+    `<span class="muted">${yr} · ${esc(meth)} · ${esc(ex.fac[fi])}${contro ? tl(' · <i>umstritten</i>', ' · <i>disputed</i>') : ''}</span></div>`;
 }
 function renderExoInfo(o) {
-  const M = cosMod, ex = cosmos.exo, facts = [], dt = ex.date.split('-').reverse().join('.');
+  const M = cosMod, ex = cosmos.exo, facts = [], dt = EN ? ex.date : ex.date.split('-').reverse().join('.');
   let type = COS_KIND[o.kind], body = '', text = '', wiki = o.wiki;
   if (o.kind === 'exoall') {
     const near = ex.sys[0], far = ex.sys[ex.sys.length - 1], fam = M.EXO_FAMOUS[near[0]];
-    facts.push(['Bestätigte Planeten', fmtNum(ex.n, 0)], ['Sterne im Bild', fmtNum(ex.sys.length, 0)], ['Stand', dt],
-      ['Nächstes System', `${fam ? fam[0] : near[0]} · ${M.lyText(near[3] / 1000)}`], ['Fernstes System', `${far[0]} · ${M.lyText(far[3] / 1000)}`]);
-    body = `<div class="solFacts">${Object.entries(ex.methN).map(([k, v]) => `<div><span class="k">${esc(M.METH_DE[k] || k)}</span><b>${fmtNum(v, 0)}</b></div>`).join('')}</div>`;
+    facts.push([tl('Bestätigte Planeten', 'Confirmed planets'), fmtNum(ex.n, 0)], [tl('Sterne im Bild', 'Stars shown'), fmtNum(ex.sys.length, 0)], [tl('Stand', 'As of'), dt],
+      [tl('Nächstes System', 'Nearest system'), `${fam ? fam[0] : near[0]} · ${M.lyText(near[3] / 1000)}`], [tl('Fernstes System', 'Farthest system'), `${far[0]} · ${M.lyText(far[3] / 1000)}`]);
+    body = `<div class="solFacts">${Object.entries(ex.methN).map(([k, v]) => `<div><span class="k">${esc((EN ? k : M.METH_DE[k]) || k)}</span><b>${fmtNum(v, 0)}</b></div>`).join('')}</div>`;
     text = cosText.exoall;
   } else {
     const [, , , d, sp, teff, ms, rs, vm, ns, P] = o.sys;
     const first = P.reduce((x, p) => p[2] < x[2] ? p : x, P[0]);
-    facts.push(['Entfernung', `${M.lyText(d / 1000)} · ${fmtNum(d, d < 10 ? 2 : d < 100 ? 1 : 0)} pc`], ['Planeten', String(P.length)]);
+    facts.push([tl('Entfernung', 'Distance'), `${M.lyText(d / 1000)} · ${fmtNum(d, d < 10 ? 2 : d < 100 ? 1 : 0)} pc`], [tl('Planeten', 'Planets'), String(P.length)]);
     const st = [sp, teff ? fmtNum(teff, 0) + ' K' : '', ms ? fmtNum(ms, 2) + ' M☉' : '', rs ? fmtNum(rs, 2) + ' R☉' : ''].filter(Boolean);
-    if (st.length) facts.push(['Stern', st.join(' · ')]);
-    if (ns > 1) facts.push(['Sterne im System', String(ns)]);
-    if (vm != null) facts.push(['Helligkeit', 'V = ' + fmtNum(vm, 1) + ' mag' + (vm <= 6 ? ' · bloßes Auge' : '')]);
-    facts.push(['Erste Entdeckung', `${first[2]} · ${M.METH_DE[ex.meth[first[1]]] || ex.meth[first[1]]}`]);
-    if (d < 1000) facts.push(['Licht unterwegs', fmtNum(d * 3.26156, d < 10 ? 1 : 0) + ' Jahre']);
+    if (st.length) facts.push([tl('Stern', 'Star'), st.join(' · ')]);
+    if (ns > 1) facts.push([tl('Sterne im System', 'Stars in system'), String(ns)]);
+    if (vm != null) facts.push([tl('Helligkeit', 'Brightness'), 'V = ' + fmtNum(vm, 1) + ' mag' + (vm <= 6 ? tl(' · bloßes Auge', ' · naked eye') : '')]);
+    facts.push([tl('Erste Entdeckung', 'First discovery'), `${first[2]} · ${(EN ? '' : M.METH_DE[ex.meth[first[1]]]) || ex.meth[first[1]]}`]);
+    if (d < 1000) facts.push([tl('Licht unterwegs', 'Light travel time'), fmtNum(d * 3.26156, d < 10 ? 1 : 0) + tl(' Jahre', ' years')]);
     body = `<div class="exoList">${P.map(p => exoPlanet(p, ex)).join('')}</div>`;
     text = cosText[o.id] || cosText.exo;
   }
-  const src = `Daten: NASA Exoplanet Archive (Caltech/IPAC), Tabelle „Planetary Systems Composite Parameters“, Stand ${dt}; nur bestätigte Planeten, ${fmtNum(ex.noDist, 0)} ohne Entfernungsangabe fehlen. „≈“: vom Archiv berechnet statt gemessen, „min.“: Mindestmasse. Der Punkt markiert den Stern; die Planeten sind in diesem Maßstab unsichtbar klein.`;
-  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span><b class="cosMore">${S.cos.infoOpen ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+  const src = tl(`Daten: NASA Exoplanet Archive (Caltech/IPAC), Tabelle „Planetary Systems Composite Parameters“, Stand ${dt}; nur bestätigte Planeten, ${fmtNum(ex.noDist, 0)} ohne Entfernungsangabe fehlen. „≈“: vom Archiv berechnet statt gemessen, „min.“: Mindestmasse. Der Punkt markiert den Stern; die Planeten sind in diesem Maßstab unsichtbar klein.`,
+    `Data: NASA Exoplanet Archive (Caltech/IPAC), table “Planetary Systems Composite Parameters”, as of ${dt}; confirmed planets only, ${fmtNum(ex.noDist, 0)} without a distance are missing. “≈”: computed by the archive rather than measured, “min.”: minimum mass. The dot marks the star; at this scale the planets are invisibly small.`);
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span><b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>${body}` +
-    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.</p></div>`;
+    `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
   $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }
 function bindCosmos() {
@@ -1313,11 +1345,11 @@ function buildFilter() {
   $('filterList').innerHTML = groups.map(g => `<div class="fgroup"><label class="fhead"><input type="checkbox" data-group="${esc(g)}"><b>${esc(g)}</b></label>` +
     CATS.filter(c => c.group === g).map(c => `<label class="frow"><input type="checkbox" data-cat="${c.id}" ${S.filter[c.id] ? 'checked' : ''}>
       <span class="sw" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="muted small">${count(c.id)}</span></label>`).join('') + '</div>').join('') +
-    `<div class="fgroup"><div class="fhead"><b>Anzeige</b></div>
-      <label class="frow"><input type="checkbox" data-opt="track" ${S.track ? 'checked' : ''}><span class="sw trk"></span><span>Bahnverlauf (gewähltes Objekt)</span></label>
-      <label class="frow"><input type="checkbox" data-opt="open3d" ${S.open3d ? 'checked' : ''}><span class="sw" style="background:#46d6e6"></span><span>3D-Modell beim Antippen</span></label>
-      <label class="frow"><input type="checkbox" data-opt="lines" ${S.opts.lines ? 'checked' : ''}><span class="sw" style="background:#7d8fc9"></span><span>Sternbildlinien</span></label>
-      <label class="frow"><input type="checkbox" data-opt="names" ${S.opts.names ? 'checked' : ''}><span class="sw" style="background:#c9d3f0"></span><span>Beschriftungen</span></label></div>`;
+    `<div class="fgroup"><div class="fhead"><b>${tl('Anzeige', 'Display')}</b></div>
+      <label class="frow"><input type="checkbox" data-opt="track" ${S.track ? 'checked' : ''}><span class="sw trk"></span><span>${tl('Bahnverlauf (gewähltes Objekt)', 'Path (selected object)')}</span></label>
+      <label class="frow"><input type="checkbox" data-opt="open3d" ${S.open3d ? 'checked' : ''}><span class="sw" style="background:#46d6e6"></span><span>${tl('3D-Modell beim Antippen', '3D model on tap')}</span></label>
+      <label class="frow"><input type="checkbox" data-opt="lines" ${S.opts.lines ? 'checked' : ''}><span class="sw" style="background:#7d8fc9"></span><span>${tl('Sternbildlinien', 'Constellation lines')}</span></label>
+      <label class="frow"><input type="checkbox" data-opt="names" ${S.opts.names ? 'checked' : ''}><span class="sw" style="background:#c9d3f0"></span><span>${tl('Beschriftungen', 'Labels')}</span></label></div>`;
   const syncHeads = () => $('filterList').querySelectorAll('[data-group]').forEach(h => {
     const cs = CATS.filter(c => c.group === h.dataset.group), on = cs.filter(c => S.filter[c.id]).length;
     h.checked = on === cs.length; h.indeterminate = on > 0 && on < cs.length;
@@ -1354,23 +1386,23 @@ function apodVideo(a) {
   const u = a.url || '';
   if (/\.(mp4|webm|mov)(\?|$)/i.test(u)) return `<video class="hero" src="${esc(u)}" controls playsinline preload="metadata"></video>`;
   if (frameable(u)) return `<div class="vwrap"><iframe src="${esc(u)}" title="${esc(a.title)}" allow="fullscreen; picture-in-picture; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
-  return `<p class="muted small">Heute ein interaktiver Inhalt, der sich nicht in die App einbetten lässt.</p>`;
+  return `<p class="muted small">${tl('Heute ein interaktiver Inhalt, der sich nicht in die App einbetten lässt.', 'Today an interactive item that cannot be embedded in the app.')}</p>`;
 }
 async function loadApod(date) {
   const el = $('tab-apod'); if (date === undefined && el.dataset.loaded) return;
-  el.innerHTML = '<div class="loading">Lade Bild des Tages …</div>';
+  el.innerHTML = `<div class="loading">${tl('Lade Bild des Tages …', 'Loading Picture of the Day …')}</div>`;
   try {
     const a = await apod(S.nasaKey, date || apodDate);
     apodDate = a.date; el.dataset.loaded = '1';
     const img = a.media_type === 'image' ? a.url : a.thumbnail_url;
-    el.innerHTML = `<div class="row"><button id="apPrev">← Vortag</button><input id="apDate" type="date" value="${esc(a.date)}" max="${new Date().toISOString().slice(0, 10)}"><button id="apNext">Folgetag →</button></div>
+    el.innerHTML = `<div class="row"><button id="apPrev">${tl('← Vortag', '← Previous day')}</button><input id="apDate" type="date" value="${esc(a.date)}" max="${new Date().toISOString().slice(0, 10)}"><button id="apNext">${tl('Folgetag →', 'Next day →')}</button></div>
       ${img ? `<img class="hero" src="${esc(img)}" alt="${esc(a.title)}" id="apImg">` : ''}
       ${a.media_type !== 'image' ? apodVideo(a) : ''}
       <h2>${esc(a.title)}</h2><p class="muted small">${esc(a.date)}${a.copyright ? ' · © ' + esc(a.copyright.trim()) : ' · NASA'}</p>
       <p id="apText">${esc(a.explanation)}</p>
-      <p class="small"><button id="apTr">Auf Deutsch übersetzen</button> <span id="apTrNote" class="muted"></span></p>
-      <p class="small muted">Über APOD: <a data-wiki="Astronomy Picture of the Day" role="link">Wikipedia</a></p>`;
-    $('apTr').onclick = async () => {
+      ${EN ? '' : '<p class="small"><button id="apTr">Auf Deutsch übersetzen</button> <span id="apTrNote" class="muted"></span></p>'}
+      <p class="small muted">${tl('Über APOD', 'About APOD')}: <a data-wiki="Astronomy Picture of the Day" role="link">Wikipedia</a></p>`;
+    if ($('apTr')) $('apTr').onclick = async () => {
       const b = $('apTr'), note = $('apTrNote');
       if (b.dataset.de) { $('apText').textContent = a.explanation; b.textContent = 'Auf Deutsch übersetzen'; delete b.dataset.de; note.textContent = ''; return; }
       b.disabled = true; note.innerHTML = '<span class="spin"></span> übersetze …';
@@ -1386,22 +1418,22 @@ async function loadApod(date) {
 }
 async function loadMars() {
   const el = $('tab-mars'); if (el.dataset.loaded) return;
-  el.innerHTML = '<div class="loading">Lade Rover-Aufnahmen …</div>';
+  el.innerHTML = `<div class="loading">${tl('Lade Rover-Aufnahmen …', 'Loading rover images …')}</div>`;
   try {
     const y = new Date().getFullYear() - 2;
     const [a, b] = await Promise.all([nasaSearch('Perseverance rover', { yearStart: y }), nasaSearch('Curiosity rover', { yearStart: y })]);
     a.forEach(x => (x.src = 'Perseverance')); b.forEach(x => (x.src = 'Curiosity'));
     const items = [...a.slice(0, 18), ...b.slice(0, 18)].sort((p, q) => (q.date || '').localeCompare(p.date || ''));
-    el.innerHTML = `<p class="muted small">Neueste Aufnahmen beider Rover aus dem NASA-Bildarchiv (seit ${y}). Die frühere NASA-Schnittstelle für Rover-Rohbilder ist archiviert.</p><div class="gallery"></div>`;
+    el.innerHTML = `<p class="muted small">${tl(`Neueste Aufnahmen beider Rover aus dem NASA-Bildarchiv (seit ${y}). Die frühere NASA-Schnittstelle für Rover-Rohbilder ist archiviert.`, `Latest images from both rovers in the NASA image library (since ${y}). NASA’s former API for raw rover images has been archived.`)}</p><div class="gallery"></div>`;
     renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
   } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 async function loadEarth() {
   const el = $('tab-earth'); if (el.dataset.loaded) return;
-  el.innerHTML = '<div class="loading">Lade EPIC-Aufnahmen …</div>';
+  el.innerHTML = `<div class="loading">${tl('Lade EPIC-Aufnahmen …', 'Loading EPIC images …')}</div>`;
   try {
     const items = await epic(S.nasaKey); items.forEach(x => (x.src = 'EPIC'));
-    el.innerHTML = `<p class="muted small">Die Erde, aufgenommen von der EPIC-Kamera auf DSCOVR – ${items.length} Bilder des letzten verfügbaren Tages.</p><div class="gallery"></div>`;
+    el.innerHTML = `<p class="muted small">${tl(`Die Erde, aufgenommen von der EPIC-Kamera auf DSCOVR – ${items.length} Bilder des letzten verfügbaren Tages.`, `Earth, imaged by the EPIC camera on DSCOVR – ${items.length} images from the latest available day.`)}</p><div class="gallery"></div>`;
     renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
   } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
@@ -1418,7 +1450,7 @@ function buildSettings() {
   $('scopeLayer').value = S.scopeLayer;
   $('scopeLayer').onchange = e => { S.scopeLayer = e.target.value; save(); sky.overlay = null; scopeTick(); };
   $('nasaKey').value = S.nasaKey; $('nasaKey').onchange = e => { S.nasaKey = e.target.value.trim(); save(); };
-  const labels = { lines: 'Sternbildlinien', names: 'Beschriftungen', grid: 'Höhen-/Azimutgitter', equator: 'Himmelsäquator & Ekliptik' };
+  const labels = EN ? { lines: 'Constellation lines', names: 'Labels', grid: 'Alt/az grid', equator: 'Celestial equator & ecliptic' } : { lines: 'Sternbildlinien', names: 'Beschriftungen', grid: 'Höhen-/Azimutgitter', equator: 'Himmelsäquator & Ekliptik' };
   $('displayOpts').innerHTML = Object.entries(labels).map(([k, l]) => `<label><input type="checkbox" data-opt="${k}" ${S.opts[k] ? 'checked' : ''}>${l}</label>`).join('');
   $('displayOpts').addEventListener('change', e => { const k = e.target.dataset.opt; if (k) { S.opts[k] = e.target.checked; save(); dirty = true; } });
   const range = (id, key, out, fmt) => { const el = $(id); el.value = key.get(); $(out).textContent = fmt(+el.value); el.oninput = () => { key.set(+el.value); $(out).textContent = fmt(+el.value); save(); }; };
@@ -1429,30 +1461,32 @@ function buildSettings() {
   $('upAxis').value = S.scan.upAxis; $('upAxis').onchange = e => { S.scan.upAxis = e.target.value; S.scan.origin = null; save(); scheduleScan(); };
   $('scanUnit').value = String(S.scan.unit); $('scanUnit').onchange = e => { S.scan.unit = +e.target.value; S.scan.origin = null; save(); scheduleScan(); };
   $('btnGeo').onclick = () => locate(false);
+  $('langSel').value = LANG_PREF;
+  $('langSel').onchange = e => { setLang(e.target.value); location.reload(); };
   $('btnLocSave').onclick = () => {
     const la = parseFloat($('latIn').value), lo = parseFloat($('lonIn').value);
-    if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return toast('Bitte gültige Koordinaten eingeben.');
-    S.lat = la; S.lon = lo; save(); updateLocLabel(); recompute(); toast('Standort übernommen.');
+    if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return toast(tl('Bitte gültige Koordinaten eingeben.', 'Please enter valid coordinates.'));
+    S.lat = la; S.lon = lo; save(); updateLocLabel(); recompute(); toast(tl('Standort übernommen.', 'Location applied.'));
   };
   $('scanFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    $('scanStatus').textContent = 'Lese Scan …';
+    $('scanStatus').textContent = tl('Lese Scan …', 'Reading scan …');
     try {
       const mod = await import('./lidar.js');
       const raw = await mod.parseScan(f.name, await f.arrayBuffer());
-      try { await mod.saveScan(f); } catch (err) { toast('Scan konnte nicht dauerhaft gespeichert werden.'); }
+      try { await mod.saveScan(f); } catch (err) { toast(tl('Scan konnte nicht dauerhaft gespeichert werden.', 'Scan could not be stored permanently.')); }
       if (f.name.toLowerCase().endsWith('.ply')) { S.scan.upAxis = 'z'; $('upAxis').value = 'z'; }
       scanRaw = raw; S.scan.origin = null; S.scan.file = f.name; save(); await applyScan();
-    } catch (err) { $('scanStatus').textContent = 'Fehler: ' + err.message; }
+    } catch (err) { $('scanStatus').textContent = tl('Fehler: ', 'Error: ') + err.message; }
     e.target.value = '';
   };
   $('btnScanRemove').onclick = async () => {
     const mod = await import('./lidar.js'); await mod.removeScan();
     scanRaw = scanAn = null; S.horizon = null; S.scan.file = null; sky.horizon = null; save(); dirty = true;
     if (scene) scene.setEnvironment(null);
-    $('scanStatus').textContent = 'Kein Scan geladen.';
+    $('scanStatus').textContent = tl('Kein Scan geladen.', 'No scan loaded.');
   };
-  $('scanStatus').textContent = S.scan.file ? `Scan: ${S.scan.file}` : 'Kein Scan geladen.';
+  $('scanStatus').textContent = S.scan.file ? `Scan: ${S.scan.file}` : tl('Kein Scan geladen.', 'No scan loaded.');
 }
 
 // ---------- LiDAR-Umgebung ----------
@@ -1472,7 +1506,7 @@ async function applyScan() {
   const origin = S.scan.origin ? rot(S.scan.origin[0], S.scan.origin[1], S.scan.north) : null;
   scanAn = mod.analyse(enu, { origin, eye: S.scan.eye });
   sky.horizon = scanAn.horizon; S.horizon = Array.from(scanAn.horizon, x => Math.round(x * 10) / 10); save(); dirty = true;
-  $('scanStatus').textContent = `Scan: ${S.scan.file} · ${scanAn.points.toLocaleString('de-DE')} Punkte · ${Math.round(scanAn.area)} m² erfasst · höchster Horizont ${Math.round(Math.max(...scanAn.horizon))}°`;
+  $('scanStatus').textContent = tl(`Scan: ${S.scan.file} · ${scanAn.points.toLocaleString(LOC)} Punkte · ${Math.round(scanAn.area)} m² erfasst · höchster Horizont ${Math.round(Math.max(...scanAn.horizon))}°`, `Scan: ${S.scan.file} · ${scanAn.points.toLocaleString(LOC)} points · ${Math.round(scanAn.area)} m² covered · highest horizon ${Math.round(Math.max(...scanAn.horizon))}°`);
   if (scene) scene.setEnvironment(scanAn);
 }
 async function open3D() {
@@ -1487,13 +1521,13 @@ async function open3D() {
       // neuer Ursprung (in ungedrehten Scan-Koordinaten speichern)
       const abs = [scanAn.origin[0] + p[0], scanAn.origin[1] + p[1]];
       S.scan.origin = rot(abs[0], abs[1], -S.scan.north); save();
-      placeMode = false; $('btnPlace').classList.remove('on'); applyScan(); toast('Beobachtungsplatz gesetzt.');
+      placeMode = false; $('btnPlace').classList.remove('on'); applyScan(); toast(tl('Beobachtungsplatz gesetzt.', 'Observing spot set.'));
     });
     $('btnFirst').onclick = () => { const on = !scene.first; scene.setFirstPerson(on, S.scan.eye); $('btnFirst').classList.toggle('on', on); scene.extLook = on && arOn; };
-    $('btnPlace').onclick = () => { placeMode = !placeMode; $('btnPlace').classList.toggle('on', placeMode); if (placeMode) { if (scene.first) $('btnFirst').click(); toast('Tippe auf den Boden, wo du beim Beobachten stehst.'); } };
+    $('btnPlace').onclick = () => { placeMode = !placeMode; $('btnPlace').classList.toggle('on', placeMode); if (placeMode) { if (scene.first) $('btnFirst').click(); toast(tl('Tippe auf den Boden, wo du beim Beobachten stehst.', 'Tap the ground where you stand when observing.')); } };
   }
   scene.setEnvironment(scanAn); scene.setSky(frame, catalog, bodies.filter(b => S.filter[b.cat] !== false)); scene.start();
-  if (!scanAn) toast('Noch kein Scan importiert – unter „Quellen" → Umgebung kannst du einen LiDAR-Scan laden.', 6000);
+  if (!scanAn) toast(tl('Noch kein Scan importiert – unter „Quellen" → Umgebung kannst du einen LiDAR-Scan laden.', 'No scan imported yet – load a LiDAR scan under “Sources” → Surroundings.'), 6000);
   syncDock();
 }
 function close3D() {
@@ -1516,7 +1550,7 @@ async function toggleAR() {
   orient.offset = S.compassOffset;
   try {
     await orient.start(); arOn = true; sky.view.fov = Math.min(sky.view.fov, 80); orient.fov = sky.view.fov; updateStatus();
-    toast('AR aktiv. Tippe auf den Bildschirm, um das Bild zu fixieren – erneut tippen löst es wieder.', 6000);
+    toast(tl('AR aktiv. Tippe auf den Bildschirm, um das Bild zu fixieren – erneut tippen löst es wieder.', 'AR active. Tap the screen to lock the view – tap again to release it.'), 6000);
   } catch (e) { toast(e.message, 6000); }
   syncDock();
 }
@@ -1528,7 +1562,7 @@ function loadAladin() {
   aladinLoading = new Promise((res, rej) => {
     const s = document.createElement('script');
     s.src = 'https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js'; s.charset = 'utf-8';
-    s.onload = () => window.A.init.then(res); s.onerror = () => { aladinLoading = null; rej(new Error('Teleskop-Viewer konnte nicht geladen werden – bist du online?')); };
+    s.onload = () => window.A.init.then(res); s.onerror = () => { aladinLoading = null; rej(new Error(tl('Teleskop-Viewer konnte nicht geladen werden – bist du online?', 'Could not load the telescope viewer – are you online?'))); };
     document.head.appendChild(s);
   });
   return aladinLoading;
@@ -1546,14 +1580,14 @@ async function openScope(o) {
     ra = o.ra; dec = o.dec; title = o.label;
     fov = o.kind === 'dso' ? Math.max(0.2, (parseFloat(o.dim) || 10) * 3 / 60) : o.kind === 'con' ? 40 : 0.5;
   } else {
-    if (o && o.kind === 'body') toast('Planeten bewegen sich – Durchmusterungen zeigen nur Fixsterne. Es wird die Himmelsregion angezeigt.');
+    if (o && o.kind === 'body') toast(tl('Planeten bewegen sich – Durchmusterungen zeigen nur Fixsterne. Es wird die Himmelsregion angezeigt.', 'Planets move – sky surveys only show fixed stars. Showing the sky region instead.'));
     const c = sky.getBasis(); const rd = frame.enuToRaDec(o ? o.v : c.f);
-    ra = rd.ra; dec = rd.dec; fov = Math.min(60, sky.view.fov); title = o ? o.label : 'Aktueller Bildausschnitt';
+    ra = rd.ra; dec = rd.dec; fov = Math.min(60, sky.view.fov); title = o ? o.label : tl('Aktueller Bildausschnitt', 'Current view');
   }
   $('scope').hidden = false; $('scopeTitle').textContent = title;
   fillSurveySelect();
   const src = surveys().find(s => s.hips === $('scopeSurvey').value) || surveys()[0];
-  $('scopeNote').textContent = `${src.name} – ${src.org}. Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg). Ziehen zum Verschieben, Zwei-Finger-Zoom.`;
+  $('scopeNote').textContent = `${src.name} – ${src.org}. ${tl('Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg). Ziehen zum Verschieben, Zwei-Finger-Zoom.', 'Image data via HiPS/Aladin Lite (CDS, University of Strasbourg). Drag to pan, pinch to zoom.')}`;
   try {
     await loadAladin();
     if (!aladin) {
@@ -1561,7 +1595,7 @@ async function openScope(o) {
       $('scopeSurvey').onchange = e => {
         const s = surveys().find(x => x.hips === e.target.value);
         if (aladin.setBaseImageLayer) aladin.setBaseImageLayer(e.target.value); else aladin.setImageSurvey(e.target.value);
-        if (s) $('scopeNote').textContent = `${s.name} – ${s.org}. Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg).`;
+        if (s) $('scopeNote').textContent = `${s.name} – ${s.org}. ${tl('Bilddaten über HiPS/Aladin Lite (CDS, Universität Straßburg).', 'Image data via HiPS/Aladin Lite (CDS, University of Strasbourg).')}`;
       };
     } else {
       aladin.gotoRaDec(ra, dec); aladin.setFoV(fov);
@@ -1570,4 +1604,4 @@ async function openScope(o) {
 }
 function closeScope() { $('scope').hidden = true; }
 
-init().catch(e => { console.error(e); toast('Start fehlgeschlagen: ' + e.message, 10000); });
+init().catch(e => { console.error(e); toast(tl('Start fehlgeschlagen: ', 'Startup failed: ') + e.message, 10000); });

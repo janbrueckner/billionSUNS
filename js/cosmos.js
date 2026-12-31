@@ -10,6 +10,13 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
 import { typeParams, FEAT, orient } from './galaxies.js';
 import { GalaxyImpostors, galaxyParams, seedOf } from './galimp.js';
+import { tl, EN, LOC } from './i18n.js';
+// Galaxien mit deutschem Namen in der Local Volume Database: englischer Anzeigename
+const GAL_EN = { 'Barnards Galaxie': 'Barnard’s Galaxy', 'Blackeye-Galaxie (M64)': 'Black Eye Galaxy (M64)', 'Bodes Galaxie (M81)': 'Bode’s Galaxy (M81)', 'Circinusgalaxie': 'Circinus Galaxy',
+  'Dreiecksgalaxie': 'Triangulum Galaxy', 'Feuerwerksgalaxie': 'Fireworks Galaxy', 'Große Magellansche Wolke': 'Large Magellanic Cloud', 'Kleine Magellansche Wolke': 'Small Magellanic Cloud',
+  'Nadelgalaxie': 'Needle Galaxy', 'Sombrerogalaxie (M104)': 'Sombrero Galaxy (M104)', 'Sonnenblumen-Galaxie (M63)': 'Sunflower Galaxy (M63)', 'Südliche Feuerradgalaxie (M83)': 'Southern Pinwheel Galaxy (M83)',
+  'Whirlpool-Galaxie (M51)': 'Whirlpool Galaxy (M51)', 'Zigarrengalaxie (M82)': 'Cigar Galaxy (M82)', 'Andromedagalaxie': 'Andromeda Galaxy', 'Sagittarius-Zwerggalaxie': 'Sagittarius Dwarf Galaxy' };
+const GROUP_EN = { 'M81-Gruppe': 'M81 Group', 'Centaurus-A-Gruppe': 'Centaurus A Group', 'Sculptor-Gruppe': 'Sculptor Group', 'Leo-I-Gruppe': 'Leo I Group', 'Maffei-Gruppe': 'Maffei Group' };
 
 const D2R = Math.PI / 180;
 export const R0 = 8.275, ZSUN = 0.0208, LY = 3261.56;        // GRAVITY 2021; Bennett & Bovy 2019; Lj pro kpc
@@ -45,12 +52,12 @@ export function worldV(ra, dec, vh) { const g = galVec(ra, dec), v = vFrame(g, v
 // Spiralarme nach Reid et al. 2019 (ApJ 885, 131), Tab. 2: geknickte logarithmische Spiralen, R0 = 8,15 kpc.
 // β = galaktozentrischer Azimut (0 zur Sonne, wächst mit der galaktischen Länge); ψ Steigungswinkel vor/nach dem Knick.
 export const ARMS = [
-  { id: 'arm:norma', name: 'Norma-Arm', bk: 18, pl: -1.0, ph: 19.5, rk: 4.46, b0: 5, b1: 54, w: 0.14 },
-  { id: 'arm:sct', name: 'Scutum-Centaurus-Arm', bk: 23, pl: 14.1, ph: 12.1, rk: 4.91, b0: 0, b1: 104, w: 0.23 },
-  { id: 'arm:sgr', name: 'Sagittarius-Carina-Arm', bk: 24, pl: 17.1, ph: 1.0, rk: 6.04, b0: 2, b1: 97, w: 0.27 },
-  { id: 'arm:local', name: 'Orion-Arm (Lokaler Arm)', bk: 9, pl: 11.4, ph: 11.4, rk: 8.26, b0: -8, b1: 34, w: 0.31 },
-  { id: 'arm:per', name: 'Perseus-Arm', bk: 40, pl: 10.3, ph: 8.7, rk: 8.87, b0: -23, b1: 115, w: 0.35 },
-  { id: 'arm:out', name: 'Äußerer Arm', bk: 18, pl: 3.0, ph: 9.4, rk: 12.24, b0: -16, b1: 71, w: 0.65 },
+  { id: 'arm:norma', name: tl('Norma-Arm', 'Norma Arm'), bk: 18, pl: -1.0, ph: 19.5, rk: 4.46, b0: 5, b1: 54, w: 0.14 },
+  { id: 'arm:sct', name: tl('Scutum-Centaurus-Arm', 'Scutum–Centaurus Arm'), bk: 23, pl: 14.1, ph: 12.1, rk: 4.91, b0: 0, b1: 104, w: 0.23 },
+  { id: 'arm:sgr', name: tl('Sagittarius-Carina-Arm', 'Sagittarius–Carina Arm'), bk: 24, pl: 17.1, ph: 1.0, rk: 6.04, b0: 2, b1: 97, w: 0.27 },
+  { id: 'arm:local', name: tl('Orion-Arm (Lokaler Arm)', 'Orion Arm (Local Arm)'), bk: 9, pl: 11.4, ph: 11.4, rk: 8.26, b0: -8, b1: 34, w: 0.31 },
+  { id: 'arm:per', name: tl('Perseus-Arm', 'Perseus Arm'), bk: 40, pl: 10.3, ph: 8.7, rk: 8.87, b0: -23, b1: 115, w: 0.35 },
+  { id: 'arm:out', name: tl('Äußerer Arm', 'Outer Arm'), bk: 18, pl: 3.0, ph: 9.4, rk: 12.24, b0: -16, b1: 71, w: 0.65 },
 ];
 const armR = (a, beta) => a.rk * Math.exp(-(beta - a.bk) * D2R * Math.tan((beta < a.bk ? a.pl : a.ph) * D2R));
 // Reid-Rahmen (Sonne bei x = −8,15) → Welt: heliozentrische Lage bleibt erhalten
@@ -173,9 +180,9 @@ const GLOW = { spiral: '#c4dcff', ell: '#ffe2b8', dwarf: '#a9c3cc' };
 COL.exo = '#46d6e6';
 // Bekannte Planetensysteme: deutscher Name und Wikipedia-Artikel (sonst Name aus dem NASA Exoplanet Archive)
 export const EXO_FAMOUS = {
-  'Proxima Cen': ['Proxima Centauri', 'Proxima Centauri'], "Barnard's star": ['Barnards Pfeilstern', 'Barnards Pfeilstern'],
+  'Proxima Cen': ['Proxima Centauri', 'Proxima Centauri'], "Barnard's star": [tl('Barnards Pfeilstern', 'Barnard’s Star'), 'Barnards Pfeilstern'],
   'eps Eri': ['Epsilon Eridani', 'Epsilon Eridani'], 'tau Cet': ['Tau Ceti', 'Tau Ceti'], 'Ross 128': ['Ross 128', 'Ross 128'],
-  "Teegarden's Star": ['Teegardens Stern', 'Teegardens Stern'], 'Kapteyn': ['Kapteyns Stern', 'Kapteyns Stern'], 'eps Ind A': ['Epsilon Indi A', 'Epsilon Indi'],
+  "Teegarden's Star": [tl('Teegardens Stern', 'Teegarden’s Star'), 'Teegardens Stern'], 'Kapteyn': [tl('Kapteyns Stern', 'Kapteyn’s Star'), 'Kapteyns Stern'], 'eps Ind A': ['Epsilon Indi A', 'Epsilon Indi'],
   'GJ 581': ['Gliese 581', 'Gliese 581'], 'GJ 667 C': ['Gliese 667 C', 'Gliese 667'], 'GJ 876': ['Gliese 876', 'Gliese 876'], 'GJ 1214': ['Gliese 1214', 'Gliese 1214 b'],
   'TRAPPIST-1': ['TRAPPIST-1', 'Trappist-1'], '51 Peg': ['51 Pegasi', 'Dimidium'], '55 Cnc': ['55 Cancri', '55 Cancri'], 'bet Pic': ['Beta Pictoris', 'Beta Pictoris'],
   'HR 8799': ['HR 8799', 'HR 8799'], 'PSR B1257+12': ['PSR B1257+12 (Lich)', 'Lich (Pulsar)'], 'KOI-351': ['Kepler-90', 'Kepler-90'],
@@ -198,14 +205,14 @@ const CAT_CL = { 'J1230.7+1220': 1, 'J0338.4-3526': 1 };
 
 // Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien
 export const CLUSTERS = [
-  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
-  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
-  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: null, cone: 2 },
-  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1500, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
-  { id: 'norma', name: 'Norma-Haufen · Großer Attraktor', ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
-  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2200, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
-  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 2600, view: 3000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
-  { id: 'shapley', name: 'Shapley-Superhaufen', ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
+  { id: 'virgo', name: tl('Virgo-Haufen', 'Virgo Cluster'), ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
+  { id: 'fornax', name: tl('Fornax-Haufen', 'Fornax Cluster'), ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
+  { id: 'centaurus', name: tl('Centaurus-Haufen', 'Centaurus Cluster'), ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: null, cone: 2 },
+  { id: 'hydra', name: tl('Hydra-Haufen', 'Hydra Cluster'), ra: 159.1784, dec: -27.5281, v: 3780, ring: 1500, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
+  { id: 'norma', name: tl('Norma-Haufen · Großer Attraktor', 'Norma Cluster · Great Attractor'), ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
+  { id: 'perseus', name: tl('Perseus-Haufen', 'Perseus Cluster'), ra: 49.9507, dec: 41.5117, v: 5366, ring: 2200, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
+  { id: 'coma', name: tl('Coma-Haufen', 'Coma Cluster'), ra: 194.953, dec: 27.981, v: 6925, ring: 2600, view: 3000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
+  { id: 'shapley', name: tl('Shapley-Superhaufen', 'Shapley Supercluster'), ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
 ];
 
 export class CosmosView {
@@ -335,8 +342,8 @@ export class CosmosView {
       const mid = (a.b0 + a.b1) / 2, [x, y] = armXY(armR(a, mid), mid);
       this.add({ id: a.id, name: a.name, kind: 'arm', line, pos: [x, y, 0], r: 1.5, view: 7.5, parent: 'mw', color: COL.arm, labR: 3.5, prio: 70, arm: a, up: 'gal' });
     }
-    this.add({ id: 'mw', name: 'Milchstraße', kind: 'mw', pos: [0, 0, 0], r: 13.5, view: 22, parent: 'lg', color: COL.mw, labR: 160, prio: 98, up: 'gal' });
-    this.add({ id: 'sun', name: 'Sonne', kind: 'sun', pos: SUN.slice(), r: 0.05, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
+    this.add({ id: 'mw', name: tl('Milchstraße', 'Milky Way'), kind: 'mw', pos: [0, 0, 0], r: 13.5, view: 22, parent: 'lg', color: COL.mw, labR: 160, prio: 98, up: 'gal' });
+    this.add({ id: 'sun', name: tl('Sonne', 'Sun'), kind: 'sun', pos: SUN.slice(), r: 0.05, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
     this.add({ id: 'sgra', name: 'Sagittarius A*', kind: 'bh', pos: [0, 0, 0], r: 0.05, view: 4, parent: 'mw', color: COL.bh, labR: 2.2, prio: 96, up: 'gal' });
   }
   // ---------- Exoplaneten (NASA Exoplanet Archive) ----------
@@ -350,7 +357,7 @@ export class CosmosView {
     this.exoPos = pos;
     this.exoMat = glowMaterial({ minPx: 2.4, maxPx: 8, gain: 0.9, floor: 0.95 }); this.mats.push(this.exoMat);
     this.exoPts = points(pos, size, col, this.exoMat); this.scene.add(this.exoPts);
-    this.add({ id: 'exoall', name: 'Exoplaneten', kind: 'exoall', pos: SUN.slice(), r: 0.35, view: 1.3, parent: 'mw', color: COL.exo, labR: 1e-6, prio: 84, wiki: 'Exoplanet', up: 'gal' });   // Name nur im Fokus (liegt auf der Sonne)
+    this.add({ id: 'exoall', name: tl('Exoplaneten', 'Exoplanets'), kind: 'exoall', pos: SUN.slice(), r: 0.35, view: 1.3, parent: 'mw', color: COL.exo, labR: 1e-6, prio: 84, wiki: 'Exoplanet', up: 'gal' });   // Name nur im Fokus (liegt auf der Sonne)
     // Bekannte, sehr nahe und planetenreiche Systeme sofort, alle übrigen erst beim Antippen
     for (let i = 0; i < n; i++) { const s = ex.sys[i]; if (EXO_FAMOUS[s[0]] || s[3] < 6 || s[10].length >= 5) this.addExo(i); }
   }
@@ -638,7 +645,7 @@ export class CosmosView {
       pos.push(...g.p); size.push(D); col.push(cc.r * b, cc.g * b, cc.b * b);
       const big = (g.m || 0) >= 10, mid = (g.m || 0) >= 8.5;
       const parent = g.k === 'm_031' ? 'lg' : g.h === 'mw' || g.h === 'lmc' || g.h === 'smc' ? 'mw' : g.h === 'm_031' || g.h === 'm_033' ? 'm_031' : g.kind === 'lf' ? 'lg' : g.g && g.g !== 'Milchstraße' && g.g !== 'Andromeda' ? 'grp:' + g.g : 'lv';
-      this.add({ id: g.k, name: g.n, kind: 'gal', gal: g, pos: g.p, r: D / 2, view: Math.max(D * 1.1, 4), parent, prio: 40 + (g.m || 5) * 4 + (g.w ? 8 : 0),
+      this.add({ id: g.k, name: (EN && GAL_EN[g.n]) || g.n, kind: 'gal', gal: g, pos: g.p, r: D / 2, view: Math.max(D * 1.1, 4), parent, prio: 40 + (g.m || 5) * 4 + (g.w ? 8 : 0),
         labR: g.k === 'm_031' ? 600 : big ? 380 : mid ? 90 : g.w ? 60 : 22, color: COL.gal, up: 'gal', pick: true });
     }
     this.galMat = glowMaterial({ minPx: 3, maxPx: 900, gain: 1, floor: 0.9, imp: true }); this.mats.push(this.galMat);
@@ -660,15 +667,15 @@ export class CosmosView {
     for (const [name, mem] of groups) {
       const hostG = lv.gal.find(g => g.k === HOST[name]); if (!hostG) continue;
       const rr = Math.min(1500, Math.max(300, ...mem.map(m => dist3(m.p, hostG.p)).sort((a, b) => a - b).slice(0, Math.ceil(mem.length * 0.9)).slice(-1)));
-      const o = this.add({ id: 'grp:' + name, name, kind: 'group', pos: hostG.p.slice(), r: rr, view: rr * 1.5, parent: 'lv', color: COL.group, labR: 2200, prio: 88, members: mem.length, wiki: WIKI[name], up: 'sg', ringR: rr });
+      const o = this.add({ id: 'grp:' + name, name: (EN && GROUP_EN[name]) || name, kind: 'group', pos: hostG.p.slice(), r: rr, view: rr * 1.5, parent: 'lv', color: COL.group, labR: 2200, prio: 88, members: mem.length, wiki: WIKI[name], up: 'sg', ringR: rr });
       o.ring = fatLine(circlePts(o.pos, rr, SG_N.toArray(), 96), LINE, 1, 0.3); this.rings.add(o.ring);
     }
     // Lokale Gruppe: Mitte zwischen Milchstraße und Andromeda, Ring 1 Mpc (Nullgeschwindigkeitsfläche, Karachentsev et al. 2009)
     const m31 = lv.gal.find(g => g.k === 'm_031'), mid = [m31.p[0] / 2, m31.p[1] / 2, m31.p[2] / 2];
     const lgN = lv.gal.filter(g => dist3(g.p, mid) < 1300).length + 1;
-    const lg = this.add({ id: 'lg', name: 'Lokale Gruppe', kind: 'group', pos: mid, r: 1000, view: 1500, parent: 'lv', color: COL.group, labR: 2600, prio: 95, members: lgN, wiki: 'Lokale Gruppe', up: 'sg' });
+    const lg = this.add({ id: 'lg', name: tl('Lokale Gruppe', 'Local Group'), kind: 'group', pos: mid, r: 1000, view: 1500, parent: 'lv', color: COL.group, labR: 2600, prio: 95, members: lgN, wiki: 'Lokale Gruppe', up: 'sg' });
     lg.ring = fatLine(circlePts(mid, 1000, SG_N.toArray(), 128), LINE, 1.2, 0.42); this.rings.add(lg.ring);
-    this.add({ id: 'lv', name: 'Lokales Volumen', kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg' });
+    this.add({ id: 'lv', name: tl('Lokales Volumen', 'Local Volume'), kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg' });
   }
   // ---------- Großräumige Struktur ----------
   buildLarge(lss, base, cl) {
@@ -682,17 +689,17 @@ export class CosmosView {
       o.ring = fatLine(circlePts(o.pos, c.ring, SG_N.toArray(), 96), LINE, 1, 0.38); this.rings.add(o.ring);
     }
     const virgo = this.byId.get('virgo'), norma = this.byId.get('norma');
-    const vsc = this.add({ id: 'vsc', name: 'Virgo-Superhaufen', kind: 'scl', pos: virgo.pos.slice(), r: 27000, view: 33000, parent: 'lan', color: COL.scl, labR: 70000, prio: 93, wiki: 'Virgo-Superhaufen', up: 'sg' });
+    const vsc = this.add({ id: 'vsc', name: tl('Virgo-Superhaufen', 'Virgo Supercluster'), kind: 'scl', pos: virgo.pos.slice(), r: 27000, view: 33000, parent: 'lan', color: COL.scl, labR: 70000, prio: 93, wiki: 'Virgo-Superhaufen', up: 'sg' });
     vsc.ring = fatLine(circlePts(vsc.pos, 27000, SG_N.toArray(), 160), LINE, 1.1, 0.4, true); vsc.ring.material.dashSize = 1800; vsc.ring.material.gapSize = 1400; this.rings.add(vsc.ring);
     const lan = this.add({ id: 'lan', name: 'Laniakea', kind: 'scl', pos: norma.pos.slice(), r: 80000, view: 120000, parent: 'web', color: COL.scl, labR: 200000, prio: 94, wiki: 'Laniakea', up: 'sg' });
     lan.ring = fatLine(circlePts(lan.pos, 80000, SG_N.toArray(), 200), LINE, 1.3, 0.5, true); lan.ring.material.dashSize = 5000; lan.ring.material.gapSize = 3500; this.rings.add(lan.ring);
     // 2MRS: Galaxien im Rotverschiebungsraum
     const R = lss ? lss.depth || 300000 : 300000;
-    this.add({ id: 'web', name: 'Kosmisches Netz', kind: 'web', pos: SUN.slice(), r: R, view: R * 1.05, parent: 'univ', color: COL.web, labR: 1e6, prio: 92, up: 'sg', n: lss ? lss.n : 0 });
+    this.add({ id: 'web', name: tl('Kosmisches Netz', 'Cosmic web'), kind: 'web', pos: SUN.slice(), r: R, view: R * 1.05, parent: 'univ', color: COL.web, labR: 1e6, prio: 92, up: 'sg', n: lss ? lss.n : 0 });
     if (lss && lss.bin) this.loadLss(base + 'data/cosmos/' + lss.bin, lss);
     // Hintergrundstrahlung (Planck PR3), mitbewegte Entfernung der letzten Streuung ≈ 13,9 Gpc
     const RC = 1.39e7;
-    this.add({ id: 'univ', name: 'Beobachtbares Universum', kind: 'univ', pos: SUN.slice(), r: RC, view: RC * 1.25, parent: null, color: COL.univ, labR: 1e9, prio: 91, wiki: 'Beobachtbares Universum', up: 'sg' });
+    this.add({ id: 'univ', name: tl('Beobachtbares Universum', 'Observable universe'), kind: 'univ', pos: SUN.slice(), r: RC, view: RC * 1.25, parent: null, color: COL.univ, labR: 1e9, prio: 91, wiki: 'Beobachtbares Universum', up: 'sg' });
     const geo = new THREE.BufferGeometry(), P = [], UV = [], I = [], NL = 128, NB = 64;
     for (let j = 0; j <= NB; j++) for (let i = 0; i <= NL; i++) {
       const l = 180 - i / NL * 360, b = -90 + j / NB * 180, v = lbVec(l, b);
@@ -915,10 +922,10 @@ export class CosmosView {
 
 export function scaleText(kpc) {
   const ly = kpc * LY;
-  const L = ly < 1e6 ? Math.round(ly).toLocaleString('de-DE') + ' Lj' : ly < 1e9 ? fmt(ly / 1e6) + ' Mio. Lj' : fmt(ly / 1e9) + ' Mrd. Lj';
+  const L = ly < 1e6 ? Math.round(ly).toLocaleString(LOC) + tl(' Lj', ' ly') : ly < 1e9 ? fmt(ly / 1e6) + tl(' Mio. Lj', ' million ly') : fmt(ly / 1e9) + tl(' Mrd. Lj', ' billion ly');
   return `${distUnit(kpc)} · ${L}`;
 }
-const fmt = x => x.toLocaleString('de-DE', { maximumFractionDigits: x < 10 ? 1 : 0 });
+const fmt = x => x.toLocaleString(LOC, { maximumFractionDigits: x < 10 ? 1 : 0 });
 export function distUnit(kpc) {
   if (kpc < 1) return fmt(kpc * 1000) + ' pc';
   if (kpc < 1000) return fmt(kpc) + ' kpc';
@@ -927,9 +934,9 @@ export function distUnit(kpc) {
 }
 export function lyText(kpc) {
   const ly = kpc * LY;
-  if (ly < 10) return ly.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' Lichtjahre';
-  if (ly < 1e4) return Math.round(ly).toLocaleString('de-DE') + ' Lichtjahre';
-  if (ly < 1e6) return fmt(ly / 1e3) + ' Tsd. Lichtjahre';
-  if (ly < 1e9) return fmt(ly / 1e6) + ' Mio. Lichtjahre';
-  return fmt(ly / 1e9) + ' Mrd. Lichtjahre';
+  if (ly < 10) return ly.toLocaleString(LOC, { maximumFractionDigits: 2 }) + tl(' Lichtjahre', ' light-years');
+  if (ly < 1e4) return Math.round(ly).toLocaleString(LOC) + tl(' Lichtjahre', ' light-years');
+  if (ly < 1e6) return fmt(ly / 1e3) + tl(' Tsd. Lichtjahre', ' thousand light-years');
+  if (ly < 1e9) return fmt(ly / 1e6) + tl(' Mio. Lichtjahre', ' million light-years');
+  return fmt(ly / 1e9) + tl(' Mrd. Lichtjahre', ' billion light-years');
 }

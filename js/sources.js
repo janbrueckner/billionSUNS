@@ -2,47 +2,50 @@
 // kind: 'search'  -> Bildersuche zu einem Objekt (NASA-Bildarchiv)
 //       'survey'  -> Himmelsdurchmusterung (HiPS beim CDS Straßburg), Ausschnitt über hips2fits
 //       'feed'    -> eigene Rubrik unter „Entdecken"
+import { tl } from './i18n.js';
+const G_NASA = tl('NASA-Bildarchiv', 'NASA image library'), G_HR = tl('Hochauflösend (nur einzelne Himmelsregionen)', 'High resolution (selected sky regions only)'),
+  G_SV = tl('Himmelsdurchmusterungen (Universitäten & Observatorien)', 'Sky surveys (universities & observatories)'), G_FD = tl('Rubriken unter „Entdecken"', 'Sections under “Explore”');
 export const SOURCES = [
-  { id: 'nasa', tag: 'NASA', kind: 'search', group: 'NASA-Bildarchiv', name: 'NASA Image and Video Library',
-    org: 'NASA', desc: 'Offizielle Aufnahmen von NASA-Teleskopen und -Missionen zum angetippten Objekt.', url: 'https://images.nasa.gov', on: true },
-  { id: 'hubble', tag: 'Hubble', kind: 'search', group: 'NASA-Bildarchiv', name: 'Hubble-Weltraumteleskop', suffix: 'Hubble',
-    org: 'NASA / ESA / STScI', desc: 'Hubble-Aufnahmen aus dem NASA-Archiv.', url: 'https://science.nasa.gov/mission/hubble/', on: true },
-  { id: 'webb', tag: 'Webb', kind: 'search', group: 'NASA-Bildarchiv', name: 'James-Webb-Weltraumteleskop', suffix: 'Webb',
-    org: 'NASA / ESA / CSA / STScI', desc: 'JWST-Aufnahmen aus dem NASA-Archiv.', url: 'https://science.nasa.gov/mission/webb/', on: true },
-  { id: 'chandra', tag: 'Chandra', kind: 'search', group: 'NASA-Bildarchiv', name: 'Chandra-Röntgenobservatorium', suffix: 'Chandra',
-    org: 'NASA / Harvard-Smithsonian CfA', desc: 'Röntgenaufnahmen, betrieben vom Smithsonian Astrophysical Observatory in Cambridge (USA).', url: 'https://chandra.si.edu', on: false },
-  { id: 'spitzer', tag: 'Spitzer', kind: 'search', group: 'NASA-Bildarchiv', name: 'Spitzer-Weltraumteleskop', suffix: 'Spitzer',
-    org: 'NASA / JPL-Caltech', desc: 'Infrarotaufnahmen, Datenzentrum am California Institute of Technology.', url: 'https://www.spitzer.caltech.edu', on: false },
+  { id: 'nasa', tag: 'NASA', kind: 'search', group: G_NASA, name: 'NASA Image and Video Library',
+    org: 'NASA', desc: tl('Offizielle Aufnahmen von NASA-Teleskopen und -Missionen zum angetippten Objekt.', 'Official images from NASA telescopes and missions of the tapped object.'), url: 'https://images.nasa.gov', on: true },
+  { id: 'hubble', tag: 'Hubble', kind: 'search', group: G_NASA, name: tl('Hubble-Weltraumteleskop', 'Hubble Space Telescope'), suffix: 'Hubble',
+    org: 'NASA / ESA / STScI', desc: tl('Hubble-Aufnahmen aus dem NASA-Archiv.', 'Hubble images from the NASA archive.'), url: 'https://science.nasa.gov/mission/hubble/', on: true },
+  { id: 'webb', tag: 'Webb', kind: 'search', group: G_NASA, name: tl('James-Webb-Weltraumteleskop', 'James Webb Space Telescope'), suffix: 'Webb',
+    org: 'NASA / ESA / CSA / STScI', desc: tl('JWST-Aufnahmen aus dem NASA-Archiv.', 'JWST images from the NASA archive.'), url: 'https://science.nasa.gov/mission/webb/', on: true },
+  { id: 'chandra', tag: 'Chandra', kind: 'search', group: G_NASA, name: tl('Chandra-Röntgenobservatorium', 'Chandra X-ray Observatory'), suffix: 'Chandra',
+    org: 'NASA / Harvard-Smithsonian CfA', desc: tl('Röntgenaufnahmen, betrieben vom Smithsonian Astrophysical Observatory in Cambridge (USA).', 'X-ray images, operated by the Smithsonian Astrophysical Observatory in Cambridge (USA).'), url: 'https://chandra.si.edu', on: false },
+  { id: 'spitzer', tag: 'Spitzer', kind: 'search', group: G_NASA, name: tl('Spitzer-Weltraumteleskop', 'Spitzer Space Telescope'), suffix: 'Spitzer',
+    org: 'NASA / JPL-Caltech', desc: tl('Infrarotaufnahmen, Datenzentrum am California Institute of Technology.', 'Infrared images, data center at the California Institute of Technology.'), url: 'https://www.spitzer.caltech.edu', on: false },
 
-  { id: 'jwst', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'James Webb (JWST) – Pressebilder', hips: 'CDS/P/JWST/EPO',
-    pref: 1, res: 0.06, maxFov: 0.25, org: 'NASA / ESA / CSA, als HiPS beim CDS Straßburg', desc: 'Veröffentlichte Webb-Aufnahmen, lagerichtig in den Himmel eingepasst. Erscheint beim tiefen Zoom automatisch, wo vorhanden.', url: 'https://science.nasa.gov/mission/webb/', on: true },
-  { id: 'hstepo', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'Hubble (HST) – Pressebilder', hips: 'CDS/P/HST/EPO',
-    pref: 2, res: 0.08, maxFov: 0.4, org: 'NASA / ESA, als HiPS beim CDS Straßburg', desc: 'Veröffentlichte Hubble-Aufnahmen, lagerichtig eingepasst.', url: 'https://science.nasa.gov/mission/hubble/', on: true },
-  { id: 'legacy', kind: 'survey', group: 'Hochauflösend (nur einzelne Himmelsregionen)', name: 'DESI Legacy Surveys DR10', hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color',
-    pref: 4, res: 0.26, maxFov: 2, org: 'Lawrence Berkeley National Laboratory / NOIRLab, Universität Arizona u. a.', desc: 'Sehr tiefe Aufnahmen großer Teile des Himmels.', url: 'https://www.legacysurvey.org', on: true },
-  { id: 'dss2', kind: 'survey', allSky: true, pref: 7, res: 1.0, maxFov: 25, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'DSS2 Farbe', hips: 'CDS/P/DSS2/color',
-    org: 'STScI, Palomar-Observatorium (Caltech), UK-Schmidt', desc: 'Digitized Sky Survey – fotografische Durchmusterung des ganzen Himmels.', url: 'https://archive.stsci.edu/cgi-bin/dss_form', on: true },
-  { id: 'sdss', kind: 'survey', pref: 6, res: 0.4, maxFov: 3, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'SDSS DR9', hips: 'CDS/P/SDSS9/color',
-    org: 'Sloan Digital Sky Survey – Konsortium u. a. der Universitäten Chicago, Princeton, Johns Hopkins', desc: 'Sehr tiefe Farbaufnahmen, nur nördlicher und äquatornaher Himmel.', url: 'https://www.sdss.org', on: true },
-  { id: 'panstarrs', kind: 'survey', allSky: true, dec: -29, pref: 3.5, res: 0.25, maxFov: 4, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
-    org: 'Institute for Astronomy, University of Hawaii', desc: 'Durchmusterung vom Haleakalā, Himmel nördlich von −30° Deklination.', url: 'https://panstarrs.stsci.edu', on: true },
-  { id: '2mass', kind: 'survey', allSky: true, pref: 8, res: 1.0, maxFov: 25, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: '2MASS Infrarot', hips: 'CDS/P/2MASS/color',
-    org: 'University of Massachusetts / IPAC (Caltech)', desc: 'Two Micron All Sky Survey – Nahinfrarot, durchdringt Staub.', url: 'https://irsa.ipac.caltech.edu/Missions/2mass.html', on: false },
-  { id: 'wise', kind: 'survey', allSky: true, pref: 9, res: 1.4, maxFov: 25, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'AllWISE Infrarot', hips: 'CDS/P/allWISE/color',
-    org: 'NASA / University of California, Los Angeles', desc: 'Mittleres Infrarot des ganzen Himmels.', url: 'https://wise2.ipac.caltech.edu/docs/release/allwise/', on: false },
-  { id: 'mellinger', kind: 'survey', allSky: true, pref: 0, minF: 6, res: 36, maxFov: 200, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'Mellinger Milchstraßen-Panorama', hips: 'CDS/P/Mellinger/color',
-    org: 'Axel Mellinger, Central Michigan University', desc: 'Farbmosaik des ganzen Himmels, ideal für große Bildfelder.', url: 'https://galaxy.phy.cmich.edu/~axel/mwpan2/', on: true },
-  { id: 'halpha', kind: 'survey', allSky: true, pref: 10, res: 60, maxFov: 200, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'H-alpha (Finkbeiner)', hips: 'CDS/P/Finkbeiner',
-    org: 'Douglas Finkbeiner, Princeton/Harvard University', desc: 'Leuchtendes Wasserstoffgas der Milchstraße.', url: 'https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/', on: false },
-  { id: 'fermi', kind: 'survey', allSky: true, pref: 11, res: 400, maxFov: 200, group: 'Himmelsdurchmusterungen (Universitäten & Observatorien)', name: 'Fermi Gammastrahlung', hips: 'CDS/P/Fermi/color',
-    org: 'NASA / Fermi-LAT-Kollaboration', desc: 'Der Himmel im Gammalicht.', url: 'https://fermi.gsfc.nasa.gov', on: false },
+  { id: 'jwst', kind: 'survey', group: G_HR, name: tl('James Webb (JWST) – Pressebilder', 'James Webb (JWST) – press images'), hips: 'CDS/P/JWST/EPO',
+    pref: 1, res: 0.06, maxFov: 0.25, org: tl('NASA / ESA / CSA, als HiPS beim CDS Straßburg', 'NASA / ESA / CSA, as HiPS at CDS Strasbourg'), desc: tl('Veröffentlichte Webb-Aufnahmen, lagerichtig in den Himmel eingepasst. Erscheint beim tiefen Zoom automatisch, wo vorhanden.', 'Published Webb images, fitted into the sky in the correct position. Appears automatically when zooming in deeply, where available.'), url: 'https://science.nasa.gov/mission/webb/', on: true },
+  { id: 'hstepo', kind: 'survey', group: G_HR, name: tl('Hubble (HST) – Pressebilder', 'Hubble (HST) – press images'), hips: 'CDS/P/HST/EPO',
+    pref: 2, res: 0.08, maxFov: 0.4, org: tl('NASA / ESA, als HiPS beim CDS Straßburg', 'NASA / ESA, as HiPS at CDS Strasbourg'), desc: tl('Veröffentlichte Hubble-Aufnahmen, lagerichtig eingepasst.', 'Published Hubble images, fitted in the correct position.'), url: 'https://science.nasa.gov/mission/hubble/', on: true },
+  { id: 'legacy', kind: 'survey', group: G_HR, name: 'DESI Legacy Surveys DR10', hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color',
+    pref: 4, res: 0.26, maxFov: 2, org: tl('Lawrence Berkeley National Laboratory / NOIRLab, Universität Arizona u. a.', 'Lawrence Berkeley National Laboratory / NOIRLab, University of Arizona and others'), desc: tl('Sehr tiefe Aufnahmen großer Teile des Himmels.', 'Very deep images of large parts of the sky.'), url: 'https://www.legacysurvey.org', on: true },
+  { id: 'dss2', kind: 'survey', allSky: true, pref: 7, res: 1.0, maxFov: 25, group: G_SV, name: tl('DSS2 Farbe', 'DSS2 color'), hips: 'CDS/P/DSS2/color',
+    org: tl('STScI, Palomar-Observatorium (Caltech), UK-Schmidt', 'STScI, Palomar Observatory (Caltech), UK Schmidt'), desc: tl('Digitized Sky Survey – fotografische Durchmusterung des ganzen Himmels.', 'Digitized Sky Survey – photographic survey of the whole sky.'), url: 'https://archive.stsci.edu/cgi-bin/dss_form', on: true },
+  { id: 'sdss', kind: 'survey', pref: 6, res: 0.4, maxFov: 3, group: G_SV, name: 'SDSS DR9', hips: 'CDS/P/SDSS9/color',
+    org: tl('Sloan Digital Sky Survey – Konsortium u. a. der Universitäten Chicago, Princeton, Johns Hopkins', 'Sloan Digital Sky Survey – consortium including the universities of Chicago, Princeton, Johns Hopkins'), desc: tl('Sehr tiefe Farbaufnahmen, nur nördlicher und äquatornaher Himmel.', 'Very deep color images, northern and equatorial sky only.'), url: 'https://www.sdss.org', on: true },
+  { id: 'panstarrs', kind: 'survey', allSky: true, dec: -29, pref: 3.5, res: 0.25, maxFov: 4, group: G_SV, name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
+    org: 'Institute for Astronomy, University of Hawaii', desc: tl('Durchmusterung vom Haleakalā, Himmel nördlich von −30° Deklination.', 'Survey from Haleakalā, sky north of −30° declination.'), url: 'https://panstarrs.stsci.edu', on: true },
+  { id: '2mass', kind: 'survey', allSky: true, pref: 8, res: 1.0, maxFov: 25, group: G_SV, name: tl('2MASS Infrarot', '2MASS infrared'), hips: 'CDS/P/2MASS/color',
+    org: 'University of Massachusetts / IPAC (Caltech)', desc: tl('Two Micron All Sky Survey – Nahinfrarot, durchdringt Staub.', 'Two Micron All Sky Survey – near infrared, penetrates dust.'), url: 'https://irsa.ipac.caltech.edu/Missions/2mass.html', on: false },
+  { id: 'wise', kind: 'survey', allSky: true, pref: 9, res: 1.4, maxFov: 25, group: G_SV, name: tl('AllWISE Infrarot', 'AllWISE infrared'), hips: 'CDS/P/allWISE/color',
+    org: 'NASA / University of California, Los Angeles', desc: tl('Mittleres Infrarot des ganzen Himmels.', 'Mid-infrared of the whole sky.'), url: 'https://wise2.ipac.caltech.edu/docs/release/allwise/', on: false },
+  { id: 'mellinger', kind: 'survey', allSky: true, pref: 0, minF: 6, res: 36, maxFov: 200, group: G_SV, name: tl('Mellinger Milchstraßen-Panorama', 'Mellinger Milky Way panorama'), hips: 'CDS/P/Mellinger/color',
+    org: 'Axel Mellinger, Central Michigan University', desc: tl('Farbmosaik des ganzen Himmels, ideal für große Bildfelder.', 'Color mosaic of the whole sky, ideal for wide fields of view.'), url: 'https://galaxy.phy.cmich.edu/~axel/mwpan2/', on: true },
+  { id: 'halpha', kind: 'survey', allSky: true, pref: 10, res: 60, maxFov: 200, group: G_SV, name: 'H-alpha (Finkbeiner)', hips: 'CDS/P/Finkbeiner',
+    org: 'Douglas Finkbeiner, Princeton/Harvard University', desc: tl('Leuchtendes Wasserstoffgas der Milchstraße.', 'Glowing hydrogen gas of the Milky Way.'), url: 'https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/', on: false },
+  { id: 'fermi', kind: 'survey', allSky: true, pref: 11, res: 400, maxFov: 200, group: G_SV, name: tl('Fermi Gammastrahlung', 'Fermi gamma rays'), hips: 'CDS/P/Fermi/color',
+    org: tl('NASA / Fermi-LAT-Kollaboration', 'NASA / Fermi LAT Collaboration'), desc: tl('Der Himmel im Gammalicht.', 'The sky in gamma rays.'), url: 'https://fermi.gsfc.nasa.gov', on: false },
 
-  { id: 'apod', kind: 'feed', group: 'Rubriken unter „Entdecken"', name: 'Astronomy Picture of the Day', tab: 'apod',
-    org: 'NASA / Michigan Technological University', desc: 'Täglich ein Astrobild mit Erklärung (englisch).', url: 'https://apod.nasa.gov', on: true },
-  { id: 'mars', kind: 'feed', group: 'Rubriken unter „Entdecken"', name: 'Mars-Rover', tab: 'mars',
-    org: 'NASA / JPL-Caltech', desc: 'Aufnahmen von Perseverance und Curiosity aus dem NASA-Bildarchiv.', url: 'https://science.nasa.gov/mars/', on: true },
-  { id: 'epic', kind: 'feed', group: 'Rubriken unter „Entdecken"', name: 'EPIC – Erde aus 1,5 Mio. km', tab: 'earth',
-    org: 'NASA / NOAA DSCOVR', desc: 'Tägliche Ganzaufnahmen der Erde vom Lagrange-Punkt L1.', url: 'https://epic.gsfc.nasa.gov', on: true },
+  { id: 'apod', kind: 'feed', group: G_FD, name: 'Astronomy Picture of the Day', tab: 'apod',
+    org: 'NASA / Michigan Technological University', desc: tl('Täglich ein Astrobild mit Erklärung (englisch).', 'An astronomy picture every day, with explanation.'), url: 'https://apod.nasa.gov', on: true },
+  { id: 'mars', kind: 'feed', group: G_FD, name: tl('Mars-Rover', 'Mars rovers'), tab: 'mars',
+    org: 'NASA / JPL-Caltech', desc: tl('Aufnahmen von Perseverance und Curiosity aus dem NASA-Bildarchiv.', 'Images from Perseverance and Curiosity in the NASA image library.'), url: 'https://science.nasa.gov/mars/', on: true },
+  { id: 'epic', kind: 'feed', group: G_FD, name: tl('EPIC – Erde aus 1,5 Mio. km', 'EPIC – Earth from 1.5 million km'), tab: 'earth',
+    org: 'NASA / NOAA DSCOVR', desc: tl('Tägliche Ganzaufnahmen der Erde vom Lagrange-Punkt L1.', 'Daily full-disk images of Earth from Lagrange point L1.'), url: 'https://epic.gsfc.nasa.gov', on: true },
 ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +63,7 @@ export async function nasaSearch(q, { page = 1, yearStart } = {}) {
   const p = { q, media_type: 'image', page: String(page), page_size: '24' };
   if (yearStart) p.year_start = String(yearStart);
   u.search = new URLSearchParams(p).toString();
-  const r = await fetch(u); if (!r.ok) throw new Error('NASA-Bildarchiv antwortet nicht (' + r.status + ').');
+  const r = await fetch(u); if (!r.ok) throw new Error(tl('NASA-Bildarchiv antwortet nicht (', 'NASA image library not responding (') + r.status + ').');
   const j = await r.json();
   return (j.collection.items || []).filter(it => it.links && it.links[0]).map(it => {
     const d = it.data[0] || {};
@@ -75,20 +78,20 @@ export async function apod(key, date) {
   const u = new URL('https://api.nasa.gov/planetary/apod');
   u.search = new URLSearchParams({ api_key: key || 'DEMO_KEY', thumbs: 'true', ...(date ? { date } : {}) }).toString();
   const r = await fetch(u);
-  if (r.status === 429) throw new Error('Abfragelimit des NASA-Schlüssels erreicht. Trage in den Einstellungen einen eigenen Schlüssel ein.');
-  if (!r.ok) throw new Error('APOD nicht erreichbar (' + r.status + ').');
+  if (r.status === 429) throw new Error(tl('Abfragelimit des NASA-Schlüssels erreicht. Trage in den Einstellungen einen eigenen Schlüssel ein.', 'NASA key request limit reached. Enter your own key in the settings.'));
+  if (!r.ok) throw new Error(tl('APOD nicht erreichbar (', 'APOD unreachable (') + r.status + ').');
   return r.json();
 }
 
 export async function epic(key) {
   const r = await fetch('https://api.nasa.gov/EPIC/api/natural?api_key=' + encodeURIComponent(key || 'DEMO_KEY'));
-  if (r.status === 429) throw new Error('Abfragelimit des NASA-Schlüssels erreicht. Trage in den Einstellungen einen eigenen Schlüssel ein.');
-  if (!r.ok) throw new Error('EPIC nicht erreichbar (' + r.status + ').');
+  if (r.status === 429) throw new Error(tl('Abfragelimit des NASA-Schlüssels erreicht. Trage in den Einstellungen einen eigenen Schlüssel ein.', 'NASA key request limit reached. Enter your own key in the settings.'));
+  if (!r.ok) throw new Error(tl('EPIC nicht erreichbar (', 'EPIC unreachable (') + r.status + ').');
   const list = await r.json();
   return list.map(x => {
     const [d] = x.date.split(' '); const [Y, M, D] = d.split('-');
     const base = `https://epic.gsfc.nasa.gov/archive/natural/${Y}/${M}/${D}`;
-    return { thumb: `${base}/thumbs/${x.image}.jpg`, large: `${base}/jpg/${x.image}.jpg`, title: 'Erde, ' + x.date + ' UTC',
+    return { thumb: `${base}/thumbs/${x.image}.jpg`, large: `${base}/jpg/${x.image}.jpg`, title: tl('Erde, ', 'Earth, ') + x.date + ' UTC',
       desc: x.caption, credit: 'NASA EPIC / DSCOVR', date: d, link: 'https://epic.gsfc.nasa.gov' };
   });
 }

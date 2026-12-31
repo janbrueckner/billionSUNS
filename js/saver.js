@@ -4,6 +4,7 @@
 // so dass sich kein Bild wiederholt. Die Ansichten selbst stellt app.js über `env` bereit.
 import * as THREE from 'three';
 import { Frame, raDecToVec, vecToAltAz, dirName } from './astro.js';
+import { tl, EN, LOC, moonName } from './i18n.js';
 
 const D2R = Math.PI / 180, AU = 149597870.7, LY_KPC = 3261.56;
 const FADE = 2600;                     // Überblendung über Schwarz (ms)
@@ -14,10 +15,10 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const lerpLog = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 const smooth = t => t * t * t * (t * (t * 6 - 15) + 10);       // weich an beiden Enden
 const clamp01 = t => Math.max(0, Math.min(1, t));
-const de = (x, d = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-const fmtD = d => d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const de = (x, d = 0) => x.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtD = d => d.toLocaleString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const lightTime = km => { const s = km / 299792.458; return s < 90 ? de(s, 1) + ' s' : s < 5400 ? de(s / 60, 0) + ' min' : de(s / 3600, 1) + ' h'; };
-const rateText = x => x >= 86400 ? `Zeitraffer ${de(x / 86400, x < 864000 ? 1 : 0)} Tage/s` : `Zeitraffer ${de(x, 0)}×`;
+const rateText = x => x >= 86400 ? tl(`Zeitraffer ${de(x / 86400, x < 864000 ? 1 : 0)} Tage/s`, `time-lapse ${de(x / 86400, x < 864000 ? 1 : 0)} days/s`) : tl(`Zeitraffer ${de(x, 0)}×`, `time-lapse ${de(x, 0)}×`);
 
 // Ziehen ohne Zurücklegen: erst wenn alles einmal dran war, wird neu gemischt
 class Bag {
@@ -141,6 +142,50 @@ const PHOTOS = [
   { f: 'pia18905', n: 'Pferdekopfnebel im Infrarot', k: 'Dunkelwolke · Spitzer', c: 'NASA, JPL-Caltech (Spitzer)', ra: 85.2458, dec: -2.4583, dist: 'rund 1400 Lichtjahre',
     more: ['Spitzer-Weltraumteleskop · 2014', 'Sternbild Orion'] },
 ];
+
+// Englische Fassung der Bildtexte (Titel n, Art k, Zusatzangaben more); Entfernungen werden umgerechnet
+const SV_EN = {
+  'Andromedagalaxie · M31': 'Andromeda Galaxy · M31', 'Dreiecksgalaxie · M33': 'Triangulum Galaxy · M33', 'Whirlpool-Galaxie · M51': 'Whirlpool Galaxy · M51',
+  'Bodes Galaxie · M81 und Zigarrengalaxie · M82': 'Bode’s Galaxy · M81 and Cigar Galaxy · M82', 'Zigarrengalaxie · M82': 'Cigar Galaxy · M82', 'Sombrerogalaxie · M104': 'Sombrero Galaxy · M104',
+  'Feuerradgalaxie · M101': 'Pinwheel Galaxy · M101', 'Sculptor-Galaxie · NGC 253': 'Sculptor Galaxy · NGC 253', 'M87 im Virgo-Haufen': 'M87 in the Virgo Cluster', 'Stephans Quintett': 'Stephan’s Quintet',
+  'Große Magellansche Wolke': 'Large Magellanic Cloud', 'Tarantelnebel': 'Tarantula Nebula', 'Orionnebel · M42': 'Orion Nebula · M42', 'Pferdekopf- und Flammennebel': 'Horsehead and Flame Nebulae',
+  'Plejaden · M45': 'Pleiades · M45', 'Krebsnebel · M1': 'Crab Nebula · M1', 'Adlernebel · M16': 'Eagle Nebula · M16', 'Säulen der Schöpfung · M16': 'Pillars of Creation · M16',
+  'Lagunennebel · M8': 'Lagoon Nebula · M8', 'Trifidnebel · M20': 'Trifid Nebula · M20', 'Carinanebel': 'Carina Nebula', 'Rosettennebel': 'Rosette Nebula', 'Nordamerikanebel': 'North America Nebula',
+  'Herznebel': 'Heart Nebula', 'Cirrusnebel': 'Veil Nebula', 'Ringnebel · M57': 'Ring Nebula · M57', 'Hantelnebel · M27': 'Dumbbell Nebula · M27', 'Helixnebel': 'Helix Nebula',
+  'Südlicher Ringnebel · NGC 3132': 'Southern Ring Nebula · NGC 3132', 'Herkuleshaufen · M13': 'Hercules Cluster · M13',
+  'Zentrum der Milchstraße · Schütze': 'Center of the Milky Way · Sagittarius', 'Milchstraße im Schwan': 'Milky Way in Cygnus', 'Milchstraße bei Kiel des Schiffs und Kreuz des Südens': 'Milky Way near Carina and the Southern Cross',
+  'Orion und Wintermilchstraße': 'Orion and the winter Milky Way', 'Milchstraße in Kassiopeia und Perseus': 'Milky Way in Cassiopeia and Perseus', 'Rho Ophiuchi und Antares': 'Rho Ophiuchi and Antares',
+  'Galaxie': 'Galaxy', 'Galaxienpaar': 'Galaxy pair', 'Radiogalaxie': 'Radio galaxy', 'Riesengalaxie': 'Giant galaxy', 'Galaxiengruppe': 'Galaxy group', 'Begleitgalaxie': 'Satellite galaxy',
+  'Sternentstehung': 'Star formation', 'Dunkelwolke': 'Dark cloud', 'Sternhaufen': 'Star cluster', 'Supernova-Überrest': 'Supernova remnant', 'Emissionsnebel': 'Emission nebula',
+  'Planetarischer Nebel': 'Planetary nebula', 'Kugelsternhaufen': 'Globular cluster', 'Milchstraße': 'Milky Way',
+  'Säulen der Schöpfung im Infrarot · M16': 'Pillars of Creation in infrared · M16', 'Sternentstehung · Hubble': 'Star formation · Hubble', 'Adlernebel · Sternbild Schlange': 'Eagle Nebula · constellation Serpens',
+  'Infrarotlicht durchdringt den Staub': 'Infrared light penetrates the dust', 'Mystic Mountain im Carinanebel': 'Mystic Mountain in the Carina Nebula', 'Säule aus kaltem Gas und Staub': 'Pillar of cold gas and dust',
+  'Sternbild Kiel des Schiffs': 'Constellation Carina', 'Aufnahme zum 20. Jahrestag von Hubble · 2010': 'Image for Hubble’s 20th anniversary · 2010', 'Im Herzen des Lagunennebels · M8': 'In the heart of the Lagoon Nebula · M8',
+  'Junge heiße Sterne formen Gas und Staub': 'Young hot stars sculpt gas and dust', 'Sternbild Schütze': 'Constellation Sagittarius', 'Große Magellansche Wolke · Hubble, Chandra, Spitzer': 'Large Magellanic Cloud · Hubble, Chandra, Spitzer',
+  'Röntgenlicht · Chandra': 'X-rays · Chandra', 'Sichtbares Licht · Hubble': 'Visible light · Hubble', 'Sternbild Schwertfisch': 'Constellation Dorado', 'Blasen und junge Sterne · N11': 'Bubbles and young stars · N11',
+  'Große Magellansche Wolke · Hubble': 'Large Magellanic Cloud · Hubble', 'Sternentstehungsgebiet LHA 120-N 11': 'Star-forming region LHA 120-N 11', 'Eine der größten Hubble-Aufnahmen eines Sternentstehungsgebiets': 'One of Hubble’s largest images of a star-forming region',
+  'Begleitgalaxie der Milchstraße': 'Satellite galaxy of the Milky Way', 'Balkenspiralgalaxie NGC 1300': 'Barred spiral galaxy NGC 1300', 'Galaxie · Hubble': 'Galaxy · Hubble', 'Balken aus Sternen mit zwei großen Spiralarmen': 'Bar of stars with two large spiral arms',
+  'Sternbild Eridanus': 'Constellation Eridanus', 'Adlernebel im Infrarot · M16': 'Eagle Nebula in infrared · M16', 'Sternentstehung · WISE': 'Star formation · WISE', 'Die ganze Wolke um die Säulen der Schöpfung': 'The whole cloud around the Pillars of Creation',
+  'Sternbild Schlange': 'Constellation Serpens', 'Spiralgalaxie NGC 1448': 'Spiral galaxy NGC 1448', 'Spiralgalaxie fast von der Kante gesehen': 'Spiral galaxy seen almost edge-on', 'Sternbild Pendeluhr': 'Constellation Horologium',
+  'Am Südrand des Virgo-Galaxienhaufens': 'At the southern edge of the Virgo Cluster', 'Staubband vor dem hellen Zentrum': 'Dust lane in front of the bright center', 'Sternbild Jungfrau': 'Constellation Virgo',
+  'Supernova-Überrest · Hubble': 'Supernova remnant · Hubble', 'Überrest der Supernova von 1054': 'Remnant of the supernova of 1054', 'Zusammengesetzt aus 24 Einzelaufnahmen': 'Assembled from 24 individual exposures', 'Sternbild Stier': 'Constellation Taurus',
+  'Spiralgalaxie NGC 3274': 'Spiral galaxy NGC 3274', 'Fünf Filter von Ultraviolett bis Infrarot': 'Five filters from ultraviolet to infrared', 'Entdeckt 1783 von Wilhelm Herschel': 'Discovered in 1783 by William Herschel', 'Sternbild Löwe': 'Constellation Leo',
+  'NGC 4302 und NGC 4298': 'NGC 4302 and NGC 4298', 'Spiralgalaxien · Hubble': 'Spiral galaxies · Hubble', 'NGC 4302 genau von der Kante': 'NGC 4302 exactly edge-on', 'NGC 4298 um 70° geneigt': 'NGC 4298 tilted by 70°',
+  'Aufnahme zum 27. Jahrestag von Hubble · 2017': 'Image for Hubble’s 27th anniversary · 2017', 'Galaxienhaufen SDSS J1531+3414': 'Galaxy cluster SDSS J1531+3414', 'Gravitationslinse · Hubble': 'Gravitational lens · Hubble',
+  'Blaue Bögen: verzerrte Galaxien weit dahinter': 'Blue arcs: distorted galaxies far behind', 'Kette junger Sternhaufen um zwei elliptische Galaxien': 'Chain of young star clusters around two elliptical galaxies', 'Sternbild Nördliche Krone': 'Constellation Corona Borealis',
+  'Im Herzen des Orionnebels': 'In the heart of the Orion Nebula', 'Sternentstehung · Spitzer und Hubble': 'Star formation · Spitzer and Hubble', 'Infrarot · Spitzer': 'Infrared · Spitzer', 'Sternbild Orion': 'Constellation Orion',
+  'Sternentstehungsgebiet NGC 2467': 'Star-forming region NGC 2467', 'Staubwolken vor leuchtendem Gas': 'Dust clouds in front of glowing gas', 'Heiße junge blaue Sterne': 'Hot young blue stars', 'Sternbild Achterdeck des Schiffs': 'Constellation Puppis',
+  'Flammennebel und Pferdekopf': 'Flame Nebula and Horsehead', 'Orion-Molekülwolke · WISE': 'Orion molecular cloud · WISE', 'Flammennebel, Pferdekopfnebel und NGC 2023': 'Flame Nebula, Horsehead Nebula and NGC 2023',
+  'Teil der Orion-Molekülwolke': 'Part of the Orion molecular cloud', 'Pferdekopfnebel im Infrarot': 'Horsehead Nebula in infrared', 'Dunkelwolke · Spitzer': 'Dark cloud · Spitzer', 'Spitzer-Weltraumteleskop · 2014': 'Spitzer Space Telescope · 2014',
+};
+const svEn = s => {
+  if (!EN || s == null) return s;
+  if (SV_EN[s]) return SV_EN[s];
+  const m = /^(rund|über) ([\d ,]+) (Mio\. )?Lichtjahre$/.exec(s);
+  if (m) return `${m[1] === 'rund' ? 'about' : 'over'} ${m[2].replace(/ /g, ',').replace(/,(\d)$/, '.$1').replace(/(\d),(\d)\b(?!\d)/, '$1.$2')} ${m[3] ? 'million ' : ''}light-years`;
+  return s;
+};
+if (EN) for (const o of [...IMAGES, ...PHOTOS]) { o.n = svEn(o.n); o.k = svEn(o.k); o.dist = svEn(o.dist); if (o.more) o.more = o.more.map(svEn); }
 const PHOTO_DIR = new URL('../data/photos/', import.meta.url);
 // Reihenfolge der Ebenen: feinste zuerst
 // Pan-STARRS, SDSS und Legacy zeigen Sättigungsflecken und Kachelkanten: für ruhige Bilder nur Webb, Hubble, DSS2 und Mellinger
@@ -340,21 +385,21 @@ export class Saver {
   // ---------- Kosmos ----------
   async cosmosShot(kind) {
     const D = {
-      mwTop: { id: 'mw', el0: rnd(38, 62), el1: rnd(50, 78), m0: rnd(1.0, 1.35), m1: rnd(0.75, 1.0), t: 'Die Milchstraße von oben', k: 'Unsere Galaxie' },
-      mwEdge: { id: 'mw', el0: rnd(2, 6), el1: rnd(6, 12), m0: rnd(0.75, 0.95), m1: rnd(0.95, 1.2), t: 'Die Milchstraße von der Seite', k: 'Unsere Galaxie' },
-      mwLow: { id: 'mw', el0: rnd(14, 22), el1: rnd(22, 34), m0: rnd(0.45, 0.6), m1: rnd(0.65, 0.9), t: 'Über der Scheibe der Milchstraße', k: 'Unsere Galaxie' },
-      sun: { id: 'sun', el0: rnd(18, 40), el1: rnd(30, 55), m0: rnd(0.55, 0.8), m1: rnd(0.3, 0.45), t: 'Die Nachbarschaft der Sonne', k: 'Milchstraße · Orion-Arm' },
-      sgra: { id: 'sgra', el0: rnd(15, 35), el1: rnd(25, 50), m0: rnd(1.6, 2.4), m1: rnd(0.9, 1.3), t: 'Das Zentrum der Milchstraße', k: 'Sagittarius A*' },
-      arms: { id: pick(['arm:per', 'arm:sgr', 'arm:sct', 'arm:norma', 'arm:local', 'arm:out']), el0: rnd(25, 45), el1: rnd(35, 60), m0: rnd(1.1, 1.5), m1: rnd(0.8, 1.05), k: 'Spiralarm der Milchstraße' },
-      exo: { id: 'exoall', el0: rnd(10, 25), el1: rnd(20, 40), m0: rnd(1.1, 1.6), m1: rnd(0.7, 1.0), t: 'Sterne mit bekannten Planeten', k: 'Exoplaneten · NASA-Archiv' },
-      magellan: { id: 'lmc', el0: rnd(-35, -15), el1: rnd(-20, -5), m0: rnd(9, 14), m1: rnd(6, 9), t: 'Die Magellanschen Wolken', k: 'Begleitgalaxien der Milchstraße' },
-      lg: { id: 'lg', el0: rnd(10, 30), el1: rnd(20, 45), m0: rnd(1.0, 1.4), m1: rnd(0.7, 0.95), t: 'Die Lokale Gruppe', k: 'Milchstraße, Andromeda und rund 100 Begleiter' },
+      mwTop: { id: 'mw', el0: rnd(38, 62), el1: rnd(50, 78), m0: rnd(1.0, 1.35), m1: rnd(0.75, 1.0), t: tl('Die Milchstraße von oben', 'The Milky Way from above'), k: tl('Unsere Galaxie', 'Our galaxy') },
+      mwEdge: { id: 'mw', el0: rnd(2, 6), el1: rnd(6, 12), m0: rnd(0.75, 0.95), m1: rnd(0.95, 1.2), t: tl('Die Milchstraße von der Seite', 'The Milky Way from the side'), k: tl('Unsere Galaxie', 'Our galaxy') },
+      mwLow: { id: 'mw', el0: rnd(14, 22), el1: rnd(22, 34), m0: rnd(0.45, 0.6), m1: rnd(0.65, 0.9), t: tl('Über der Scheibe der Milchstraße', 'Above the disk of the Milky Way'), k: tl('Unsere Galaxie', 'Our galaxy') },
+      sun: { id: 'sun', el0: rnd(18, 40), el1: rnd(30, 55), m0: rnd(0.55, 0.8), m1: rnd(0.3, 0.45), t: tl('Die Nachbarschaft der Sonne', 'The Sun’s neighborhood'), k: tl('Milchstraße · Orion-Arm', 'Milky Way · Orion Arm') },
+      sgra: { id: 'sgra', el0: rnd(15, 35), el1: rnd(25, 50), m0: rnd(1.6, 2.4), m1: rnd(0.9, 1.3), t: tl('Das Zentrum der Milchstraße', 'The center of the Milky Way'), k: 'Sagittarius A*' },
+      arms: { id: pick(['arm:per', 'arm:sgr', 'arm:sct', 'arm:norma', 'arm:local', 'arm:out']), el0: rnd(25, 45), el1: rnd(35, 60), m0: rnd(1.1, 1.5), m1: rnd(0.8, 1.05), k: tl('Spiralarm der Milchstraße', 'Spiral arm of the Milky Way') },
+      exo: { id: 'exoall', el0: rnd(10, 25), el1: rnd(20, 40), m0: rnd(1.1, 1.6), m1: rnd(0.7, 1.0), t: tl('Sterne mit bekannten Planeten', 'Stars with known planets'), k: tl('Exoplaneten · NASA-Archiv', 'Exoplanets · NASA archive') },
+      magellan: { id: 'lmc', el0: rnd(-35, -15), el1: rnd(-20, -5), m0: rnd(9, 14), m1: rnd(6, 9), t: tl('Die Magellanschen Wolken', 'The Magellanic Clouds'), k: tl('Begleitgalaxien der Milchstraße', 'Satellite galaxies of the Milky Way') },
+      lg: { id: 'lg', el0: rnd(10, 30), el1: rnd(20, 45), m0: rnd(1.0, 1.4), m1: rnd(0.7, 0.95), t: tl('Die Lokale Gruppe', 'The Local Group'), k: tl('Milchstraße, Andromeda und rund 100 Begleiter', 'Milky Way, Andromeda and about 100 companions') },
       groups: { id: pick(['grp:M81-Gruppe', 'grp:Centaurus-A-Gruppe', 'grp:Sculptor-Gruppe', 'grp:Leo-I-Gruppe']), el0: rnd(15, 35), el1: rnd(20, 45), m0: rnd(1.1, 1.5), m1: rnd(0.8, 1.0), k: 'Galaxiengruppe' },
-      lv: { id: 'lv', el0: rnd(10, 30), el1: rnd(20, 45), m0: rnd(0.9, 1.3), m1: rnd(0.6, 0.9), t: 'Das Lokale Volumen', k: 'Galaxien im Umkreis von 36 Mio. Lichtjahren' },
-      virgo: { id: 'vsc', el0: rnd(10, 30), el1: rnd(15, 40), m0: rnd(1.0, 1.3), m1: rnd(0.7, 0.9), k: 'Superhaufen' },
-      lan: { id: 'lan', el0: rnd(10, 30), el1: rnd(15, 40), m0: rnd(1.0, 1.3), m1: rnd(0.75, 0.95), k: 'Superhaufen' },
-      web: { id: 'web', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(0.8, 1.0), m1: rnd(0.45, 0.65), t: 'Das kosmische Netz', k: '2MASS Redshift Survey' },
-      univ: { id: 'univ', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(1.2, 1.5), m1: rnd(0.9, 1.1), k: 'Hintergrundstrahlung · Planck' },
+      lv: { id: 'lv', el0: rnd(10, 30), el1: rnd(20, 45), m0: rnd(0.9, 1.3), m1: rnd(0.6, 0.9), t: tl('Das Lokale Volumen', 'The Local Volume'), k: tl('Galaxien im Umkreis von 36 Mio. Lichtjahren', 'Galaxies within 36 million light-years') },
+      virgo: { id: 'vsc', el0: rnd(10, 30), el1: rnd(15, 40), m0: rnd(1.0, 1.3), m1: rnd(0.7, 0.9), k: tl('Superhaufen', 'Supercluster') },
+      lan: { id: 'lan', el0: rnd(10, 30), el1: rnd(15, 40), m0: rnd(1.0, 1.3), m1: rnd(0.75, 0.95), k: tl('Superhaufen', 'Supercluster') },
+      web: { id: 'web', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(0.8, 1.0), m1: rnd(0.45, 0.65), t: tl('Das kosmische Netz', 'The cosmic web'), k: '2MASS Redshift Survey' },
+      univ: { id: 'univ', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(1.2, 1.5), m1: rnd(0.9, 1.1), k: tl('Hintergrundstrahlung · Planck', 'Cosmic microwave background · Planck') },
     }[kind];
     const dur = rnd(55, 75);
     let v, P, o;
@@ -385,7 +430,7 @@ export class Saver {
         v = await this.env.cosmos(); if (!v || !v.models || !v.models.length) return false;
         if (!this.bags.galaxy) this.bags.galaxy = new Bag(v.models.map(m => m.id));
         o = v.byId.get(this.bags.galaxy.next()); if (!o || !o.model) return false;
-        sh.title = o.name; sh.kicker = o.id === 'lmc' || o.id === 'smc' ? 'Begleitgalaxie der Milchstraße' : 'Galaxie · 3D-Modell';
+        sh.title = o.name; sh.kicker = o.id === 'lmc' || o.id === 'smc' ? tl('Begleitgalaxie der Milchstraße', 'Satellite galaxy of the Milky Way') : tl('Galaxie · 3D-Modell', 'Galaxy · 3D model');
         this.title(sh.title);
         v.focus(o.id, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
         face = o.model.face.clone().normalize(); up = GAL_N.clone();
@@ -407,7 +452,7 @@ export class Saver {
     let v, A, B, P, d0, d1, hump, upA, upB;
     const zoomT = pushIn(0.6);
     const sh = {
-      type: 'cosmosTrip', dur, kicker: 'Reise durch die Größenordnungen', title: '',
+      type: 'cosmosTrip', dur, kicker: tl('Reise durch die Größenordnungen', 'Journey through the scales'), title: '',
       enter: async () => {
         v = await this.env.cosmos(); if (!v || !v.byId.has(a) || !v.byId.has(b)) return false;
         A = v.byId.get(a); B = v.byId.get(b);
@@ -443,10 +488,10 @@ export class Saver {
   cosData(v, o) {
     if (!v) return '';
     const cam = v.camera, d = cam.position.distanceTo(v.controls.target), dSun = cam.position.distanceTo(new THREE.Vector3(-8.275, 0, 0.0208));
-    const parts = [`Kamera ${this.env.distUnit(d)} vom Ziel`, `${this.env.lyText(dSun).replace('Lichtjahre', 'Lj')} von der Sonne`];
+    const parts = [tl(`Kamera ${this.env.distUnit(d)} vom Ziel`, `camera ${this.env.distUnit(d)} from target`), tl(`${this.env.lyText(dSun).replace('Lichtjahre', 'Lj')} von der Sonne`, `${this.env.lyText(dSun).replace('light-years', 'ly')} from the Sun`)];
     if (o && o.kind !== 'sun' && o.kind !== 'mw' && o.kind !== 'univ') {
       const ds = Math.hypot(o.pos[0] + 8.275, o.pos[1], o.pos[2] - 0.0208);
-      if (ds > 0.5) parts.push(`Licht von dort: ${this.env.lyText(ds).replace('Lichtjahre', 'Jahre')} unterwegs`);
+      if (ds > 0.5) parts.push(tl(`Licht von dort: ${this.env.lyText(ds).replace('Lichtjahre', 'Jahre')} unterwegs`, `light from there: ${this.env.lyText(ds).replace('light-years', 'years')} in transit`));
     }
     return parts.join(' · ');
   }
@@ -472,18 +517,18 @@ export class Saver {
         const big = moons.filter(m => m.r > 200).slice(0, 4);    // kleine Monde sind nur als Kugel modelliert
         if (mode === 'moon' && big.length) {
           moon = pick(big);
-          sh.kicker = `Mond des ${id === 'Pluto' ? 'Pluto' : name}`; sh.title = moon.name;
+          sh.kicker = tl(`Mond des ${id === 'Pluto' ? 'Pluto' : name}`, `Moon of ${name}`); sh.title = moonName(moon.name);
           const sr = moon.r / sys.def.r * sys.boost;
           P = path(dur, { az: rnd(-0.6, 0.6), daz: rnd(0.25, 0.5), el0: rnd(4, 14), el1: rnd(10, 22), d0: sr * rnd(9, 13), d1: sr * rnd(5, 8) });
         } else if (mode === 'close') {
-          sh.kicker = moons.length ? 'Planet' : id === 'Moon' ? 'Mond der Erde' : 'Planet'; sh.title = name;
+          sh.kicker = moons.length ? 'Planet' : id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon') : 'Planet'; sh.title = name;
           P = path(dur, { az: rnd(-1.1, 1.1), el0: rnd(-12, 18), el1: rnd(5, 30), d0: rnd(6.5, 8), d1: rnd(4.4, 5.2), daz: rnd(0.3, 0.6) });
         } else {
-          sh.kicker = moons.length ? `${moons.length} Monde im Modell` : 'Planet'; sh.title = name + (moons.length ? ' und seine Monde' : '');
+          sh.kicker = moons.length ? tl(`${moons.length} Monde im Modell`, `${moons.length} moons in the model`) : 'Planet'; sh.title = name + (moons.length ? tl(' und seine Monde', ' and its moons') : '');
           const base = view.viewPose('earth').dist;
           P = path(dur, { az: rnd(-1.2, 1.2), el0: rnd(-8, 25), el1: rnd(10, 40), d0: base * rnd(1.0, 1.25), d1: base * rnd(0.65, 0.85) });
         }
-        if (id === 'Moon') { sh.kicker = 'Mond der Erde'; sh.title = name; }
+        if (id === 'Moon') { sh.kicker = tl('Mond der Erde', 'Earth’s moon'); sh.title = name; }
         this.title(sh.title);
         return true;
       },
@@ -505,7 +550,7 @@ export class Saver {
       data: () => {
         if (!o) return '';
         const sys = o.sys, d = new Date(sys.time ? sys.time.date : Date.now()), parts = [];
-        if (sys.distKm) parts.push(`Entfernung zur Erde ${sys.distKm < 1e7 ? Math.round(sys.distKm).toLocaleString('de-DE') + ' km' : de(sys.distKm / AU, 2) + ' AE'}`, `Licht ${lightTime(sys.distKm)}`);
+        if (sys.distKm) parts.push(`${tl('Entfernung zur Erde', 'distance from Earth')} ${sys.distKm < 1e7 ? Math.round(sys.distKm).toLocaleString(LOC) + ' km' : de(sys.distKm / AU, 2) + tl(' AE', ' AU')}`, `${tl('Licht', 'light')} ${lightTime(sys.distKm)}`);
         parts.push(fmtD(d), rateText(rate));
         return parts.join(' · ');
       },
@@ -519,19 +564,19 @@ export class Saver {
     const dur = rnd(60, 80);
     let v, P, t0, rate, sunRef = null;
     const sh = {
-      type: 'solar', dur, kicker: 'Sonnensystem', title: '',
+      type: 'solar', dur, kicker: tl('Sonnensystem', 'Solar System'), title: '',
       enter: async () => {
         v = await this.env.solar(); if (!v) return false;
         t0 = this.env.now().getTime(); v.setTime(new Date(t0));
         v.controls.minDistance = 1e-9; v.overview = kind !== 'earthMoon';
         if (kind === 'inner') {
-          sh.title = 'Die inneren Planeten'; rate = rnd(1.5, 3.5) * 86400;
+          sh.title = tl('Die inneren Planeten', 'The inner planets'); rate = rnd(1.5, 3.5) * 86400;
           v.focus('Sun', { instant: true }); P = path(dur, { el0: rnd(20, 45), el1: rnd(35, 65), d0: v.fitDist(rnd(2.2, 2.8)), d1: v.fitDist(rnd(1.5, 1.9)) });
         } else if (kind === 'outer') {
-          sh.title = 'Die äußeren Planeten'; rate = rnd(50, 110) * 86400;
+          sh.title = tl('Die äußeren Planeten', 'The outer planets'); rate = rnd(50, 110) * 86400;
           v.focus('Sun', { instant: true }); P = path(dur, { el0: rnd(25, 50), el1: rnd(35, 70), d0: v.fitDist(rnd(30, 38)), d1: v.fitDist(rnd(12, 20)) });
         } else if (kind === 'earthMoon') {
-          sh.title = 'Erde und Mond'; rate = rnd(0.35, 0.6) * 86400;
+          sh.title = tl('Erde und Mond', 'Earth and Moon'); rate = rnd(0.35, 0.6) * 86400;
           const e = v.byId.get('Earth'); v.focus('Earth', { instant: true });
           sunRef = new THREE.Vector3(...e.pos).negate().normalize();
           P = path(dur, { az: rnd(-0.9, 0.9), el0: rnd(15, 35), el1: rnd(25, 50), d0: e.rA * rnd(170, 220), d1: e.rA * rnd(110, 140) });
@@ -548,8 +593,8 @@ export class Saver {
       data: () => {
         if (!v) return '';
         const fo = v.byId.get(v.focusId), dist = v.camera.position.length();
-        const km = dist * AU, cam = dist < 0.02 ? `${Math.round(km).toLocaleString('de-DE')} km` : `${de(dist, dist < 1 ? 3 : 1)} AE`;
-        return [`Fokus ${fo ? fo.name : ''}`, `Kamera ${cam}`, fmtD(v.date || new Date()), rateText(rate)].join(' · ');
+        const km = dist * AU, cam = dist < 0.02 ? `${Math.round(km).toLocaleString(LOC)} km` : `${de(dist, dist < 1 ? 3 : 1)} ${tl('AE', 'AU')}`;
+        return [`${tl('Fokus', 'focus')} ${fo ? fo.name : ''}`, `${tl('Kamera', 'camera')} ${cam}`, fmtD(v.date || new Date()), rateText(rate)].join(' · ');
       },
       more: () => v && this.solMore(v),
     };
@@ -572,8 +617,8 @@ export class Saver {
     const t0 = t, live = Math.abs(t0 - this.env.now().getTime()) < 60000;
     const state = { time: new Date(t0), view: { az: az0, alt: alt0, fov: fov0 } };
     return {
-      type: 'sky', dur, kicker: (this.env.stream ? 'Himmel über Mitteldeutschland' : 'Himmel über deinem Standort') + (live ? ' · jetzt' : ' · kommende Nacht'),
-      title: `Blick nach ${dirLong(dirName(az0 + daz / 2))}`,
+      type: 'sky', dur, kicker: (this.env.stream ? tl('Himmel über Mitteldeutschland', 'Sky over central Germany') : tl('Himmel über deinem Standort', 'Sky above your location')) + (live ? tl(' · jetzt', ' · now') : tl(' · kommende Nacht', ' · coming night')),
+      title: tl(`Blick nach ${dirLong(dirName(az0 + daz / 2))}`, `Looking ${dirLong(dirName(az0 + daz / 2))}`),
       enter: async () => { this.env.sky(state); return true; },
       tick: (q, el) => {
         state.time = new Date(t0 + el * 1000 * rate);
@@ -581,7 +626,7 @@ export class Saver {
       },
       leave: () => this.env.sky(null),
       more: () => this.skyMore(state),
-      data: () => `${de(Math.abs(loc.lat), 2)}° ${loc.lat >= 0 ? 'N' : 'S'} ${de(Math.abs(loc.lon), 2)}° ${loc.lon >= 0 ? 'O' : 'W'} · ${fmtD(state.time)} · ${rateText(rate)}`,
+      data: () => `${de(Math.abs(loc.lat), 2)}° ${loc.lat >= 0 ? 'N' : 'S'} ${de(Math.abs(loc.lon), 2)}° ${loc.lon >= 0 ? tl('O', 'E') : 'W'} · ${fmtD(state.time)} · ${rateText(rate)}`,
     };
   }
 
@@ -632,7 +677,7 @@ export class Saver {
     }
     if (!img || tok !== this.token) return null;
     return this.kenBurns(img, rnd(38, 52), it.k, it.n,
-      () => [it.dist, `Aufnahme ${CREDIT[layer.id] || layer.name}`, `Bildfeld ${fovText(it.fov)}`, this.altText(it.ra, it.dec)].filter(Boolean).join(' · '), 'image');
+      () => [it.dist, `${tl('Aufnahme', 'image')} ${CREDIT[layer.id] || layer.name}`, `${tl('Bildfeld', 'field')} ${fovText(it.fov)}`, this.altText(it.ra, it.dec)].filter(Boolean).join(' · '), 'image');
   }
   async photoShot(it, tok) {
     const img = new Image(); img.decoding = 'async'; img.alt = '';
@@ -640,11 +685,11 @@ export class Saver {
     if (!ok || tok !== this.token) return null;
     try { await img.decode(); } catch { /* geladen */ }
     const sh = this.kenBurns(img, rnd(38, 50), it.k, it.n, () => {
-      const parts = [it.dist, `Bild ${it.c}`];
+      const parts = [it.dist, `${tl('Bild', 'image')} ${it.c}`];
       if (it.ra != null) parts.push(this.altText(it.ra, it.dec));
       return parts.filter(Boolean).join(' · ');
     }, 'photo');
-    if (it.more) sh.more = () => ({ h: 'Daten', items: it.more });
+    if (it.more) sh.more = () => ({ h: tl('Daten', 'Data'), items: it.more });
     return sh;
   }
   // Langsames Zoomen und Verschieben über ein Standbild, leicht gedreht. Gezoomt wird nur so weit, wie das Bild
@@ -680,7 +725,7 @@ export class Saver {
   }
   altText(ra, dec) {
     const loc = this.env.loc(), f = new Frame(new Date(), loc.lat, loc.lon), aa = vecToAltAz(f.eqjToEnu(raDecToVec(ra, dec)));
-    return aa.alt > 0 ? `jetzt ${Math.round(aa.alt)}° über dem Horizont im ${dirLong(dirName(aa.az))}` : 'jetzt unter dem Horizont';
+    return aa.alt > 0 ? tl(`jetzt ${Math.round(aa.alt)}° über dem Horizont im ${dirLong(dirName(aa.az))}`, `now ${Math.round(aa.alt)}° above the horizon in the ${dirLong(dirName(aa.az))}`) : tl('jetzt unter dem Horizont', 'now below the horizon');
   }
   title(t) { this.cap.querySelector('.svTitle').textContent = t; }
 
@@ -698,7 +743,7 @@ export class Saver {
       if (!inView(cam, P)) continue;
       out.push({ n: q.name, s: (q.prio || 0) + 14 * Math.log10(ang + 1e-9) });
     }
-    return { h: 'Im Bild', items: [...new Set(out.sort((a, b) => b.s - a.s).map(x => x.n))].slice(0, 5) };
+    return { h: tl('Im Bild', 'In view'), items: [...new Set(out.sort((a, b) => b.s - a.s).map(x => x.n))].slice(0, 5) };
   }
   // Planet: sichtbare Monde (nicht hinter dem Planeten), im Mond-Modus auch der Planet
   orMore(o, moon, planetName) {
@@ -707,7 +752,7 @@ export class Saver {
     for (const m of sys.moonList || []) {
       if (moon && m.name === moon.name) continue;
       if (!inView(cam, m.p) || behindSphere(cp, m.p, 1)) continue;
-      out.push({ n: m.name, r: m.r });
+      out.push({ n: moonName(m.name), r: m.r });
     }
     out.sort((a, b) => b.r - a.r);
     const items = out.slice(0, 5).map(x => x.n);
@@ -715,11 +760,11 @@ export class Saver {
     if (moon && !items.length) {
       const m = (sys.moonList || []).find(x => x.name === moon.name);
       const km = m && m.v ? Math.hypot(...m.v) : 0;
-      return { h: moon.name, items: [`Durchmesser ${Math.round(moon.r * 2).toLocaleString('de-DE')} km`, km && `Abstand zum ${planetName} ${Math.round(km).toLocaleString('de-DE')} km`] };
+      return { h: moonName(moon.name), items: [`${tl('Durchmesser', 'Diameter')} ${Math.round(moon.r * 2).toLocaleString(LOC)} km`, km && tl(`Abstand zum ${planetName} ${Math.round(km).toLocaleString(LOC)} km`, `Distance from ${planetName} ${Math.round(km).toLocaleString(LOC)} km`)] };
     }
-    if (out.length > 6) items.push(`und ${out.length - 5} weitere Monde`);
+    if (out.length > 6) items.push(tl(`und ${out.length - 5} weitere Monde`, `and ${out.length - 5} more moons`));
     else if (out.length === 6) items.push(out[5].n);
-    return { h: 'Im Bild', items };
+    return { h: tl('Im Bild', 'In view'), items };
   }
   // Sonnensystem: Planeten, Zwergplaneten und nahe Monde im Bildausschnitt
   solMore(v) {
@@ -733,7 +778,7 @@ export class Saver {
       if (!inView(cam, P)) continue;
       out.push(q);
     }
-    return { h: 'Im Bild', items: out.sort((a, b) => (b.prio || 0) - (a.prio || 0)).slice(0, 6).map(q => q.name) };
+    return { h: tl('Im Bild', 'In view'), items: out.sort((a, b) => (b.prio || 0) - (a.prio || 0)).slice(0, 6).map(q => q.name) };
   }
   // Himmel: Mond und Planeten über dem Horizont, dazu die hellsten Sterne im Bild
   skyMore(state) {
@@ -750,7 +795,7 @@ export class Saver {
       }
       st.sort((a, b) => a[2] - b[2]).slice(0, Math.max(0, 6 - out.length)).forEach(x => out.push(x[4]));
     }
-    return { h: 'Im Bild', items: out };
+    return { h: tl('Im Bild', 'In view'), items: out };
   }
 }
 
@@ -781,7 +826,7 @@ const EPS = 23.4392911 * D2R;
 const ECL_N = new THREE.Vector3(0, -Math.sin(EPS), Math.cos(EPS));
 const SOL_REF = new THREE.Vector3(1, 0, 0);
 function slerp(a, b, t) { const q = new THREE.Quaternion().setFromUnitVectors(a, b); return a.clone().applyQuaternion(new THREE.Quaternion().slerp(q, t)).normalize(); }
-const DIR_LONG = { N: 'Norden', NO: 'Nordosten', O: 'Osten', SO: 'Südosten', S: 'Süden', SW: 'Südwesten', W: 'Westen', NW: 'Nordwesten' };
+const DIR_LONG = EN ? { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest' } : { N: 'Norden', NO: 'Nordosten', O: 'Osten', SO: 'Südosten', S: 'Süden', SW: 'Südwesten', W: 'Westen', NW: 'Nordwesten' };
 const dirLong = d => DIR_LONG[d] || d;
 const fovText = f => f >= 1 ? de(f, f < 10 ? 1 : 0) + '°' : de(f * 60, f * 60 < 10 ? 1 : 0) + '′';
 // Anteil deckender Bildpunkte im inneren Bildbereich

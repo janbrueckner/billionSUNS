@@ -6,6 +6,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { altAzToVec, raDecToVec } from './astro.js';
+import { tl } from './i18n.js';
 
 const CELL = 0.25, RANGE = 40, MAX_PTS = 400000;
 
@@ -43,7 +44,7 @@ export async function parseScan(name, buf) {
     obj = new OBJLoader().parse(new TextDecoder().decode(buf));
   } else if (ext === 'ply') {
     obj = new THREE.Points(new PLYLoader().parse(buf));
-  } else throw new Error('Format nicht unterstützt. Bitte als GLB, OBJ oder PLY exportieren.');
+  } else throw new Error(tl('Format nicht unterstützt. Bitte als GLB, OBJ oder PLY exportieren.', 'Format not supported. Please export as GLB, OBJ or PLY.'));
   obj.updateMatrixWorld(true);
   const pts = []; const v = new THREE.Vector3();
   let total = 0;
@@ -67,7 +68,7 @@ export async function parseScan(name, buf) {
       }
     }
   });
-  if (!pts.length) throw new Error('Im Scan wurden keine Punkte gefunden.');
+  if (!pts.length) throw new Error(tl('Im Scan wurden keine Punkte gefunden.', 'No points were found in the scan.'));
   return new Float32Array(pts);
 }
 

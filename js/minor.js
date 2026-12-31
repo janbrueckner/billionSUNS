@@ -2,6 +2,7 @@
 // JPL-Bahnelementen: Keplerbahn (elliptisch oder hyperbolisch), heliozentrisch
 // ekliptikal J2000 -> äquatorial J2000 -> geozentrisch mit Lichtlaufzeit.
 import { altAzToVec, vecToAltAz } from './astro.js';
+import { tl } from './i18n.js';
 const A = window.Astronomy;
 const D2R = Math.PI / 180, K = 0.01720209895, C_AU_DAY = 173.1446327, EPS = 23.4392911 * D2R;
 
@@ -29,9 +30,9 @@ export function helioEqj(o, jd) {
 }
 
 const STYLE = {
-  dwarf: { type: 'Zwergplanet', color: '#e8975a' },
-  kbo: { type: 'Kuipergürtel-Objekt', color: '#c98a62' },
-  visitor: { type: 'Interstellarer Besucher', color: '#ff5468' },
+  dwarf: { type: tl('Zwergplanet', 'Dwarf planet'), color: '#e8975a' },
+  kbo: { type: tl('Kuipergürtel-Objekt', 'Kuiper belt object'), color: '#c98a62' },
+  visitor: { type: tl('Interstellarer Besucher', 'Interstellar visitor'), color: '#ff5468' },
 };
 
 export function minorPositions(list, frame) {
@@ -49,7 +50,7 @@ export function minorPositions(list, frame) {
     const enu = frame.eqjToEnu(u), hz = vecToAltAz(enu);
     const mag = o.H != null ? o.H + 5 * Math.log10(r * dist) : o.M1 != null ? o.M1 + 5 * Math.log10(dist) + (o.K1 ?? 10) * Math.log10(r) : null;
     const st = STYLE[o.cat];
-    return { id: 'minor:' + o.id, de: o.de, en: o.en, full: o.full, cat: o.cat, type: st.type, color: st.color, kind: 'body', minor: true,
+    return { id: 'minor:' + o.id, de: o.de, wde: o.wde ?? o.de, en: o.en, full: o.full, cat: o.cat, type: st.type, color: st.color, kind: 'body', minor: true,
       v: altAzToVec(hz.alt, hz.az), alt: hz.alt, az: hz.az, ra, dec, dist, sunDist: r, mag, soln: o.soln, h };
   });
 }

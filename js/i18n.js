@@ -1,0 +1,110 @@
+// Sprache der App: Deutsch oder Englisch.
+// Wahl in den Einstellungen (localStorage 'lang': 'de' | 'en' | 'auto'); automatisch nach Gerätesprache.
+// tl(de, en) wählt den Text; die Seite lädt beim Umschalten neu, deshalb genügt eine Auswertung beim Laden.
+let pref = 'auto';
+try { pref = localStorage.getItem('lang') || 'auto'; } catch (e) { /* privat */ }
+const urlLang = new URLSearchParams(location.search).get('lang');
+if (urlLang === 'de' || urlLang === 'en') pref = urlLang;
+export const LANG_PREF = pref;
+export const LANG = pref === 'de' || pref === 'en' ? pref : (/^de\b/i.test(navigator.language || '') ? 'de' : 'en');
+export const EN = LANG === 'en';
+export const LOC = EN ? 'en-GB' : 'de-DE';
+export const tl = (de, en) => (EN ? en : de);
+export function setLang(v) { try { localStorage.setItem('lang', v); } catch (e) { /* privat */ } }
+document.documentElement.lang = LANG;
+
+// Wikipedia der gewählten Sprache
+export const WIKI_HOST = LANG + '.wikipedia.org';
+
+// Statische Texte in index.html: deutsch im Markup, hier die englische Fassung.
+// Gilt für Textknoten (Text ohne Leerraum am Rand) und die Attribute title, aria-label, placeholder.
+const HTML_EN = {
+  'Sternenkarte': 'Star map',
+  'Ton an': 'Sound on', 'Ton aus': 'Sound off',
+  'Standort': 'Location', 'Standort …': 'Location …',
+  'Suchen: Mars, Orionnebel, Wega …': 'Search: Mars, Orion Nebula, Vega …',
+  'Zeitreise': 'Time travel', 'Jetzt': 'Now',
+  'billionSUNS als Programm installieren': 'Install billionSUNS as an app', 'Installieren': 'Install',
+  'Fixiert · wischen & zoomen · tippen löst': 'Locked · swipe & zoom · tap to release',
+  'Filter': 'Filter', 'Hineinzoomen': 'Zoom in', 'Herauszoomen': 'Zoom out',
+  'Bedienelemente aus-/einblenden': 'Hide/show controls', 'Bedienelemente aus- oder einblenden': 'Hide or show controls',
+  'Details': 'Details',
+  '−1 T': '−1 d', '+1 T': '+1 d', 'Zeit verschieben': 'Shift time',
+  'Zeitraffer': 'Time-lapse', '▶ Zeitraffer': '▶ Time-lapse', 'Geschwindigkeit': 'Speed',
+  'Himmel': 'Sky', 'AR-Modus': 'AR mode', 'Sonnensystem': 'Solar System', 'Kosmos': 'Cosmos',
+  'Umgebung (LiDAR)': 'Surroundings (LiDAR)', 'Umgebung': 'Surroundings',
+  'Teleskop-Ansicht': 'Telescope view', 'Teleskop': 'Telescope', 'Entdecken': 'Explore',
+  'Reise durchs All (Bildschirmschoner)': 'Journey through space (screen saver)', 'Reise': 'Journey',
+  'Nachtmodus': 'Night mode', 'Rot': 'Red', 'Musik': 'Music',
+  'Einstellungen & Quellen': 'Settings & sources', 'Quellen': 'Sources',
+  'Schließen': 'Close', 'Mehr ▾': 'More ▾',
+  'Zentrieren': 'Center', '3D-Modell': '3D model', 'Teleskop-Viewer': 'Telescope viewer', 'Wikipedia': 'Wikipedia',
+  'Aufnahmen': 'Images',
+  'Von der Erde': 'From Earth', 'Von oben': 'From above', 'Nah': 'Close-up',
+  'Anzeige-Optionen': 'Display options', 'Bahnen': 'Orbits', 'Namen': 'Names', 'Monde 5× vergrößert': 'Moons enlarged 5×',
+  'Bahnen der Planeten': 'Planet orbits', 'Bahnen der Monde': 'Moon orbits', 'Monde': 'Moons',
+  'Zwergplaneten & Kleinkörper': 'Dwarf planets & small bodies', 'Asteroiden- & Kuipergürtel': 'Asteroid & Kuiper belts',
+  'Heliosphäre & Raumsonden': 'Heliosphere & space probes',
+  'Milchstraße (Modell)': 'Milky Way (model)', 'Spiralarme (Messung)': 'Spiral arms (measured)', 'Kugelsternhaufen': 'Globular clusters',
+  'Exoplaneten (NASA)': 'Exoplanets (NASA)', 'Galaxien bis 12 Mpc': 'Galaxies within 12 Mpc', 'Kosmisches Netz (2MRS)': 'Cosmic web (2MRS)',
+  'Gruppen, Haufen, Superhaufen': 'Groups, clusters, superclusters', 'Haufengas (Röntgen)': 'Cluster gas (X-ray)',
+  'Maßstabsringe': 'Scale rings', 'Hintergrundstrahlung': 'Cosmic microwave background', 'Alle Ebenen an': 'All layers on',
+  'Zurück': 'Back', 'Webseite': 'Web page', 'Lade Seite …': 'Loading page …', 'Alle einblenden': 'Show all',
+  'Bild des Tages': 'Picture of the Day', 'Mars-Rover': 'Mars rovers', 'Erde (EPIC)': 'Earth (EPIC)', 'Archivsuche': 'Archive search',
+  'z. B. Saturn, Carina Nebula, Webb': 'e.g. Saturn, Carina Nebula, Webb', 'Suchen': 'Search',
+  'Wähle, welche öffentlich zugänglichen Archive die App nutzen soll. Die Auswahl wird auf diesem Gerät gespeichert.':
+    'Choose which public archives the app should use. Your choice is saved on this device.',
+  'NASA-API-Schlüssel': 'NASA API key',
+  '(optional, sonst gilt das Limit des Demo-Schlüssels; kostenlos auf api.nasa.gov)': '(optional; otherwise the demo key’s limit applies; free at api.nasa.gov)',
+  'Breite': 'Latitude', 'Länge': 'Longitude', 'Aktuelle Position verwenden': 'Use current position', 'Übernehmen': 'Apply',
+  'Anzeige': 'Display', 'Teleskop-Modus beim Heranzoomen': 'Telescope mode when zooming in',
+  'Ab etwa 20° Bildfeld blendet die App echte Teleskopaufnahmen der Himmelsregion ein und zeigt Aufnahmen des Objekts in der Bildmitte.':
+    'Below a field of view of about 20°, the app overlays real telescope images of the sky region and shows images of the object in the center.',
+  'Teleskop-Ebene': 'Telescope layer', 'Automatisch (beste verfügbare)': 'Automatic (best available)',
+  'Grenzgröße Sterne': 'Limiting star magnitude', 'Kompass-Korrektur im AR-Modus': 'Compass correction in AR mode',
+  'Zehn eigene ruhige Stücke als filmische Klanglandschaften: gedehnte Orchester- und Chorflächen, gebundene Streicher- und Bläserlinien, Harfe, weiche Synth-Arpeggios, Gong und gestrichene Becken – alles aus Aufnahmen echter Instrumente. Darunter läuft immer leise ein tiefes Schiffsbrummen; zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist. Den ganzen Ton schaltest du mit dem Lautsprecher oben rechts an und aus. Die Stücke werden beim Abspielen geladen (je etwa 3 MB). Tippe auf ein Stück, um es sofort zu hören. Klänge: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0), VSCO 2 CE und VCSL (Versilian Studios, CC0).':
+    'Ten original calm pieces as cinematic soundscapes: sustained orchestra and choir pads, legato string and wind lines, harp, soft synth arpeggios, gong and bowed cymbals – all from recordings of real instruments. Underneath, a deep ship’s hum always plays quietly; between pieces there are quiet phases with only the hum. Switch all sound on and off with the speaker at the top right. Pieces load while playing (about 3 MB each). Tap a piece to hear it right away. Sounds: Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0), VSCO 2 CE and VCSL (Versilian Studios, CC0).',
+  'Musik starten': 'Start music', 'Nächstes Stück': 'Next piece', 'Ablauf': 'Playback',
+  'Mit Ruhephasen': 'With quiet phases', 'Ohne Ruhephasen': 'Without quiet phases', 'Lautstärke': 'Volume',
+  'Scanne die Umgebung einmal mit einer LiDAR-Scan-App (z. B. Polycam oder 3d Scanner App) und exportiere sie als GLB, OBJ oder PLY. Stell dich beim Scannen-Start an den Beobachtungsplatz.':
+    'Scan your surroundings once with a LiDAR scanning app (e.g. Polycam or 3d Scanner App) and export it as GLB, OBJ or PLY. Stand at your observing spot when you start the scan.',
+  'Scan importieren': 'Import scan', 'Hochachse': 'Up axis', 'Z (PLY, manche Apps)': 'Z (PLY, some apps)',
+  'Einheit': 'Unit', 'Meter': 'Meters', 'Zentimeter': 'Centimeters', 'Millimeter': 'Millimeters',
+  'Nordrichtung des Scans': 'North direction of the scan', 'Augenhöhe': 'Eye height', 'Scan entfernen': 'Remove scan',
+  'Über': 'About',
+  'Sterndaten: Yale/HYG über d3-celestial (BSD-Lizenz). Positionen von Sonne, Mond und Planeten: Astronomy Engine (MIT). 3D: three.js (MIT). Teleskop-Viewer: Aladin Lite (CDS Straßburg). Bilder: jeweils angegebene Quelle; NASA-Bilder sind in der Regel gemeinfrei, Rechte Dritter sind beim Bild vermerkt.':
+    'Star data: Yale/HYG via d3-celestial (BSD license). Positions of Sun, Moon and planets: Astronomy Engine (MIT). 3D: three.js (MIT). Telescope viewer: Aladin Lite (CDS Strasbourg). Images: source as stated; NASA images are generally in the public domain, third-party rights are noted with the image.',
+  'Himmelsdurchmusterung': 'Sky survey',
+  'Ich-Perspektive': 'First person', 'Standort im Scan setzen': 'Set location in scan', 'Zur Himmelskarte': 'To sky map',
+  'Berühren oder Taste drücken beendet die Reise': 'Touch or press a key to end the journey',
+  'Sprache · Language': 'Language · Sprache', 'Automatisch (Gerätesprache)': 'Automatic (device language)',
+};
+export function translateDom(root = document.body) {
+  if (!EN) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const s = n.nodeValue.trim(); if (!s) continue;
+    const e = HTML_EN[s.replace(/\s+/g, ' ')];
+    if (e) n.nodeValue = n.nodeValue.replace(s, e);
+  }
+  for (const el of root.querySelectorAll('[title],[aria-label],[placeholder]'))
+    for (const a of ['title', 'aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v && HTML_EN[v]) el.setAttribute(a, HTML_EN[v]); }
+  const d = document.querySelector('meta[name=description]');
+  if (d) d.content = 'The current night sky at your location with AR mode, time travel, LiDAR surroundings and public telescope images.';
+}
+
+// Namen im Katalog: auf Englisch englische Namen anzeigen (Feld 'de' bzw. Index 4 ist der Anzeigename),
+// die deutschen bleiben für Suche und Wikipedia erhalten (wde bzw. Index 8).
+export function localizeCatalog(c) {
+  if (!EN) return c;
+  for (const s of c.stars) { s[8] = s[4]; if (s[7]) s[4] = s[7]; }
+  for (const k of c.cons) { k.wde = k.de; k.de = k.la; }
+  for (const d of c.dso) { d.wde = d.de; d.de = d.en || ''; }
+  return c;
+}
+
+// Monde: intern deutsche Namen (Schlüssel für Texte und Bahndaten), angezeigt in der App-Sprache
+const MOON_EN = { Ganymed: 'Ganymede', Kallisto: 'Callisto', Mond: 'Moon' };
+export const moonName = n => (EN && MOON_EN[n]) || n;
+// Kleinkörper aus data/minor.json: Anzeigename 'de' in der App-Sprache, deutscher Name bleibt in 'wde'
+export function localizeMinor(list) { if (EN) for (const o of list) { o.wde = o.de; o.de = o.en || o.de; } return list; }

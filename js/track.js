@@ -52,9 +52,10 @@ export function trackTicks(tr) {
   }
   return out;
 }
+import { LOC } from './i18n.js';
 export function fmtTick(t, span) {
   const d = new Date(t);
-  if (span < 6 * DAY) return d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  if (span < 400 * DAY) return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-  return d.toLocaleDateString('de-DE', { month: 'short', year: 'numeric' });
+  if (span < 6 * DAY) return d.toLocaleString(LOC, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  if (span < 400 * DAY) return d.toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(LOC, { month: 'short', year: 'numeric' });
 }

@@ -1,19 +1,20 @@
 // Astronomische Berechnungen. Koordinatensystem für alles Lokale: ENU
 // (x = Ost, y = Nord, z = Zenit). Azimut ab Nord über Ost gezählt.
+import { tl, EN } from './i18n.js';
 const A = window.Astronomy;
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 export const PLANETS = [
-  { id: 'Sun', de: 'Sonne', color: '#ffe9a8', type: 'Stern', cat: 'sunmoon' },
-  { id: 'Moon', de: 'Mond', color: '#f2f2ea', type: 'Mond', cat: 'sunmoon' },
-  { id: 'Mercury', de: 'Merkur', color: '#c9b9a6', type: 'Planet' },
+  { id: 'Sun', de: tl('Sonne', 'Sun'), wde: 'Sonne', color: '#ffe9a8', type: tl('Stern', 'Star'), cat: 'sunmoon' },
+  { id: 'Moon', de: tl('Mond', 'Moon'), wde: 'Mond', color: '#f2f2ea', type: tl('Mond', 'Moon'), cat: 'sunmoon' },
+  { id: 'Mercury', de: tl('Merkur', 'Mercury'), wde: 'Merkur', color: '#c9b9a6', type: 'Planet' },
   { id: 'Venus', de: 'Venus', color: '#fff4d6', type: 'Planet' },
   { id: 'Mars', de: 'Mars', color: '#ff8a5c', type: 'Planet' },
   { id: 'Jupiter', de: 'Jupiter', color: '#ffe2b8', type: 'Planet' },
   { id: 'Saturn', de: 'Saturn', color: '#f3d98b', type: 'Planet' },
   { id: 'Uranus', de: 'Uranus', color: '#b5ecf2', type: 'Planet' },
-  { id: 'Neptune', de: 'Neptun', color: '#8fb0ff', type: 'Planet' },
-  { id: 'Pluto', de: 'Pluto', color: '#e8975a', type: 'Zwergplanet', cat: 'dwarf' },
+  { id: 'Neptune', de: tl('Neptun', 'Neptune'), wde: 'Neptun', color: '#8fb0ff', type: 'Planet' },
+  { id: 'Pluto', de: 'Pluto', color: '#e8975a', type: tl('Zwergplanet', 'Dwarf planet'), cat: 'dwarf' },
 ];
 
 export function altAzToVec(alt, az) {
@@ -79,15 +80,15 @@ export function moonInfo(date) {
   const t = A.MakeTime(date);
   const ill = A.Illumination('Moon', t);
   const phase = A.MoonPhase(t); // 0 Neumond, 90 erstes Viertel, 180 Vollmond
-  let name = 'Zunehmender Sichelmond';
-  if (phase < 10 || phase > 350) name = 'Neumond';
-  else if (phase < 80) name = 'Zunehmende Sichel';
-  else if (phase < 100) name = 'Erstes Viertel';
-  else if (phase < 170) name = 'Zunehmender Mond';
-  else if (phase < 190) name = 'Vollmond';
-  else if (phase < 260) name = 'Abnehmender Mond';
-  else if (phase < 280) name = 'Letztes Viertel';
-  else name = 'Abnehmende Sichel';
+  let name = tl('Zunehmender Sichelmond', 'Waxing crescent');
+  if (phase < 10 || phase > 350) name = tl('Neumond', 'New moon');
+  else if (phase < 80) name = tl('Zunehmende Sichel', 'Waxing crescent');
+  else if (phase < 100) name = tl('Erstes Viertel', 'First quarter');
+  else if (phase < 170) name = tl('Zunehmender Mond', 'Waxing gibbous');
+  else if (phase < 190) name = tl('Vollmond', 'Full moon');
+  else if (phase < 260) name = tl('Abnehmender Mond', 'Waning gibbous');
+  else if (phase < 280) name = tl('Letztes Viertel', 'Last quarter');
+  else name = tl('Abnehmende Sichel', 'Waning crescent');
   return { fraction: ill.phase_fraction, phase, name };
 }
 
@@ -131,7 +132,7 @@ export function bvColor(bv) {
   return 'rgb(255,170,120)';
 }
 
-export const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+export const DIRS = EN ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
 export function dirName(az) { return DIRS[Math.round(((az % 360) + 360) % 360 / 45) % 8]; }
 export { D2R, R2D };
 

@@ -4,6 +4,10 @@
 // Darunter läuft, solange der Ton an ist, immer leise ein tiefes Schiffsbrummen (live mit Web Audio erzeugt);
 // zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist.
 
+import { tl, EN } from './i18n.js';
+// Englische Titel für die englische Fassung der App
+const TITLE_EN = { lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dusk on Europa',
+  erdlicht: 'Earthshine', sternwarte: 'Observatory', zwerg: 'White Dwarf', leuchtfeuer: 'Beacon' };
 export const PIECES = [
   { id: 'lichtminuten', title: 'Lichtminuten', dur: 162 },
   { id: 'station', title: 'Ferne Station', dur: 181 },
@@ -15,7 +19,7 @@ export const PIECES = [
   { id: 'sternwarte', title: 'Sternwarte', dur: 162 },
   { id: 'zwerg', title: 'Weißer Zwerg', dur: 188 },
   { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 157 },
-].map(p => ({ ...p, src: `music/${p.id}.mp3` }));
+].map(p => ({ ...p, title: (EN && TITLE_EN[p.id]) || p.title, src: `music/${p.id}.mp3` }));
 
 // ---------- Schiffsbrummen ----------
 function brownNoise(c, sec) {
@@ -194,7 +198,7 @@ export class Music {
   }
   state() {
     const k = this.phase ? this.phase.kind : null;
-    return { on: this.on, pieces: this.pieces, kind: k, id: k === 'piece' ? this.phase.piece.id : null, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? 'Schiffsbrummen' : '' };
+    return { on: this.on, pieces: this.pieces, kind: k, id: k === 'piece' ? this.phase.piece.id : null, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? tl('Schiffsbrummen', 'Ship’s hum') : '' };
   }
   emit() { this.onState(this.state()); }
 }

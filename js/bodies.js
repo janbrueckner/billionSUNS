@@ -3,6 +3,7 @@
 // (Größenverteilung ∝ D^−2) und fraktale Unebenheit. Farbe und Helligkeit nach gemessener Albedo/Farbe.
 // Lokale Achsen wie in planet3d.js: x = vom Planeten weg (lange Achse gebundener Monde), y = Pol, z = Bahnrichtung rückwärts.
 import * as THREE from 'three';
+import { EN } from './i18n.js';
 
 // a: Achse zum Planeten, b: Bahnrichtung, c: Pol (km). col: Grundfarbe (sRGB, für die Darstellung leicht gestreckt).
 // rough: Unebenheit relativ zum Radius, cr: Kraterdichte, big: auffällige Einzelkrater [Richtung (x,y,z), Radius in Einheiten von r].
@@ -28,6 +29,10 @@ export const SHAPES = {
   'minor:2I': { abc: [0.5, 0.42, 0.38], col: [0.36, 0.34, 0.32], rough: 0.08, cr: 0.6, src: '2I/Borisov: Kern ≲ 1 km (Jewitt et al. 2020)' },
   'minor:3I': { abc: [1.0, 0.85, 0.8], col: [0.36, 0.33, 0.31], rough: 0.08, cr: 0.6, src: '3I/ATLAS: Kern ≲ 5,6 km (Jewitt et al. 2025)' },
 };
+// Englische Fassung der Quellenangaben
+if (EN) for (const k in SHAPES) SHAPES[k].src = SHAPES[k].src.replace(/(\d),(\d)/g, '$1.$2').replace('Albedo', 'albedo').replace('rötester Körper des Sonnensystems', 'reddest body in the Solar System')
+  .replace('schwammartig', 'sponge-like').replace('dunkelroter Fleck', 'dark red spot').replace('rötlich', 'reddish').replace('sehr rot', 'very red').replace(': rot (', ': red (')
+  .replace('neutral grau, Wassereis', 'neutral gray, water ice').replace('zwei Teilkörper', 'two lobes').replace('Kern', 'nucleus');
 
 // --- 3D-Wertrauschen ---
 function hash3(x, y, z, s) { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }

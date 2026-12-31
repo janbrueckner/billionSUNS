@@ -1,9 +1,12 @@
 // 2D-Himmelskarte (stereografische Projektion) auf Canvas.
 import { altAzToVec, raDecToVec, vecToAltAz, bvColor, DIRS, D2R } from './astro.js';
 import { CAT, dsoCat } from './categories.js';
+import { EN } from './i18n.js';
 import { trackTicks, fmtTick } from './track.js';
 
-const DSO_DE = { gc: 'Kugelsternhaufen', oc: 'Offener Sternhaufen', pn: 'Planetarischer Nebel', snr: 'Supernova-Überrest',
+const DSO_DE = EN ? { gc: 'Globular cluster', oc: 'Open cluster', pn: 'Planetary nebula', snr: 'Supernova remnant',
+  sfr: 'Star-forming region', rn: 'Reflection nebula', en: 'Emission nebula', s: 'Spiral galaxy', e: 'Elliptical galaxy',
+  i: 'Irregular galaxy', pos: 'Star group', bn: 'Nebula' } : { gc: 'Kugelsternhaufen', oc: 'Offener Sternhaufen', pn: 'Planetarischer Nebel', snr: 'Supernova-Überrest',
   sfr: 'Sternentstehungsgebiet', rn: 'Reflexionsnebel', en: 'Emissionsnebel', s: 'Spiralgalaxie', e: 'Elliptische Galaxie',
   i: 'Irreguläre Galaxie', pos: 'Sterngruppe', bn: 'Nebel' };
 export { DSO_DE };
