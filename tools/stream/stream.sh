@@ -5,7 +5,7 @@
 #   Senden:     YT_KEY=xxxx-xxxx-xxxx-xxxx-xxxx ./stream.sh
 #   Probelauf:  OUT=probe.mp4 SECS=60 ./stream.sh      (schreibt eine Datei statt zu senden)
 set -euo pipefail
-URL="${URL:-https://janbrueckner.github.io/sternenhimmel/?stream}"
+URL="${URL:-https://janbrueckner.github.io/sternenhimmel/?stream&lang=en}"
 W="${W:-1920}"; H="${H:-1080}"; FPS="${FPS:-30}"; VBIT="${VBIT:-6000k}"
 RESTART_H="${RESTART_H:-23}"      # Browser täglich frisch starten (Speicher), Unterbrechung nur wenige Sekunden
 CHROME="${CHROME:-google-chrome}"
@@ -37,7 +37,7 @@ while true; do
   PROFILE="$(mktemp -d)"
   "$CHROME" --kiosk --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
     --autoplay-policy=no-user-gesture-required --window-position=0,0 --window-size="$W,$H" --user-data-dir="$PROFILE" \
-    --ignore-gpu-blocklist --enable-unsafe-swiftshader --hide-scrollbars --lang=de --disable-features=Translate,TranslateUI --disable-translate ${CHROME_FLAGS:-} "$URL" >/dev/null 2>&1 &
+    --ignore-gpu-blocklist --enable-unsafe-swiftshader --hide-scrollbars --lang=en-US --disable-features=Translate,TranslateUI --disable-translate ${CHROME_FLAGS:-} "$URL" >/dev/null 2>&1 &
   CH=$!
   sleep 20                                    # Laden, erste Überblendung
   LIMIT=$(( RESTART_H * 3600 )); [ -n "${SECS:-}" ] && LIMIT="$SECS"

@@ -476,3 +476,19 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .muslist{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .muslist button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%}
 .muslist button.on{border-color:var(--accent,currentColor);color:var(--accent,inherit)}
+/* Begrüßung beim ersten Start */
+#welcome{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(2,6,11,.55);padding:calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px)}
+#welcome .wcard{max-width:440px;background:var(--panel2);border:1px solid var(--line2);clip-path:var(--cut);padding:20px 22px}
+#welcome h2{margin:0 0 10px;font-size:24px;letter-spacing:.06em;text-transform:uppercase}
+#welcome ul{margin:0 0 16px;padding-left:18px;font-size:18px;line-height:1.45}
+#welcome .row{display:flex;flex-wrap:wrap;gap:8px}
+#welcome button{font-size:17px;padding:10px 14px}
+/* Sendung (?stream): Einblendungen für den Fernseher bzw. den YouTube-Player groß genug (bei 1080 Zeilen: Titel ~46 px, Daten ~20 px) */
+#saver.stream .svCap{max-width:min(980px,calc(100% - 96px));gap:6px;padding-left:20px}
+#saver.stream .svKick{font-size:clamp(11px,1.7vh,19px)}
+#saver.stream .svTitle{font-size:clamp(24px,4.3vh,48px)}
+#saver.stream .svData{font-size:clamp(11px,1.85vh,21px)}
+#saver.stream .svMoreH{font-size:clamp(10px,1.5vh,17px)}
+#saver.stream .svMoreL{font-size:clamp(12px,1.75vh,20px)}
+/* Schmale Telefone: Installieren nur als Symbol, damit das Suchfeld lesbar bleibt */
+@media(max-width:560px){#btnInstall span{display:none}#btnInstall{padding-left:10px;padding-right:10px}}

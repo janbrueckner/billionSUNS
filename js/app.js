@@ -1,10 +1,11 @@
 import { tl, EN, LOC, LANG, LANG_PREF, setLang, translateDom, localizeCatalog, localizeMinor, moonName } from './i18n.js';
+import { cityNear, cityFromTimezone } from './places.js';
 import { Frame, PLANETS, moonInfo, riseSet, observeWindow, constellationAt, raDecToVec, altAzToVec, vecToAltAz, dirName } from './astro.js';
 import { SkyView, DSO_DE } from './sky.js';
 import { frameable, SRC_WIKI, nasaDetail, translateDe, zoomable } from './links.js';
 import { describe, wikiLink, moonWiki, wikiUrl, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
-import { SOURCES, esc, hips2fits, nasaSearch, apod, epic } from './sources.js';
+import { SOURCES, esc, hips2fits, nasaSearch, apod, epic, isEventPhoto } from './sources.js';
 import { minorPositions } from './minor.js';
 import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
@@ -13,13 +14,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.29.0';
+export const APP_VERSION = '1.30.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -38,8 +39,12 @@ let scene = null, scanRaw = null, scanAn = null, placeMode = false;
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btnInstall').hidden = false; });
 window.addEventListener('appinstalled', () => { installEvt = null; $('btnInstall').hidden = true; toast(tl('billionSUNS ist installiert und startet jetzt wie ein Programm, auch über das Startmenü.', 'billionSUNS is installed and now starts like an app, also from the Start menu.'), 6000); });
+// iPhone/iPad (Safari kennt kein beforeinstallprompt): Knopf zeigt, wie man die App auf den Home-Bildschirm legt
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('btnInstall').onclick = async () => {
-  const e = installEvt; if (!e) return; installEvt = null; $('btnInstall').hidden = true;
+  const e = installEvt;
+  if (!e) { if (IOS) toast(tl('So installierst du billionSUNS: unten in Safari auf „Teilen“ (□↑) tippen, dann „Zum Home-Bildschirm“.', 'To install billionSUNS: tap Share (□↑) in Safari, then “Add to Home Screen”.'), 9000); return; }
+  installEvt = null; $('btnInstall').hidden = true;
   try { await e.prompt(); } catch { /* bereits angezeigt */ }
 };
 function toast(msg, ms = 3500) {
@@ -59,8 +64,14 @@ async function init() {
   try { minorList = localizeMinor((await (await fetch('data/minor.json')).json()).objects); } catch (e) { minorList = []; }
   sky = new SkyView($('sky'), catalog);
   if (S.horizon) sky.horizon = Float32Array.from(S.horizon);
-  if (STREAM) { S.lat = 51.16; S.lon = 10.45; S.night = false; document.body.classList.remove('night'); }
-  else if (S.lat == null) { S.lat = 51.16; S.lon = 10.45; locate(true); }
+  // Sendung: deutsche Fassung über Mitteldeutschland, englische über London (Zuschauer vor allem in Großbritannien und den USA)
+  if (STREAM) { if (EN) { S.lat = 51.51; S.lon = -0.13; } else { S.lat = 51.16; S.lon = 10.45; } S.night = false; document.body.classList.remove('night'); }
+  else if (S.lat == null) {
+    // bis die Ortung antwortet (oder wenn sie nicht erlaubt wird): Stadt zur Zeitzone des Geräts, sonst Mitte Deutschlands
+    const g = cityFromTimezone(EN); fallbackCity = g ? g.name : null;
+    if (g) { S.lat = g.lat; S.lon = g.lon; } else { S.lat = 51.16; S.lon = 10.45; }
+    locate(true);
+  }
   $('ver').textContent = 'billionSUNS v' + APP_VERSION; $('verAbout').textContent = 'billionSUNS · ' + tl('Version ', 'version ') + APP_VERSION;
   updateLocLabel(); recompute();
   bindSky(); bindUI(); buildSettings(); buildSearch();
@@ -73,24 +84,47 @@ async function init() {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   }
   restoreScan();
+  if (!STREAM && IOS && !standalone()) $('btnInstall').hidden = false;
+  if (!STREAM) welcome();
   if (STREAM) {
-    setTimeout(() => { startSaver(); if (S.music.sound) soundOn(true); }, 3000);
+    setTimeout(() => { startSaver(); soundOn(true); }, 3000);   // Sendung immer mit Ton
     // Erlaubt der Browser (z. B. die OBS-Browserquelle) keinen Ton ohne Bedienung: ein Klick über „Interagieren“ startet ihn neu
     addEventListener('pointerdown', () => { if (music && music.c && music.c.state !== 'running') { music.stop(); setTimeout(() => soundOn(true), 300); } }, true);
   }
 }
 
+// Begrüßung beim ersten Start: in drei Zeilen, was man hier sieht und tun kann
+function welcome() {
+  try { if (localStorage.getItem('welcomed')) return; } catch (e) { return; }
+  const d = document.createElement('div'); d.id = 'welcome';
+  d.innerHTML = `<div class="wcard"><h2>${tl('Willkommen bei billionSUNS', 'Welcome to billionSUNS')}</h2>
+    <ul><li>${tl('Das ist der Himmel über dir – genau jetzt.', 'This is the sky above you – right now.')}</li>
+    <li>${tl('Wischen zum Umsehen, mit zwei Fingern zoomen, Stern oder Planet antippen.', 'Swipe to look around, pinch to zoom, tap any star or planet.')}</li>
+    <li>${tl('Ton: Lautsprecher oben rechts.', 'Sound: speaker at the top right.')}</li></ul>
+    <div class="row"><button class="accent" data-w="journey">▶ ${tl('Reise durchs All starten', 'Start the space journey')}</button><button data-w="sky">${tl('Himmel erkunden', 'Explore the sky')}</button></div></div>`;
+  document.body.appendChild(d);
+  d.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    try { localStorage.setItem('welcomed', '1'); } catch (er) { /* privat */ }
+    d.remove(); if (b.dataset.w === 'journey') { if (!(music && music.on)) soundOn(true); startSaver(); }
+  };
+}
+let fallbackCity = null;
 async function locate(silent) {
   try {
     const p = await getPosition();
     S.lat = +p.lat.toFixed(4); S.lon = +p.lon.toFixed(4); save(); updateLocLabel(); recompute();
     if (!silent) toast(tl('Standort aktualisiert.', 'Location updated.'));
   } catch (e) {
-    toast(e.message + (silent ? tl(' Es wird die Mitte Deutschlands verwendet; ändern unter „Quellen" → Standort.', ' Using the center of Germany; change it under “Sources” → Location.') : ''), 6000);
+    const where = fallbackCity ? tl(`Der Himmel wird für ${fallbackCity} gezeigt (nach deiner Zeitzone).`, `Showing the sky over ${fallbackCity} (from your time zone).`)
+      : tl('Es wird die Mitte Deutschlands verwendet.', 'Using the center of Germany.');
+    toast(e.message + (silent ? ' ' + where + tl(' Ändern: Ortssymbol oben links antippen.', ' To change it, tap the location pin at the top left.') : ''), 7000);
   }
 }
 function updateLocLabel() {
-  $('locLabel').textContent = `${fmtNum(Math.abs(S.lat), 2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${fmtNum(Math.abs(S.lon), 2)}° ${S.lon >= 0 ? tl('O', 'E') : 'W'}`;
+  const coord = `${fmtNum(Math.abs(S.lat), 2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${fmtNum(Math.abs(S.lon), 2)}° ${S.lon >= 0 ? tl('O', 'E') : 'W'}`;
+  const city = cityNear(S.lat, S.lon, EN);
+  $('locLabel').textContent = city || coord; $('btnLoc').title = city ? `${city} · ${coord}` : tl('Standort', 'Location');
   $('latIn').value = S.lat; $('lonIn').value = S.lon;
 }
 
@@ -343,7 +377,7 @@ function scopeTick() {
   if (!queries.length) { strip.innerHTML = tl('<p class="muted small">Keine Bildarchive eingeschaltet.</p>', '<p class="muted small">No image archives switched on.</p>'); return; }
   strip.innerHTML = tl('<div class="loading"><span class="spin"></span>Lade Archivaufnahmen …</div>', '<div class="loading"><span class="spin"></span>Loading archive images …</div>');
   if (!nasaCache.has(key)) nasaCache.set(key, (async () => {
-    const res = await Promise.all(queries.map(s => nasaSearch(s.q).then(r => r.map(x => ({ ...x, src: s.src, tag: s.tag }))).catch(() => [])));
+    const res = await Promise.all(queries.map(s => nasaSearch(s.q).then(r => r.filter(x => !isEventPhoto(x)).map(x => ({ ...x, src: s.src, tag: s.tag }))).catch(() => [])));
     const seen = new Set(), out = [];
     for (const r of res) for (const x of r.slice(0, 6)) if (!seen.has(x.link)) { seen.add(x.link); out.push(x); }
     return out;
@@ -452,7 +486,7 @@ async function loadGallery(o) {
     try {
       const res = await nasaSearch(s.q);
       if (tok !== galleryToken) return;
-      const add = res.filter(r => !seen.has(r.link)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.src; r.tag = s.tag; });
+      const add = res.filter(r => !seen.has(r.link) && !isEventPhoto(r)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.src; r.tag = s.tag; });
       items.push(...add); renderGallery(g, items);
     } catch (e) { errors++; }
   }));
@@ -514,15 +548,23 @@ function openWeb(url, title) {
 function closeWeb() { $('web').hidden = true; $('webFrame').src = 'about:blank'; }
 
 // ---------- Suche ----------
-const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[’'`]/g, '').replace(/\s+/g, ' ');
 let index = [];
+// Volksnamen und englische Alltagsnamen, unter denen Nutzer suchen (Ziel: Sternbild, Objekt oder Stern)
+const ALIAS = {
+  con: { UMa: 'big dipper great bear plough plow grosser wagen', UMi: 'little dipper kleiner wagen', Ori: 'orions belt orion belt guertel des orion', Cas: 'w queen', Cyg: 'northern cross swan nordkreuz schwan' },
+  dso: { M31: 'andromeda galaxy andromeda nebula', M45: 'seven sisters siebengestirn pleiades', M42: 'orion nebula', M44: 'beehive praesepe krippe', M104: 'sombrero', M51: 'whirlpool' },
+  star: { Polaris: 'north star pole star polar star nordstern', Sirius: 'dog star hundsstern', Betelgeuse: 'beetlejuice' },
+  body: { Mars: 'red planet roter planet', Venus: 'evening star morning star abendstern morgenstern', Moon: 'luna' },
+};
 function buildSearch() {
+  const al = (k, id) => (ALIAS[k][id] || '');
   index = [
-    ...bodies.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + (p.en || '') + ' ' + (p.wde || '') + ' ' + p.id + ' ' + (p.full || '')) })),
-    ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: tl('Sternbild', 'Constellation'), keys: norm(c.de + ' ' + c.la + ' ' + c.id + ' ' + (c.wde || '')) })),
-    ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.wde || ''} ${d.ngc} messier ${d.id.slice(1)}`) })),
+    ...bodies.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + (p.en || '') + ' ' + (p.wde || '') + ' ' + p.id + ' ' + (p.full || '') + ' ' + al('body', p.id)) })),
+    ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: tl('Sternbild', 'Constellation'), keys: norm(c.de + ' ' + c.la + ' ' + c.id + ' ' + (c.wde || '') + ' ' + al('con', c.id)) })),
+    ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.wde || ''} ${d.ngc} messier ${d.id.slice(1)} ${al('dso', d.id)}`) })),
     // Sterne mit Eigennamen, dazu alle mit Bayer-Buchstaben (z. B. „υ4 Eri“)
-    ...catalog.stars.map((s, i) => s[4] || s[7] || /^[α-ω]/.test(s[5] || '') ? { o: { kind: 'star', idx: i }, name: s[4] || s[7] || s[5], extra: tl('Stern', 'Star') + (s[4] || s[7] ? ' ' + (s[5] || '') : ''), keys: norm(`${s[4] || ''} ${s[7] || ''} ${s[8] || ''} ${s[5]}`) } : null).filter(Boolean),
+    ...catalog.stars.map((s, i) => s[4] || s[7] || /^[α-ω]/.test(s[5] || '') ? { o: { kind: 'star', idx: i }, name: s[4] || s[7] || s[5], extra: tl('Stern', 'Star') + (s[4] || s[7] ? ' ' + (s[5] || '') : ''), keys: norm(`${s[4] || ''} ${s[7] || ''} ${s[8] || ''} ${s[5]} ${al('star', s[7] || '')}`) } : null).filter(Boolean),
   ];
   const inp = $('search'), ul = $('searchResults');
   let hits = [];
@@ -864,7 +906,9 @@ async function openOrrery(id, moonName) {
   orSys = new m.SystemScene(id); orOffset = 0; $('orTime').value = 0;
   applyOrOpts();
   prepSystem(orSys, now()); renderOrInfo(); orrery.resize(); orrery.show(orSys);
-  document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x.dataset.ov === 'earth'));
+  // Start in der Nahansicht: der Planet groß im Bild (aus Erdsicht wäre er nur ein Punkt auf einer Linie)
+  document.querySelectorAll('#orTools [data-ov]').forEach(x => x.classList.toggle('on', x.dataset.ov === 'planet'));
+  if (!moonName) orrery.view('planet');
   if (moonName) setTimeout(() => pickMoon(moonName), 350);
 }
 function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); }
@@ -1414,7 +1458,14 @@ async function loadApod(date) {
     $('apPrev').onclick = () => shift(-1); $('apNext').onclick = () => shift(1);
     $('apDate').onchange = e => loadApod(e.target.value);
     const im = $('apImg'); if (im) im.onclick = () => openLightbox({ thumb: img, large: a.hdurl || img, title: a.title, desc: a.explanation, credit: a.copyright || 'NASA APOD', date: a.date, link: 'https://apod.nasa.gov' });
-  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; delete el.dataset.loaded; }
+  } catch (e) { netError(el, e, () => loadApod(date)); }
+}
+// Fehler beim Laden aus dem Netz: verständliche Meldung statt „Failed to fetch“, dazu ein Knopf zum erneuten Versuch
+function netError(el, e, retry) {
+  const offline = e instanceof TypeError || /fetch|network|load failed/i.test(e.message || '');
+  const msg = offline ? tl('Keine Verbindung zum NASA-Archiv. Prüfe deine Internetverbindung.', 'Couldn’t reach the NASA archive. Check your internet connection.') : e.message;
+  el.innerHTML = `<p class="muted">${esc(msg)}</p><p><button class="accent">${tl('Erneut versuchen', 'Try again')}</button></p>`;
+  delete el.dataset.loaded; el.querySelector('button').onclick = retry;
 }
 async function loadMars() {
   const el = $('tab-mars'); if (el.dataset.loaded) return;
@@ -1426,7 +1477,7 @@ async function loadMars() {
     const items = [...a.slice(0, 18), ...b.slice(0, 18)].sort((p, q) => (q.date || '').localeCompare(p.date || ''));
     el.innerHTML = `<p class="muted small">${tl(`Neueste Aufnahmen beider Rover aus dem NASA-Bildarchiv (seit ${y}). Die frühere NASA-Schnittstelle für Rover-Rohbilder ist archiviert.`, `Latest images from both rovers in the NASA image library (since ${y}). NASA’s former API for raw rover images has been archived.`)}</p><div class="gallery"></div>`;
     renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
-  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  } catch (e) { netError(el, e, loadMars); }
 }
 async function loadEarth() {
   const el = $('tab-earth'); if (el.dataset.loaded) return;
@@ -1435,7 +1486,7 @@ async function loadEarth() {
     const items = await epic(S.nasaKey); items.forEach(x => (x.src = 'EPIC'));
     el.innerHTML = `<p class="muted small">${tl(`Die Erde, aufgenommen von der EPIC-Kamera auf DSCOVR – ${items.length} Bilder des letzten verfügbaren Tages.`, `Earth, imaged by the EPIC camera on DSCOVR – ${items.length} images from the latest available day.`)}</p><div class="gallery"></div>`;
     renderGallery(el.querySelector('.gallery'), items); el.dataset.loaded = '1';
-  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  } catch (e) { netError(el, e, loadEarth); }
 }
 
 // ---------- Einstellungen ----------

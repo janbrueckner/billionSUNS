@@ -8,7 +8,8 @@ if (urlLang === 'de' || urlLang === 'en') pref = urlLang;
 export const LANG_PREF = pref;
 export const LANG = pref === 'de' || pref === 'en' ? pref : (/^de\b/i.test(navigator.language || '') ? 'de' : 'en');
 export const EN = LANG === 'en';
-export const LOC = EN ? 'en-GB' : 'de-DE';
+// Zahlen, Datum und Uhrzeit: US-Geräte bekommen 12-Stunden-Uhr und Monat/Tag, alle anderen englischen Geräte britisches Format
+export const LOC = EN ? (/^en-US\b/i.test(navigator.language || '') ? 'en-US' : 'en-GB') : 'de-DE';
 export const tl = (de, en) => (EN ? en : de);
 export function setLang(v) { try { localStorage.setItem('lang', v); } catch (e) { /* privat */ } }
 document.documentElement.lang = LANG;
@@ -22,7 +23,7 @@ const HTML_EN = {
   'Sternenkarte': 'Star map',
   'Ton an': 'Sound on', 'Ton aus': 'Sound off',
   'Standort': 'Location', 'Standort …': 'Location …',
-  'Suchen: Mars, Orionnebel, Wega …': 'Search: Mars, Orion Nebula, Vega …',
+  'Suchen: Mars, Orionnebel, Wega …': 'Search: Mars, Vega …',
   'Zeitreise': 'Time travel', 'Jetzt': 'Now',
   'billionSUNS als Programm installieren': 'Install billionSUNS as an app', 'Installieren': 'Install',
   'Fixiert · wischen & zoomen · tippen löst': 'Locked · swipe & zoom · tap to release',
@@ -36,7 +37,7 @@ const HTML_EN = {
   'Teleskop-Ansicht': 'Telescope view', 'Teleskop': 'Telescope', 'Entdecken': 'Explore',
   'Reise durchs All (Bildschirmschoner)': 'Journey through space (screen saver)', 'Reise': 'Journey',
   'Nachtmodus': 'Night mode', 'Rot': 'Red', 'Musik': 'Music',
-  'Einstellungen & Quellen': 'Settings & sources', 'Quellen': 'Sources',
+  'Einstellungen & Quellen': 'Settings & sources', 'Quellen': 'Settings',
   'Schließen': 'Close', 'Mehr ▾': 'More ▾',
   'Zentrieren': 'Center', '3D-Modell': '3D model', 'Teleskop-Viewer': 'Telescope viewer', 'Wikipedia': 'Wikipedia',
   'Aufnahmen': 'Images',

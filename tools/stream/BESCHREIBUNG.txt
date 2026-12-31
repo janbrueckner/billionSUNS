@@ -1,10 +1,32 @@
-TITEL
+Für YouTube (Zielgruppe vor allem USA und Großbritannien): Titel und Beschreibung auf Englisch, die deutsche Fassung steht darunter.
+
+TITLE (English, for YouTube)
+🔴 LIVE 24/7 Space Journey – Planets, Galaxies & Real NASA Telescope Images | Relaxing Ambient Music
+
+DESCRIPTION (English, for YouTube)
+An endless, calm journey through space: Jupiter and Saturn up close, the Milky Way from outside, neighbouring galaxies and real telescope images from Hubble, Spitzer, WISE and Chandra. Everything is a computer simulation with calculated positions, partly in time-lapse – no fake CGI planets.
+
+Perfect for relaxing, sleeping, studying or as a screensaver on your TV.
+
+Explore the sky above you yourself (free web app, works on iPhone and laptop): https://janbrueckner.github.io/sternenhimmel/
+
+Images: NASA, ESA, STScI (Hubble); NASA, JPL-Caltech (Spitzer, WISE); NASA, CXC (Chandra); Planck: ESA; planet maps: NASA, via CDS Strasbourg.
+Music: original compositions using sounds from Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0) and Salamander Grand Piano (Alexander Holm, CC BY 3.0, creativecommons.org/licenses/by/3.0).
+
+Private project, not affiliated with NASA, ESA or any other institution named.
+
+#space #universe #livestream #nasa #hubble #galaxy #relaxing #ambientmusic #sleepmusic #astronomy
+
+
+TITEL (deutsch)
 billionSUNS LIVE – eine ruhige Reise durchs Universum
 
-BESCHREIBUNG
+BESCHREIBUNG (deutsch)
 Eine endlose Reise durch Sonnensystem, Milchstraße und kosmisches Netz. Computersimulation mit berechneten Positionen, teils im Zeitraffer.
 
 Bilder: NASA, ESA, STScI (Hubble); NASA, JPL-Caltech (Spitzer, WISE); NASA, CXC (Chandra); Planck: ESA; Planetenkarten: NASA, über CDS Straßburg.
 Musik: eigene Kompositionen mit Klängen von Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0) und Salamander Grand Piano (Alexander Holm, CC BY 3.0, creativecommons.org/licenses/by/3.0).
 
 Privates Projekt ohne Verbindung zu NASA, ESA oder anderen genannten Einrichtungen.
+
+Sprache der Sendung: `?stream&lang=en` (englisch, voreingestellt in stream.sh und der OBS-Szene) oder `?stream&lang=de`.

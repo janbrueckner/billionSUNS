@@ -212,7 +212,8 @@ export class Saver {
       trip: new Bag([['sun', 'mw'], ['exoall', 'mw'], ['mw', 'lg'], ['lg', 'lv'], ['lv', 'vsc'], ['vsc', 'lan'], ['lan', 'web'], ['web', 'univ'], ['sun', 'lg']]),
       planet: new Bag(['Jupiter', 'Saturn', 'Jupiter', 'Saturn', 'Mars', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'Mercury', 'Venus']),
       planetMode: new Bag(['system', 'close', 'moon', 'system', 'moon']),
-      solar: new Bag(['inner', 'outer', 'earthMoon', 'inner', 'outer']),
+      // Erde und Mond sind aus der Ferne fast nur Schwarz mit Linien: in der Sendung weglassen
+      solar: new Bag(env.stream ? ['inner', 'outer'] : ['inner', 'outer', 'earthMoon', 'inner', 'outer']),
       // Sendung: nur Aufnahmen mit freien Rechten (Webb, Hubble); die passen zu kleinen Bildfeldern
       image: new Bag(IMAGES),
       photo: new Bag(PHOTOS),
@@ -296,7 +297,8 @@ export class Saver {
 
   // ---------- Ablauf ----------
   async cycle(tok) {
-    let shot = await this.nextShot(tok), first = true;
+    // Sendung: mit einem Teleskopbild beginnen – wer zuschaltet, soll sofort etwas Prächtiges sehen
+    let shot = (this.env.stream && await Promise.resolve().then(() => this.make('photo', tok)).catch(() => null)) || await this.nextShot(tok), first = true;
     while (tok === this.token) {
       let ok = false;
       try { ok = await shot.enter(); } catch (e) { console.error(e); ok = false; }
@@ -617,7 +619,7 @@ export class Saver {
     const t0 = t, live = Math.abs(t0 - this.env.now().getTime()) < 60000;
     const state = { time: new Date(t0), view: { az: az0, alt: alt0, fov: fov0 } };
     return {
-      type: 'sky', dur, kicker: (this.env.stream ? tl('Himmel über Mitteldeutschland', 'Sky over central Germany') : tl('Himmel über deinem Standort', 'Sky above your location')) + (live ? tl(' · jetzt', ' · now') : tl(' · kommende Nacht', ' · coming night')),
+      type: 'sky', dur, kicker: (this.env.stream ? tl('Himmel über Mitteldeutschland', 'Sky over London') : tl('Himmel über deinem Standort', 'Sky above your location')) + (live ? tl(' · jetzt', ' · now') : tl(' · kommende Nacht', ' · coming night')),
       title: tl(`Blick nach ${dirLong(dirName(az0 + daz / 2))}`, `Looking ${dirLong(dirName(az0 + daz / 2))}`),
       enter: async () => { this.env.sky(state); return true; },
       tick: (q, el) => {

@@ -58,6 +58,10 @@ export function hips2fits(hips, ra, dec, fovDeg, size = 400, format = 'jpg') {
   return u.toString();
 }
 
+// Pressefotos von Veranstaltungen (Starts, Pressekonferenzen, Feiern): passen nicht zu einem Himmelsobjekt,
+// tauchen aber über Stichwörter auf (z. B. „Jupiter Hall“ in Kourou beim Start von Webb)
+export const isEventPhoto = x => /^(NHQ|KSC|JSC|AFRC|GRC|LRC|SSC|MAF)/i.test(x.nasaId || '')
+  || /\b(launch|prelaunch|liftoff|briefing|press conference|ceremony|rollout|news conference|webcast)\b/i.test(x.title || '');
 export async function nasaSearch(q, { page = 1, yearStart } = {}) {
   const u = new URL('https://images-api.nasa.gov/search');
   const p = { q, media_type: 'image', page: String(page), page_size: '24' };

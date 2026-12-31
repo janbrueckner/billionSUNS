@@ -1,6 +1,6 @@
 # billionSUNS – Dauersendung auf YouTube
 
-`index.html?stream` startet die Reise sofort und ohne Ende: keine Bedienelemente, Senderkennung oben rechts,
+`index.html?stream&lang=en` startet die Reise sofort und ohne Ende, auf Englisch (Zielgruppe USA/Großbritannien; `lang=de` für Deutsch): keine Bedienelemente, Senderkennung oben rechts,
 Ton an. Als Teleskopbilder zeigt die Sendung nur ausgewählte, hochauflösende Pressebilder von Hubble, Spitzer, WISE
 und Chandra aus dem NASA-Bildarchiv (images.nasa.gov, gemeinfrei), als Kopie in `data/photos` (`tools/photos.py`). Die lagerichtigen Himmelsaufnahmen (DSS2, Mellinger, CDS-Mosaike) bleiben in der App,
 weil ihre Rechte eine öffentliche Sendung nicht sicher abdecken.
@@ -10,14 +10,14 @@ Stand OBS Studio 32.1. Die deutschen Menünamen sind sinngemäß übersetzt und 
 
 **1. YouTube vorbereiten**
 - Kanal „billionSUNS“ anlegen und Livestreaming freischalten (Telefonbestätigung; die Freischaltung kann bis zu 24 Stunden dauern).
-- Titel und Beschreibung der Sendung aus `BESCHREIBUNG.txt` übernehmen.
+- Titel und Beschreibung der Sendung aus `BESCHREIBUNG.txt` übernehmen (die englische Fassung oben; auch die Kanalbeschreibung auf Englisch).
 
 **2. OBS einrichten – mit den fertigen Dateien aus `obs/`**
 - OBS Studio installieren (obsproject.com), einmal starten, den Assistenten überspringen.
 - Profil → Importieren → Ordner `obs/profil-billionSUNS` wählen, dann Profil „billionSUNS“ auswählen.
   Enthält: YouTube – RTMPS, CBR 6000 kbit/s, Keyframe 2 s, 1920×1080 bei 30 Bildern/s, Audio 160 kbit/s, automatisches Neuverbinden.
 - Szenensammlung → Importieren → `obs/billionSUNS-Szenen.json`, dann „billionSUNS“ auswählen.
-  Enthält die Browserquelle mit `?stream`, Ton über OBS, läuft auch unsichtbar weiter.
+  Enthält die Browserquelle mit `?stream&lang=en`, Ton über OBS, läuft auch unsichtbar weiter.
 - Einstellungen → Stream: „Konto verbinden“ oder Streamschlüssel aus YouTube Studio eintragen. Das ist der einzige Wert, den die Dateien nicht enthalten.
 
 **3. Ton prüfen**
