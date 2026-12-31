@@ -452,8 +452,9 @@ class Mix:
         out = hp(out, 28)
         # Höhen etwas öffnen (Luft), Tiefbass zügeln
         if self.warm:
+            wf = 1.0 if self.warm is True else float(self.warm)
             for kind, f, db, q in (('shelf_hi', 2400, -6.5, .7), ('peak', 320, 3.0, .8), ('peak', 4200, -2.5, 1.0), ('shelf_lo', 55, -4.0, .7)):
-                out = eq(out, kind, f, db, q)
+                out = eq(out, kind, f, db * wf, q)
         else:
             out = out + .33 * hp(out, 6000) - .2 * lp(out, 90)
         # sanfte Bus-Kompression (verbindet die Schichten)
