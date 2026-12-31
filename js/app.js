@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.26.0';
+export const APP_VERSION = '1.26.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -518,7 +518,8 @@ function buildSearch() {
     ...bodies.map(p => ({ o: { kind: 'body', id: p.id }, name: p.de, extra: p.type, keys: norm(p.de + ' ' + (p.en || '') + ' ' + p.id + ' ' + (p.full || '')) })),
     ...catalog.cons.map(c => ({ o: { kind: 'con', id: c.id }, name: c.de, extra: 'Sternbild', keys: norm(c.de + ' ' + c.la + ' ' + c.id) })),
     ...catalog.dso.map(d => ({ o: { kind: 'dso', id: d.id }, name: d.de ? `${d.de} (${d.id})` : d.id, extra: DSO_DE[d.type] || '', keys: norm(`${d.id} ${d.de} ${d.en} ${d.ngc} messier ${d.id.slice(1)}`) })),
-    ...catalog.stars.map((s, i) => s[4] || s[7] ? { o: { kind: 'star', idx: i }, name: s[4] || s[7], extra: 'Stern ' + (s[5] || ''), keys: norm(`${s[4]} ${s[7]} ${s[5]}`) } : null).filter(Boolean),
+    // Sterne mit Eigennamen, dazu alle mit Bayer-Buchstaben (z. B. „υ4 Eri“)
+    ...catalog.stars.map((s, i) => s[4] || s[7] || /^[α-ω]/.test(s[5] || '') ? { o: { kind: 'star', idx: i }, name: s[4] || s[7] || s[5], extra: 'Stern' + (s[4] || s[7] ? ' ' + (s[5] || '') : ''), keys: norm(`${s[4] || ''} ${s[7] || ''} ${s[5]}`) } : null).filter(Boolean),
   ];
   const inp = $('search'), ul = $('searchResults');
   let hits = [];
