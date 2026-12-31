@@ -169,7 +169,7 @@ python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <o
 
 ## Stand der App
 
-Die App (js/music.js, PIECES) enthält noch die alten zehn Stücke aus v1.23. Die neuen Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
+Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2, von Jan freigegeben) und noch die alten zehn Stücke aus v1.23. „Erde“ und die übrigen warten auf Freigabe. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
 - MP3 nach `music/<id>.mp3`
 - Dauer in PIECES eintragen
 - neue Stücke in PIECES ergänzen

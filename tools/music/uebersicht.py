@@ -20,12 +20,12 @@ APP = os.path.join(HIER, '../../music')
 V123 = 'Klavier entfernt. Weiche Synthesizer-Muster und Harfe bringen jetzt die Bewegung.'
 # datei: „app“ = MP3 aus der App, sonst Name im Hörproben-Ordner. stand: probe | app
 STUECKE = [
-    dict(id='drift', titel='Drift', datei='drift.mp3', stand='probe', fassung='Fassung 2', stimmung='Schwebend, weit, geheimnisvoll. Lange ruhig, drei dramatische Stellen.',
-         instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen und -Muster, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Glas, leises Klopfen, Bass, wenige hohe Streicher, Frauenchor',
+    dict(id='drift', titel='Drift', fassung='Fassung 2, seit Version 1.32', stimmung='Schwebend, weit, geheimnisvoll. Lange ruhig, drei dramatische Stellen.',
+         instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen, Marimba, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Glas, leises Klopfen, Bass, wenige hohe Streicher, Frauenchor',
          neu='Cello entfernt. Der Frauenchor singt ab 17:08 und noch einmal ganz am Ende.',
          marken=[['6:05', 'Abbruch'], ['12:34', 'Öffnung'], ['17:08', 'Chor']]),
     dict(id='erde', titel='Erde', datei='erde_6.mp3', stand='probe', fassung='Fassung 6', stimmung='Ruhig und geheimnisvoll, öffnet sich warm und löst sich wieder auf.',
-         instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen und -Muster, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Harfe, Glas, leises Klopfen, Bass, gedämpfte Streicher',
+         instrumente='Dunkler Synthesizer-Grund, Synthesizer-Flächen, Marimba, Klangschale, Metallophon, Filzklavier, rückwärts gespieltes Klavier, Harfe, Glas, leises Klopfen, Bass, gedämpfte Streicher',
          neu='Streicher weicher und gebunden, keine Bläser und kein Chor in der Befreiung, neuer Schluss.', cello='ab 3:04',
          marken=[['1:54', 'Schöner Teil'], ['2:41', 'Befreiung'], ['3:27', 'Schluss']]),
     dict(id='lichtminuten', titel='Lichtminuten', fassung='App-Version 1.23', stimmung='Hell und weit, langsam aufblühend.',

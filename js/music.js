@@ -1,14 +1,15 @@
 // billionSUNS – ruhige Hintergrundmusik
-// Sechs eigene Stücke als filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
+// Elf eigene Stücke: „Drift“ (20 Minuten Ambient, tools/music/drift.py) und zehn filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
 // (Orchester, Chor, Flügel, Gong, Becken; offline gerendert mit tools/music/cine.py) – als MP3 gestreamt, nicht vorab geladen.
 // Darunter läuft, solange der Ton an ist, immer leise ein tiefes Schiffsbrummen (live mit Web Audio erzeugt);
 // zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist.
 
 import { tl, EN } from './i18n.js';
 // Englische Titel für die englische Fassung der App
-const TITLE_EN = { lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dusk on Europa',
+const TITLE_EN = { drift: 'Drift', lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dusk on Europa',
   erdlicht: 'Earthshine', sternwarte: 'Observatory', zwerg: 'White Dwarf', leuchtfeuer: 'Beacon' };
 export const PIECES = [
+  { id: 'drift', title: 'Drift', dur: 1201 },
   { id: 'lichtminuten', title: 'Lichtminuten', dur: 162 },
   { id: 'station', title: 'Ferne Station', dur: 181 },
   { id: 'orbit', title: 'Langsamer Orbit', dur: 153 },
