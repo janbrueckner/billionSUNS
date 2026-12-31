@@ -333,7 +333,7 @@ def declash(sc, leads, beat_ranges=None):
     lead_names_at = lambda b: {n for b0, b1, n in leads if b0 <= b < b1}
     n_fix = 0
     for name, t in sc.tracks.items():
-        if t.kind not in ('long', 'short', 'harp'):
+        if t.kind not in ('long', 'short', 'harp', 'syn') or name == 'bass':
             continue
         new = []
         for b, k, d, v in t.notes:

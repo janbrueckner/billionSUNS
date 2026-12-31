@@ -270,11 +270,15 @@ func probe(_ comp: AVAudioUnitComponent) {
 // Pegel je Spur in dB, wie in produce.py (GAIN). Ergebnis: AAC-Datei, Spitze bei −1 dBFS.
 let GAIN: [String: Float] = ["vln1_l": 0, "vln2_l": -1, "vla_l": -1, "vc_l": 0, "cb_l": -1, "vc_s": -3, "cb_s": -4,
                              "vln2_s": -5, "fl_l": -3, "ob_l": -4, "cl_l": -3, "bsn_l": -5, "hn_l": -4, "tbn_l": -6,
-                             "tpt_l": -8, "tba_l": -7, "harp": -4, "timp": -5]
+                             "tpt_l": -8, "tba_l": -7, "harp": -4, "timp": -5,
+                             "pad": 0, "bass": 0, "arp": -6, "chm": -3, "cha": -2, "eps": -4]
 
-func mixdown(_ dir: String, _ out: String) {
+func mixdown(_ dir: String, _ out: String, only: Set<String>? = nil, skip: Set<String> = []) {
     let fm = FileManager.default
-    let wavs = ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".wav") }.sorted()
+    let wavs = ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".wav") }.sorted().filter {
+        let n = ($0 as NSString).deletingPathExtension
+        return (only == nil || only!.contains(n)) && !skip.contains(n)
+    }
     var L = [Float](), R = [Float]()
     for w in wavs {
         let name = (w as NSString).deletingPathExtension
@@ -338,7 +342,12 @@ case "ui" where args.count >= 3:
 case "render" where args.count >= 5:
     render(find(args[1]), state: args[2], midi: args[3], out: args[4], wait: wait, tail: tail)
 case "mix" where args.count >= 3:
-    mixdown(args[1], args[2])
+    // aurender mix <ordner> <aus.m4a> [nur a,b,c] | [ohne a,b,c]
+    var only: Set<String>? = nil
+    var skip = Set<String>()
+    if args.count >= 5 && args[3] == "nur" { only = Set(args[4].split(separator: ",").map(String.init)) }
+    if args.count >= 5 && args[3] == "ohne" { skip = Set(args[4].split(separator: ",").map(String.init)) }
+    mixdown(args[1], args[2], only: only, skip: skip)
 case "batch" where args.count >= 5:
     let comp = find(args[1])
     let fm = FileManager.default

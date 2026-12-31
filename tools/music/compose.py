@@ -120,6 +120,20 @@ def arrange(sp):
             for b, k, d in bl:
                 sc.tr('cb_l', 'long').add(t + b, k, d, vel_l)
             dyn('cb_l', -.02)
+        # --- Chor (Epic Choir, Tenor/Bass) und große Streicher (Epic Strings), nur im Hybrid-Stil ---
+        if hyb and has_bass:
+            if .3 <= em < .8 and role != 'pre':
+                for b, k, d in bl:
+                    sc.tr('chm', 'syn').add(t + b, k + 12 if k + 12 >= 40 else k + 24, d, .35 + .4 * em)
+                put_line('chm', lines[0], .35 + .4 * em)
+                sc.tracks['chm'].kind = 'syn'
+            if em >= .8:
+                for b, k, d in bl:
+                    sc.tr('cha', 'syn').add(t + b, k + 12 if k + 12 >= 40 else k + 24, d, .5 + .4 * em)
+                for b, k, d in lines[0] + lines[1]:
+                    sc.tr('cha', 'syn').add(t + b, k if k <= 67 else k - 12, d, .5 + .4 * em)
+                for b, k, d in lines[1] + lines[2] + lines[3]:
+                    sc.tr('eps', 'syn').add(t + b, k, d, .55 + .4 * em)
         # --- Holz färbt die Mitte (Klarinette auf der Altstimme, Fagott auf dem Bass) ---
         # (Holzbläser spielen keine Akkordstimmen mehr – mit Discover klingt das orgelhaft; sie färben nur Melodien)
         # --- Ostinati ---
@@ -236,6 +250,16 @@ def arrange(sp):
         t += L + 4
     sc.length = t
     sc.fixed = declash(sc, leads)
+    if sp.get('style') == 'hybrid':
+        # Synth-Schichten zusätzlich als MIDI (für Splice INSTRUMENT: Ethereal Pads, Bass Synths, Marimba)
+        for e in sc.synth:
+            if e['type'] == 'pad':
+                for k in e['keys']:
+                    sc.tr('pad', 'syn').add(e['beat'], k, e['dur'], min(1, .3 + .5 * e['lvl']))
+            elif e['type'] == 'bass':
+                sc.tr('bass', 'syn').add(e['beat'], e['key'], e['dur'], min(1, .35 + .55 * e['lvl']))
+            elif e['type'] == 'arp':
+                sc.tr('arp', 'syn').add(e['beat'], e['key'], .24, min(1, e['vel'] * 1.1))
     return sc
 
 
@@ -247,7 +271,7 @@ def build(specs, outdir, only=None):
         sc = arrange(sp)
         info = sc.export_midi(os.path.join(outdir, sp['id']))
         for name, inf in info.items():
-            lo, hi = RANGE[name.split('_')[0]]
+            lo, hi = RANGE.get(name.split('_')[0], (0, 127))
             if inf['range'] and (inf['range'][0] < lo or inf['range'][1] > hi):
                 print(f"   Umfang {sp['id']}/{name}: {inf['range']} (spielbar {lo}–{hi})")
         iss = check(sc)

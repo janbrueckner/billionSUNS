@@ -7,6 +7,22 @@
  "length_beats": 337.82,
  "length_s": 241.3,
  "tracks": {
+  "arp": {
+   "kind": "syn",
+   "notes": 1152,
+   "range": [
+    55,
+    89
+   ]
+  },
+  "bass": {
+   "kind": "syn",
+   "notes": 397,
+   "range": [
+    31,
+    50
+   ]
+  },
   "cb_l": {
    "kind": "long",
    "notes": 79,
@@ -21,6 +37,30 @@
    "range": [
     31,
     45
+   ]
+  },
+  "cha": {
+   "kind": "syn",
+   "notes": 44,
+   "range": [
+    47,
+    62
+   ]
+  },
+  "chm": {
+   "kind": "syn",
+   "notes": 65,
+   "range": [
+    43,
+    57
+   ]
+  },
+  "eps": {
+   "kind": "syn",
+   "notes": 44,
+   "range": [
+    56,
+    74
    ]
   },
   "fl_l": {
@@ -45,6 +85,14 @@
    "range": [
     57,
     69
+   ]
+  },
+  "pad": {
+   "kind": "syn",
+   "notes": 365,
+   "range": [
+    36,
+    74
    ]
   },
   "tbn_l": {
