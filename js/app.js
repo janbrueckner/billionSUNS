@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.34.0';
+export const APP_VERSION = '1.35.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1052,7 +1052,21 @@ async function openSolar(focusId) {
   if (focusId && solar.byId.has(focusId)) solar.focus(focusId);
   solar.start(); renderSolInfo(solar.byId.get(solar.focusId));
 }
-if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, getSolar: () => solar, pickMoon });   // nur für Tests
+if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, openCosmos, getSolar: () => solar, getSky: () => sky, getSel: () => selected, getOrrery: () => orrery, pickMoon });   // nur für Tests
+// Test: zu jedem Objekt aller Ansichten den verlinkten Wikipedia-Artikel so auslesen, wie die Info-Tafel ihn zeigt
+if (/[?&]debug\b/.test(location.search)) window.wikiAudit = async () => {
+  const out = [], link = sel => { const a = document.querySelector(sel + ' [data-wiki]'); return a ? a.dataset.wiki : null; };
+  catalog.stars.forEach((s, i) => { if (s[4] || s[8]) { const d = objData({ kind: 'star', idx: i }); out.push(['sky', 'star', d.label, wikiLink(d)]); } });
+  for (const d of catalog.dso) { const x = objData({ kind: 'dso', id: d.id }); out.push(['sky', 'dso', x.label, wikiLink(x)]); }
+  for (const c of catalog.cons) { const x = objData({ kind: 'con', id: c.id }); out.push(['sky', 'con', x.label, wikiLink(x)]); }
+  for (const b of bodies) { const x = objData({ kind: 'body', id: b.id }); out.push(['sky', 'body', x.label, wikiLink(x)]); }
+  for (const id of ['Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) { try { await openOrrery(id); for (const m of orSys.moonList) out.push(['orrery', 'moon', m.name, moonWiki(m.name)]); } catch (e) { out.push(['orrery', 'error', id, String(e)]); } }
+  if (!solar) await openSolar();
+  for (const o of solar.objs) { renderSolInfo(o); out.push(['solar', o.kind, o.name, link('#solInfo')]); }
+  if (!cosmos) await openCosmos();
+  for (const o of cosmos.objs) { o.kind && o.kind.startsWith('exo') ? renderExoInfo(o) : renderCosInfo(o); out.push(['cosmos', o.kind, o.name, link('#cosInfo')]); }
+  return out;
+};
 function closeSolar() { $('solar').hidden = true; $('btnSolar').classList.remove('on'); solPlay = false; $('solPlay').classList.remove('on'); $('solPlay').textContent = '▶'; if (solar) solar.stop(); }
 function solOverview() { solar.overview = true; solar.focus('Sun', { dist: solar.fitDist(32) }); }
 function buildSolChips() {
@@ -1088,7 +1102,7 @@ function solTick(dist, fo) {
   }
 }
 const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
-  : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor' } : { dwarf: 'Zwergplanet', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
+  : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor', asteroid: 'Asteroid' } : { dwarf: 'Zwergplanet', asteroid: 'Asteroid', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
 function renderSolInfo(o) {
   if (!o || !solar) return;
   if (o.kind === 'region' || o.kind === 'probe') return renderSolRegion(o);
@@ -1099,12 +1113,12 @@ function renderSolInfo(o) {
   if (o.kind !== 'sun') facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)]);
   if (o.id !== 'Earth') facts.push([tl('Abstand Erde', 'From Earth'), o.id === 'Moon' ? kmFmt(f.earthD * 149597870.7) : au(f.earthD) + ' · ' + lm(f.earthD)]);
   if (o.kind === 'moon' && o.id !== 'Moon') facts.push([`${tl('Abstand', 'From')} ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`, kmFmt(f.parentD)]);
-  if (o.kind !== 'minor' || o.def) facts.push([tl('Durchmesser', 'Diameter'), kmFmt(o.r * 2)]);
+  if (o.kind !== 'minor' || o.def || (o.el0 && o.el0.target)) facts.push([tl('Durchmesser', 'Diameter'), kmFmt(o.r * 2)]);
   const per = o.kind === 'moon' ? o.period : solMod.PERIOD[o.id];
   if (per) facts.push([tl('Umlauf', 'Orbit'), per < 2 ? fmtNum(per * 24, 1) + ' h' : per < 800 ? fmtNum(per, per < 100 ? 2 : 0) + tl(' Tage', ' days') : fmtNum(per / 365.25, 2) + tl(' Jahre', ' years')]);
   else if (o.el0) {
     const e = o.el0;
-    if (e.e < 1) facts.push([tl('Umlauf', 'Orbit'), fmtNum(Math.pow(e.a ?? e.q / (1 - e.e), 1.5), 0) + tl(' Jahre', ' years')]);
+    if (e.e < 1) { const P = Math.pow(e.a ?? e.q / (1 - e.e), 1.5); facts.push([tl('Umlauf', 'Orbit'), fmtNum(P, P < 10 ? 2 : 0) + tl(' Jahre', ' years')]); }
     else facts.push([tl('Bahn', 'Orbit'), tl('offen – verlässt das Sonnensystem', 'open – leaving the Solar System')]);
   }
   const text = o.kind === 'moon' && o.id !== 'Moon' ? MOON_TEXT[o.key || o.name] : BODY_TEXT[o.id];
@@ -1133,6 +1147,18 @@ const SOL_REGION = {
   'probe:-23': 'Gestartet am 3. März 1972, erste Sonde durch den Asteroidengürtel und an Jupiter (1973). Der Kontakt endete 2003; die Bahn ist hier weitergerechnet.',
   'probe:-24': 'Gestartet am 6. April 1973, flog an Jupiter (1974) und als erste Sonde an Saturn (1979) vorbei. Der Kontakt endete 1995; die Bahn ist hier weitergerechnet.',
   'probe:-98': 'Gestartet am 19. Januar 2006, flog am 14. Juli 2015 an Pluto und am 1. Januar 2019 an Arrokoth vorbei, dem fernsten je besuchten Körper.',
+  'probe:-61': 'Gestartet am 5. August 2011, seit dem 5. Juli 2016 auf einer polaren Umlaufbahn um Jupiter – die erste Sonde, die Jupiter mit Solarstrom erforscht. Sie vermisst Schwere- und Magnetfeld und die tiefe Atmosphäre und flog an Ganymed, Europa und Io vorbei. Laut Wikipedia ist die Mission bis September 2028 verlängert; so weit reichen auch die Bahndaten von JPL.',
+  'probe:-82': 'Gestartet am 15. Oktober 1997 mit der europäischen Landesonde Huygens, die am 14. Januar 2005 auf Titan aufsetzte. Cassini umkreiste Saturn vom 1. Juli 2004 bis zum 15. September 2017 und stürzte dann gezielt in den Planeten, damit sie keinen der Monde mit irdischen Keimen verunreinigt.',
+  'probe:-77': 'Gestartet am 18. Oktober 1989 mit dem Space Shuttle Atlantis. Unterwegs flog sie an den Asteroiden Gaspra und Ida vorbei und entdeckte Idas Mond Dactyl. Im Dezember 1995 schwenkte sie in eine Umlaufbahn um Jupiter, ihre Eintrittssonde tauchte am 7. Dezember in die Atmosphäre. Die Hauptantenne öffnete sich nie ganz. Am 21. September 2003 stürzte Galileo gezielt in Jupiter.',
+  'probe:-96': 'Gestartet am 12. August 2018. Sieben Vorbeiflüge an der Venus haben ihre Bahn so verkleinert, dass sie seit dem 24. Dezember 2024 bis auf 6,1 Millionen km an die Sonnenoberfläche herankommt, mit rund 690.000 km/h schneller als jedes andere von Menschen gebaute Objekt. Der Hitzeschild zeigt immer zur Sonne. Laut NASA ist die Mission bis 2029 verlängert.',
+  'probe:-28': 'Die europäische Sonde startete am 14. April 2023. Nach Vorbeiflügen an Mond und Erde (August 2024), Venus (August 2025) und Erde (September 2026) folgt im Januar 2029 ein letzter an der Erde. Im Juli 2031 erreicht JUICE Jupiter und soll ab Dezember 2034 als erste Sonde einen Mond eines anderen Planeten umkreisen: Ganymed.',
+  'probe:-159': 'Gestartet am 14. Oktober 2024, die größte Planetensonde der NASA. Nach einem Vorbeiflug am Mars (1. März 2025) holte sie sich am 3. Dezember 2026 an der Erde Schwung. Im April 2030 erreicht sie Jupiter und soll in 49 nahen Vorbeiflügen klären, ob der Ozean unter dem Eis von Europa Leben ermöglichen könnte.',
+  'probe:-49': 'Gestartet am 16. Oktober 2021, die erste Sonde zu den Trojanern des Jupiter. Am 1. November 2023 flog sie an Dinkinesh vorbei und fand dessen Mond Selam, am 20. April 2025 an Donaldjohanson. Seit Ende Oktober 2026 ist sie im Schwarm vor Jupiter; im August 2027 folgt Eurybates, im März 2033 das Doppelsystem Patroclus–Menoetius.',
+  'probe:-255': 'Gestartet am 13. Oktober 2023 zum Asteroiden (16) Psyche, der zu großen Teilen aus Metall bestehen könnte. Elektrische Triebwerke schieben die Sonde sanft und ausdauernd an; im Mai 2026 holte sie sich am Mars Schwung. Die Ankunft bei Psyche ist für 2029 geplant.',
+  'probe:-226': 'Die europäische Sonde startete am 2. März 2004, flog an den Asteroiden Šteins (2008) und Lutetia (2010) vorbei und erreichte am 6. August 2014 den Kometen 67P/Tschurjumow-Gerassimenko. Ihr Lander Philae setzte am 12. November 2014 als erster auf einem Kometenkern auf. Am 30. September 2016 landete Rosetta selbst gezielt auf dem Kometen.',
+  'probe:-203': 'Gestartet am 27. September 2007, mit Ionentriebwerken die erste Sonde, die zwei Himmelskörper nacheinander umkreiste: Vesta (Juli 2011 bis September 2012) und Ceres (ab 6. März 2015). Am 1. November 2018 erklärte die NASA die Mission für beendet, weil der Treibstoff für die Lageregelung aufgebraucht war; Dawn umkreist Ceres seither stumm.',
+  'probe:-121': 'Gemeinsame Mission von ESA und JAXA, gestartet am 20. Oktober 2018. Nach neun Vorbeiflügen an Erde, Venus und Merkur schwenkte sie am 21. November 2026 in eine Umlaufbahn um Merkur ein; am 9. Dezember 2026 trennten sich der europäische Orbiter MPO und der japanische Mio. Gezeigt ist MPO, der bis März 2027 seine endgültige Bahn erreichen soll.',
+  'probe:-64': 'Gestartet am 8. September 2016, umkreiste ab Dezember 2018 den Asteroiden Bennu und nahm am 20. Oktober 2020 eine Bodenprobe, deren Kapsel am 24. September 2023 in Utah landete. Als OSIRIS-APEX fliegt die Sonde weiter zum Asteroiden Apophis, der am 13. April 2029 sehr nah an der Erde vorbeizieht, und soll ihn danach aus der Nähe untersuchen.',
 };
 const SOL_REGION_EN = {
   'belt:main': 'Between Mars and Jupiter, about 2.1 to 3.3 AU from the Sun, more than 1.5 million known asteroids orbit. Together they have only about 3 % of the Moon’s mass (Pitjeva & Pitjev 2018), and Ceres alone accounts for almost 40 % of that. Where the orbital period is in a simple ratio to Jupiter’s, gaps stay empty – the Kirkwood gaps, for example at 2.5 and 2.8 AU. The Hilda group at 4 AU moves in a 3:2 resonance with Jupiter and forms a triangle.',
@@ -1145,7 +1171,33 @@ const SOL_REGION_EN = {
   'probe:-23': 'Launched on 3 March 1972, the first probe through the asteroid belt and past Jupiter (1973). Contact ended in 2003; the trajectory is extrapolated here.',
   'probe:-24': 'Launched on 6 April 1973, flew past Jupiter (1974) and, as the first probe, Saturn (1979). Contact ended in 1995; the trajectory is extrapolated here.',
   'probe:-98': 'Launched on 19 January 2006, flew past Pluto on 14 July 2015 and Arrokoth on 1 January 2019 – the most distant body ever visited.',
+  'probe:-61': 'Launched on 5 August 2011, in a polar orbit around Jupiter since 5 July 2016 – the first probe to explore Jupiter on solar power. It maps the gravity and magnetic fields and the deep atmosphere and flew past Ganymede, Europa and Io. According to Wikipedia the mission is extended to September 2028; JPL’s trajectory data also end there.',
+  'probe:-82': 'Launched on 15 October 1997 with the European lander Huygens, which touched down on Titan on 14 January 2005. Cassini orbited Saturn from 1 July 2004 to 15 September 2017 and then deliberately plunged into the planet so as not to contaminate any of the moons with microbes from Earth.',
+  'probe:-77': 'Launched on 18 October 1989 aboard the Space Shuttle Atlantis. On the way it flew past the asteroids Gaspra and Ida and discovered Ida’s moon Dactyl. In December 1995 it entered orbit around Jupiter; its atmospheric probe plunged into the atmosphere on 7 December. The main antenna never opened fully. On 21 September 2003 Galileo was deliberately crashed into Jupiter.',
+  'probe:-96': 'Launched on 12 August 2018. Seven Venus flybys shrank its orbit so that since 24 December 2024 it comes within 6.1 million km of the Sun’s surface, at about 690,000 km/h faster than any other human-made object. The heat shield always faces the Sun. According to NASA the mission is extended to 2029.',
+  'probe:-28': 'The European probe launched on 14 April 2023. After flybys of the Moon and Earth (August 2024), Venus (August 2025) and Earth (September 2026), a last Earth flyby follows in January 2029. JUICE reaches Jupiter in July 2031 and from December 2034 is to become the first probe to orbit a moon of another planet: Ganymede.',
+  'probe:-159': 'Launched on 14 October 2024, NASA’s largest planetary probe. After a Mars flyby (1 March 2025) it gained speed at Earth on 3 December 2026. It reaches Jupiter in April 2030 and is to find out in 49 close flybys whether the ocean beneath Europa’s ice could support life.',
+  'probe:-49': 'Launched on 16 October 2021, the first probe to Jupiter’s Trojans. On 1 November 2023 it flew past Dinkinesh and found its moon Selam, on 20 April 2025 past Donaldjohanson. Since late October 2026 it has been in the swarm ahead of Jupiter; Eurybates follows in August 2027 and the binary Patroclus–Menoetius in March 2033.',
+  'probe:-255': 'Launched on 13 October 2023 to the asteroid (16) Psyche, which may consist largely of metal. Electric thrusters push the probe gently and steadily; in May 2026 it gained speed at Mars. Arrival at Psyche is planned for 2029.',
+  'probe:-226': 'The European probe launched on 2 March 2004, flew past the asteroids Šteins (2008) and Lutetia (2010) and reached comet 67P/Churyumov–Gerasimenko on 6 August 2014. Its lander Philae was the first to touch down on a comet nucleus, on 12 November 2014. On 30 September 2016 Rosetta itself was deliberately landed on the comet.',
+  'probe:-203': 'Launched on 27 September 2007, with ion engines the first probe to orbit two bodies one after the other: Vesta (July 2011 to September 2012) and Ceres (from 6 March 2015). On 1 November 2018 NASA declared the mission over because the fuel for attitude control had run out; Dawn has been silently orbiting Ceres ever since.',
+  'probe:-121': 'Joint mission of ESA and JAXA, launched on 20 October 2018. After nine flybys of Earth, Venus and Mercury it entered orbit around Mercury on 21 November 2026; on 9 December 2026 the European orbiter MPO and the Japanese Mio separated. Shown is MPO, which is to reach its final orbit by March 2027.',
+  'probe:-64': 'Launched on 8 September 2016, orbited the asteroid Bennu from December 2018 and took a surface sample on 20 October 2020, whose capsule landed in Utah on 24 September 2023. As OSIRIS-APEX the probe flies on to the asteroid Apophis, which passes very close to Earth on 13 April 2029, and is to study it up close afterwards.',
 };
+// Kenndaten der Sonden (Start, Hauptantenne, Spannweite, Ende) nach NASA, ESA, JAXA und Wikipedia
+const PROBE_INFO = {
+  '-31': { start: '5.9.1977', ant: '3,66' }, '-32': { start: '20.8.1977', ant: '3,66' }, '-23': { start: '3.3.1972', ant: '2,74' }, '-24': { start: '6.4.1973', ant: '2,74' },
+  '-98': { start: '19.1.2006', ant: '2,1' },
+  '-61': { start: '5.8.2011', ant: '2,5', span: '20' },
+  '-82': { start: '15.10.1997', ant: '4,0', endDe: 'gezielt in Saturn gestürzt', endEn: 'deliberately plunged into Saturn' },
+  '-77': { start: '18.10.1989', ant: '4,8', endDe: 'gezielt in Jupiter gestürzt', endEn: 'deliberately crashed into Jupiter' },
+  '-96': { start: '12.8.2018' }, '-28': { start: '14.4.2023', ant: '2,5' }, '-159': { start: '14.10.2024', ant: '3,0', span: '30,5' },
+  '-49': { start: '16.10.2021', ant: '2,0', span: '15,5' }, '-255': { start: '13.10.2023', ant: '2,0', span: '24,7' },
+  '-226': { start: '2.3.2004', ant: '2,2', span: '32', endDe: 'gezielt auf dem Kometen 67P gelandet', endEn: 'deliberately landed on comet 67P' },
+  '-203': { start: '27.9.2007', ant: '1,52', span: '19,7', state: ['Mission beendet am 1.11.2018, kreist weiter um Ceres', 'mission ended on 1 Nov 2018, still orbiting Ceres'], stateFrom: 2458423.5 },
+  '-121': { start: '20.10.2018', ant: '1,0' }, '-64': { start: '8.9.2016', ant: '2,0', span: '6,2' },
+};
+if (EN) for (const k in PROBE_INFO) { const p = PROBE_INFO[k]; if (p.start) { const [d, m, y] = p.start.split('.'); p.start = new Date(Date.UTC(+y, m - 1, +d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } }
 function renderSolRegion(o) {
   const f = solar.facts(o), B = solar.belts, H = solar.probeData && solar.probeData.helio, au = x => fmtNum(x, x < 10 ? 2 : 1) + tl(' AE', ' AU'), facts = [], c = B ? B.count : null;
   const de = n => fmtNum(n, 0);
@@ -1155,14 +1207,22 @@ function renderSolRegion(o) {
   if (o.id === 'helio:ts' && H) facts.push([tl('Nase (Modell)', 'Nose (model)'), au(H.ts.R0)], ['Voyager 1', tl('94 AE · 16.12.2004', '94 AU · 16 Dec 2004')], ['Voyager 2', tl('84 AE · 30.8.2007', '84 AU · 30 Aug 2007')]);
   if (o.id === 'helio:hp' && H) facts.push([tl('Nase (Modell)', 'Nose (model)'), au(H.hp.R0)], ['Voyager 1', tl('121,6 AE · 25.8.2012', '121.6 AU · 25 Aug 2012')], ['Voyager 2', tl('119 AE · 5.11.2018', '119 AU · 5 Nov 2018')]);
   if (o.kind === 'probe') {
-    // Geschwindigkeit zum gezeigten Zeitpunkt aus der Bahn (±5 Tage)
-    const jd = 2451545 + solar.time.tt, a = solMod.probePos(o.probe, jd - 5), b = solMod.probePos(o.probe, jd + 5), kms = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 10 * 149597870.7 / 86400 : 0;
-    const ant = { '-31': '3,66', '-32': '3,66', '-23': '2,74', '-24': '2,74', '-98': '2,1' }[o.probe.id];
-    if (o.gone) facts.push(['Status', tl('noch nicht gestartet', 'not yet launched')]);
-    else facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)], [tl('Abstand Erde', 'From Earth'), au(f.earthD)], [tl('Licht braucht', 'Light time'), fmtNum(f.earthD * 499.004784 / 3600, 1) + tl(' Stunden', ' hours')], [tl('Geschwindigkeit', 'Speed'), '≈ ' + fmtNum(kms, 1) + ' km/s']);
-    if (ant) facts.push([tl('Hauptantenne', 'Main antenna'), (EN ? ant.replace(',', '.') : ant) + ' m']);
+    // Geschwindigkeit um die Sonne aus der Bahn (±7 Minuten); nahe einem Körper zusätzlich Abstand und Geschwindigkeit relativ zu ihm
+    const P = o.probe, info = PROBE_INFO[P.id] || {}, jd = solar.jd, cp = (c, t) => solar.centerPos(c, t);
+    const a = solMod.probePos(P, jd - 0.005, cp), b = solMod.probePos(P, jd + 0.005, cp), kms = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.01 * 149597870.7 / 86400 : 0;
+    const dStr = j => new Date((j - 2440587.5) * 864e5).toLocaleDateString(LOC, { day: 'numeric', month: EN ? 'short' : 'numeric', year: 'numeric', timeZone: 'UTC' });
+    if (info.start) facts.push([tl('Start', 'Launch'), info.start]);
+    if (o.gone) facts.push(['Status', jd < P.jd0 ? tl('noch nicht gestartet', 'not yet launched') : P.fate === 'impact' ? tl(info.endDe, info.endEn) + ' · ' + dStr(P.jd1) : tl('keine Bahndaten nach dem ', 'no trajectory data after ') + dStr(P.jd1)]);
+    else {
+      facts.push([tl('Abstand Sonne', 'From Sun'), au(f.sunD)], [tl('Abstand Erde', 'From Earth'), au(f.earthD)], [tl('Licht braucht', 'Light time'), f.earthD * 499.004784 < 3600 ? fmtNum(f.earthD * 499.004784 / 60, 1) + tl(' Minuten', ' minutes') : fmtNum(f.earthD * 499.004784 / 3600, 1) + tl(' Stunden', ' hours')], [tl('Geschwindigkeit (Sonne)', 'Speed (Sun)'), '≈ ' + fmtNum(kms, 1) + ' km/s']);
+      const st = o.st, C = st && st.c !== 10 && solar.byId.get(o.cbody);
+      if (C) facts.push([`${tl('Abstand', 'From')} ${C.name}`, Math.round(Math.hypot(...st.r)).toLocaleString(LOC) + ' km'], [`${tl('Geschw. relativ zu', 'Speed relative to')} ${C.name}`, fmtNum(Math.hypot(...st.v), 2) + ' km/s']);
+      if (info.state && jd >= (info.stateFrom || 0)) facts.push(['Status', tl(info.state[0], info.state[1])]);
+    }
+    if (info.ant) facts.push([tl('Hauptantenne', 'Main antenna'), (EN ? info.ant.replace(',', '.') : info.ant) + ' m']);
+    if (info.span) facts.push([tl('Spannweite', 'Span'), (EN ? info.span.replace(',', '.') : info.span) + ' m']);
   }
-  const src = o.kind === 'probe' ? tl('Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet. Modell: selbst gebaut nach den veröffentlichten Maßen (NASA, Wikipedia), Anordnung der Ausleger und Kleinteile angenähert; die Hauptantenne zeigt zur Erde, die Drehung um diese Achse ist angenommen.', 'Trajectory: NASA/JPL Horizons (to the end of 2026), extrapolated in a straight line after that. Model: built from the published dimensions (NASA, Wikipedia), layout of booms and small parts approximated; the main antenna points to Earth, the roll about that axis is assumed.')
+  const src = o.kind === 'probe' ? tl('Bahn: Zustandsvektoren von NASA/JPL Horizons (Abruf 31.12.2026, künftige Abschnitte nach den Planungen der Missionen), dazwischen nach Kepler gerechnet; nahe einem Planeten relativ zu ihm, Umlaufphasen als momentane Bahn um den Körper. Gezeichnet ist die ganze Bahn der gewählten Sonde, bei den übrigen die Spur der letzten 150 Tage. Modell: selbst gebaut nach den veröffentlichten Maßen (NASA, ESA, JAXA, Wikipedia), Anordnung der Ausleger und Kleinteile angenähert; die Hauptantenne zeigt zur Erde (bei Parker der Hitzeschild zur Sonne), drehbare Solarflügel zur Sonne, die Drehung um die Antennenachse ist angenommen.', 'Trajectory: state vectors from NASA/JPL Horizons (retrieved 31 Dec 2026, future sections from the missions’ plans), computed with Kepler’s laws in between; near a planet relative to it, orbital phases as the current orbit around the body. The whole path is drawn for the selected probe, the last 150 days for the others. Model: built from the published dimensions (NASA, ESA, JAXA, Wikipedia), layout of booms and small parts approximated; the main antenna points to Earth (Parker: the heat shield to the Sun), movable solar arrays to the Sun, the roll about the antenna axis is assumed.')
     : o.id.startsWith('helio') ? tl('Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.', 'Shape: streamlined half-body (flow model after Parker 1961) for the heliopause and a closed surface for the termination shock, both fitted through the Voyager crossings; inflow direction λ = 255.7°, β = 5.1° (IBEX, McComas et al. 2015). The far side and tail are not measured, only modeled.')
     : tl('Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.', 'Orbits: NASA/JPL Small-Body Database (as of 31 Dec 2026), computed on the GPU for every point in time using Kepler’s laws.') + (o.id === 'belt:kuiper' ? tl(' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.', ' Only a small fraction of the objects is known; the simulated ones take on the orbit shapes of the known classical objects (42–47.5 AU) at random positions.') : '');
   const open = !!S.sol.infoOpen;

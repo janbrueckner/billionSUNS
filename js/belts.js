@@ -167,12 +167,74 @@ export class Heliosphere {
   }
 }
 
-// ---------- Raumsonden (Horizons-Bahnen, danach geradlinig) ----------
-export function probePos(p, jd) {
-  const J = p.jd, X = p.p, n = J.length;
-  if (jd < J[0]) return null;
-  if (jd >= J[n - 1]) { const dt = jd - J[n - 1]; return [X[n - 1][0] + p.v[0] * dt, X[n - 1][1] + p.v[1] * dt, X[n - 1][2] + p.v[2] * dt]; }
-  let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (J[m] <= jd) lo = m; else hi = m; }
-  const t = (jd - J[lo]) / (J[hi] - J[lo]), a = X[lo], b = X[hi];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// ---------- Raumsonden: Zustandsvektoren von JPL Horizons, dazwischen Zweikörperproblem ----------
+// Jeder Zustand [jd, Bezugskörper, x, y, z (km), vx, vy, vz (km/s)] gilt bis zum nächsten; dazwischen rechnet Kepler weiter
+// (gleiche Rechnung wie tools/probes.py). Bezugskörper: 10 Sonne, 199 … 899 Planeten, 2000001 Ceres, 2000004 Vesta.
+const KM_AU = 149597870.7;
+export const PROBE_GM = { 10: 1.32712440041279e11, 199: 22031.868551, 299: 324858.592, 399: 398600.435507, 499: 42828.375816, 599: 126686531.9,
+  699: 37931206.23, 799: 5793951.3, 899: 6835099.97, 2000001: 62.6284, 2000004: 17.2882844 };
+export const PROBE_CENTER = { 199: 'Mercury', 299: 'Venus', 399: 'Earth', 499: 'Mars', 599: 'Jupiter', 699: 'Saturn', 799: 'Uranus', 899: 'Neptune', 2000001: 'minor:1', 2000004: 'minor:4' };
+function stumpff(z) {
+  if (z > 1e-8) { const s = Math.sqrt(z); return [(1 - Math.cos(s)) / z, (s - Math.sin(s)) / (s * s * s)]; }
+  if (z < -1e-8) { const s = Math.sqrt(-z); return [(Math.cosh(s) - 1) / -z, (Math.sinh(s) - s) / (s * s * s)]; }
+  return [0.5 - z / 24 + z * z / 720, 1 / 6 - z / 120 + z * z / 5040];
+}
+// Zweikörperproblem mit universeller Variable: Ort (km) und Geschwindigkeit (km/s) nach dt Sekunden
+export function kepler(r0, v0, dt, mu) {
+  const rn = Math.hypot(r0[0], r0[1], r0[2]), v2 = v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2];
+  const rv = r0[0] * v0[0] + r0[1] * v0[1] + r0[2] * v0[2], alpha = 2 / rn - v2 / mu, sm = Math.sqrt(mu);
+  if (alpha > 1e-12) { const P = 2 * Math.PI / Math.sqrt(mu * alpha ** 3); dt %= P; }
+  let x = sm * dt * (alpha > 1e-12 ? alpha : 1 / rn);
+  for (let it = 0; it < 80; it++) {
+    const z = alpha * x * x, [C, S] = stumpff(z);
+    const F = rv / sm * x * x * C + (1 - alpha * rn) * x ** 3 * S + rn * x - sm * dt;
+    const dF = rv / sm * x * (1 - z * S) + (1 - alpha * rn) * x * x * C + rn;
+    let dx = F / dF; const lim = 0.5 * Math.abs(x) + 1e3; if (Math.abs(dx) > lim) dx = Math.sign(dx) * lim;
+    x -= dx; if (Math.abs(dx) < 1e-10 * Math.max(1, Math.abs(x))) break;
+  }
+  const z = alpha * x * x, [C, S] = stumpff(z), f = 1 - x * x / rn * C, g = dt - x ** 3 / sm * S;
+  const r = [f * r0[0] + g * v0[0], f * r0[1] + g * v0[1], f * r0[2] + g * v0[2]], r1 = Math.hypot(r[0], r[1], r[2]);
+  const fd = sm / (r1 * rn) * (z * x * S - x), gd = 1 - x * x / r1 * C;
+  return [r[0], r[1], r[2], fd * r0[0] + gd * v0[0], fd * r0[1] + gd * v0[1], fd * r0[2] + gd * v0[2]];
+}
+// Zustand zum Zeitpunkt jd relativ zum Bezugskörper: { c, k (Index der Stützstelle), r (km), v (km/s) }; null vor dem Start
+// bzw. nach dem Ende der Bahn (bei 'escape' und 'orbit' rechnet Kepler ab der letzten Stützstelle weiter)
+export function probeState(p, jd) {
+  if (jd < p.jd0 || (jd > p.jd1 && p.fate !== 'escape' && p.fate !== 'orbit')) return null;
+  const S = p.s; let lo = 0, hi = S.length - 1;
+  if (jd >= S[hi][0]) lo = hi; else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m][0] <= jd) lo = m; else hi = m; }
+  const s = S[lo], q = kepler([s[2], s[3], s[4]], [s[5], s[6], s[7]], (jd - s[0]) * 86400, PROBE_GM[s[1]]);
+  return { c: s[1], k: lo, r: [q[0], q[1], q[2]], v: [q[3], q[4], q[5]] };
+}
+// Ort um die Sonne (AE); centerPos(c, jd) liefert den Ort des Bezugskörpers so, wie die App ihn zeigt
+export function probePos(p, jd, centerPos) {
+  const st = probeState(p, jd); if (!st) return null;
+  const c = st.c === 10 ? [0, 0, 0] : centerPos(st.c, jd);
+  return [c[0] + st.r[0] / KM_AU, c[1] + st.r[1] / KM_AU, c[2] + st.r[2] / KM_AU];
+}
+// Punkte der Flugbahn: { t (jd), pts (AE um die Sonne) }. Gespeichert als [jd, x, y, z] um die Sonne bzw. nahe einem Körper
+// relativ zu ihm als [jd, c, dx, dy, dz] (AE); dort setzt centerPos den Ort des Körpers ein, wie die App ihn zeigt
+export function probeLine(p, centerPos) {
+  const t = [], pts = [];
+  for (const q of p.p) {
+    t.push(q[0]);
+    if (q.length === 4) pts.push([q[1], q[2], q[3]]);
+    else { const c = centerPos(q[1], q[0]); pts.push([c[0] + q[2], c[1] + q[3], c[2] + q[4]]); }
+  }
+  return { t, pts };
+}
+// Kegelschnitt der momentanen Bahn um den Bezugskörper (AE, relativ zu ihm), für Umlaufphasen
+export function probeConic(st, n = 256, rmax = Infinity) {
+  const mu = PROBE_GM[st.c], r = st.r, v = st.v, rn = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2, a = 1 / (2 / rn - v2 / mu), pts = [];
+  if (a > 0) {
+    const P = 2 * Math.PI * Math.sqrt(a ** 3 / mu);
+    for (let k = 0; k <= n; k++) { const q = kepler(r, v, P * k / n, mu); pts.push([q[0] / KM_AU, q[1] / KM_AU, q[2] / KM_AU]); }
+  } else {
+    // offene Bahn: Ast bis zum Abstand rmax, Zeitschritte gleichmäßig in der hyperbolischen Anomalie
+    const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hn2 = h[0] ** 2 + h[1] ** 2 + h[2] ** 2;
+    const e = Math.sqrt(Math.max(1 + 1e-9, 1 + hn2 * (v2 - 2 * mu / rn) / (mu * mu))), A = -a, Hm = Math.acosh(Math.min(1e6, (Math.min(rmax, 1e12) / A + 1) / e));
+    const rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2], H0 = Math.sign(rv) * Math.acosh(Math.max(1, (rn / A + 1) / e)), M0 = e * Math.sinh(H0) - H0, nm = Math.sqrt(mu / A ** 3);
+    for (let k = 0; k <= n; k++) { const H = -Hm + 2 * Hm * k / n, q = kepler(r, v, ((e * Math.sinh(H) - H) - M0) / nm, mu); pts.push([q[0] / KM_AU, q[1] / KM_AU, q[2] / KM_AU]); }
+  }
+  return pts;
 }

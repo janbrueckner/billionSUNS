@@ -15,6 +15,7 @@ const BODY_TEXT_DE = {
   Neptune: 'Der äußerste Planet, ein Eisriese rund 30-mal so weit von der Sonne entfernt wie die Erde; ein Umlauf dauert 165 Jahre. Mit knapp 8 mag nur mit Fernglas oder Teleskop zu sehen.',
   Pluto: 'Zwergplanet im Kuipergürtel, kleiner als der Erdmond. Die Sonde New Horizons zeigte 2015 eine herzförmige Ebene aus Stickstoffeis (Sputnik Planitia). Mit rund 14–15 mag nur in größeren Teleskopen sichtbar.',
   'minor:1': 'Größtes Objekt im Asteroidengürtel und kleinster Zwergplanet, knapp 950 km groß. Die Sonde Dawn kartierte Ceres 2015–2018, darunter helle Salzablagerungen im Krater Occator.',
+  'minor:4': 'Vesta ist mit 525 km Durchmesser der zweitgrößte Körper im Asteroidengürtel und der hellste Asteroid am Himmel. Am Südpol liegt der Einschlagkrater Rheasilvia, 505 km groß; Bruchstücke von dort fallen als Meteoriten auf die Erde. Die Sonde Dawn umkreiste Vesta von Juli 2011 bis September 2012.',
   'minor:136199': 'Zwergplanet, fast so groß wie Pluto und etwas massereicher. Ihre Entdeckung 2005 führte 2006 zur heutigen Definition des Begriffs „Planet". Sie hat einen Mond, Dysnomia.',
   'minor:136108': 'Länglicher Zwergplanet, der sich in knapp 4 Stunden einmal dreht. Er besitzt einen Ring und zwei Monde, Hiʻiaka und Namaka.',
   'minor:136472': 'Zwergplanet im Kuipergürtel, nach Pluto eines der hellsten Objekte dort; er hat einen kleinen Mond.',
@@ -67,6 +68,7 @@ const BODY_TEXT_EN = {
   Neptune: 'The outermost planet, an ice giant about 30 times farther from the Sun than Earth; one orbit takes 165 years. At just under magnitude 8 it can only be seen with binoculars or a telescope.',
   Pluto: 'A dwarf planet in the Kuiper belt, smaller than Earth’s Moon. In 2015 the New Horizons probe revealed a heart-shaped plain of nitrogen ice (Sputnik Planitia). At around magnitude 14–15 it is visible only in larger telescopes.',
   'minor:1': 'The largest object in the asteroid belt and the smallest dwarf planet, just under 950 km across. The Dawn probe mapped Ceres in 2015–2018, including bright salt deposits in the crater Occator.',
+  'minor:4': 'At 525 km across, Vesta is the second-largest body in the asteroid belt and the brightest asteroid in the sky. At its south pole lies the 505 km impact crater Rheasilvia; fragments from there fall to Earth as meteorites. The Dawn probe orbited Vesta from July 2011 to September 2012.',
   'minor:136199': 'A dwarf planet almost as large as Pluto and slightly more massive. Its discovery in 2005 led to today’s definition of the term “planet” in 2006. It has one moon, Dysnomia.',
   'minor:136108': 'An elongated dwarf planet that rotates once in just under 4 hours. It has a ring and two moons, Hiʻiaka and Namaka.',
   'minor:136472': 'A dwarf planet in the Kuiper belt, one of the brightest objects there after Pluto; it has a small moon.',
@@ -114,7 +116,7 @@ export const GALILEAN_PERIOD = { Io: 1.769138, Europa: 3.551181, Ganymed: 7.1545
 const WIKI_BODY = {
   Sun: 'Sonne', Earth: 'Erde', Moon: 'Mond', Mercury: 'Merkur (Planet)', Venus: 'Venus (Planet)', Mars: 'Mars (Planet)', Jupiter: 'Jupiter (Planet)',
   Saturn: 'Saturn (Planet)', Uranus: 'Uranus (Planet)', Neptune: 'Neptun (Planet)', Pluto: 'Pluto',
-  'minor:1': '(1) Ceres', 'minor:136199': '(136199) Eris', 'minor:136108': '(136108) Haumea', 'minor:136472': '(136472) Makemake',
+  'minor:1': '(1) Ceres', 'minor:4': '(4) Vesta', 'minor:136199': '(136199) Eris', 'minor:136108': '(136108) Haumea', 'minor:136472': '(136472) Makemake',
   'minor:90377': '(90377) Sedna', 'minor:50000': '(50000) Quaoar', 'minor:225088': '(225088) Gonggong', 'minor:90482': '(90482) Orcus',
   'minor:486958': '(486958) Arrokoth', 'minor:1I': '1I/ʻOumuamua', 'minor:2I': '2I/Borisov', 'minor:3I': '3I/ATLAS',
 };

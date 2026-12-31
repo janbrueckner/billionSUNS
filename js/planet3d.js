@@ -288,6 +288,19 @@ export function bindTap(el, onTap) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
 
+// Tipp auf den Namen neben einem Kreis (DOM-Beschriftung): liefert das Beschriftungselement, sonst null.
+// x, y relativ zur Zeichenfläche wie bei bindTap; 4–6 px Rand für Finger
+export function labelAt(labelsEl, canvas, x, y) {
+  const cr = canvas.getBoundingClientRect(), X = cr.left + x, Y = cr.top + y;
+  for (const el of labelsEl.children) {
+    if (el.hidden || el.classList.contains('crowd')) continue;
+    const sp = el.querySelector('span'); if (!sp) continue;
+    const r = sp.getBoundingClientRect(); if (!r.width) continue;
+    if (X >= r.left - 4 && X <= r.right + 4 && Y >= r.top - 6 && Y <= r.bottom + 6) return el;
+  }
+  return null;
+}
+
 // ---------- Interaktive Ansicht ----------
 export class Orrery {
   constructor(host, labels) {
@@ -380,6 +393,8 @@ export class Orrery {
   }
   tap(x, y) {
     if (!this.sys) return;
+    const lab = this.labels && labelAt(this.labelsEl, this.renderer.domElement, x, y);
+    if (lab) for (const [n, el] of this.labels) if (el === lab && !(this.scr.get(n) || {}).hidden) { this.onPick && this.onPick(n); return; }
     let best = null, bd = 1e9;
     for (const [name, p] of this.scr) {
       if (p.hidden) continue;

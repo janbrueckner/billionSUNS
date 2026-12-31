@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
+import { setOrbitUp, ease, bindTap, labelAt, slerpDir } from './planet3d.js';
 import { typeParams, FEAT, orient } from './galaxies.js';
 import { GalaxyImpostors, galaxyParams, seedOf } from './galimp.js';
 import { tl, EN, LOC } from './i18n.js';
@@ -630,7 +630,7 @@ export class CosmosView {
       const nm = /^A\d/.test(c.n) ? 'Abell ' + c.n.slice(1).replace(/^0+/, '') : /^RXC/.test(c.n) || !c.n ? 'RXC ' + c.id : c.n;
       const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 2.4, parent: 'web', color: COL.cluster,
         labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: vFrame(galVec(c.ra, c.dec), c.z * C), zh: c.z, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
-      o.wiki = /^A\d/.test(c.n) ? o.name : null;
+      o.wiki = c.w || (/^A\d/.test(c.n) ? 'Abell-Katalog' : 'Galaxienhaufen');   // eigener Artikel oder der der Zentralgalaxie (tools/cluster_wiki.py), sonst allgemein
     }
   }
   // ---------- Nachbarschaft: LVDB ----------
@@ -779,6 +779,8 @@ export class CosmosView {
   parentOf(id) { const o = this.byId.get(id); return o && o.parent; }
   tap(x, y) {
     let best = null, bd = 1e9;
+    const lab = labelAt(this.labelsEl, this.renderer.domElement, x, y);   // Tipp auf den Namen
+    if (lab) { const o = this.objs.find(q => q.el === lab); if (o && o.shown) { this.focus(o.id); return; } }
     for (const o of this.objs) {
       const s = o.scr; if (!s || !s.front) continue;
       if (!o.shown && !(o.pick && s.on)) continue;

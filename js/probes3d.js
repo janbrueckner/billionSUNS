@@ -5,6 +5,7 @@
 // zwei 10 m lange Antennen im rechten Winkel. Pioneer 10/11 nach de.wikipedia „Pioneer 10“: sechseckige Zelle (Seitenlänge 71 cm,
 // Tiefe 25,5 cm), Antenne 2,74 m, zwei Ausleger mit je zwei Radionuklidbatterien in 3 m Abstand, Magnetometer-Ausleger 6,6 m.
 // New Horizons nach de.wikipedia „New Horizons“: dreieckiger Körper 2,1 m × 2,7 m × 0,7 m, Antenne 2,1 m, Radionuklidbatterie an einer Spitze.
+// Die neueren Sonden (Juno bis OSIRIS-REx) mit ihren Quellen jeweils am Modell.
 // Die Lage der Ausleger um die Zelle und die Kleinteile sind nach Abbildungen angenähert.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -33,6 +34,16 @@ function foil() {
   }
   g.putImageData(img, 0, 0); foilCanvas = c; return c;
 }
+// Solarzellen: dunkelblaue Zellen mit hellen Fugen, eine Kachel ≈ 0,5 m
+function cellTex() {
+  const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, N, N); gr.addColorStop(0, '#1b2b52'); gr.addColorStop(1, '#0d1832'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  g.strokeStyle = 'rgba(150,170,205,0.55)'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 16 + 0.5); g.lineTo(N, i * 16 + 0.5); g.stroke(); }
+  for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * 32 + 0.5, 0); g.lineTo(i * 32 + 0.5, N); g.stroke(); }
+  g.fillStyle = 'rgba(200,210,225,0.35)'; for (let i = 0; i < 4; i++) g.fillRect(0, i * 16 + 7, N, 1);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 let mats = null;
 function materials() {
   if (mats) return mats;
@@ -49,6 +60,9 @@ function materials() {
     grey: P({ color: 0x7c8086, specular: 0x333333, shininess: 40 }),
     record: P({ color: 0xe3bd62, specular: 0xffe7a8, shininess: 110 }),
     lens: P({ color: 0x0b1016, specular: 0x8899aa, shininess: 140 }),
+    cells: P({ color: 0x8a96b4, specular: 0x2e3a52, shininess: 55, map: cellTex() }),
+    panelBack: P({ color: 0x5d6168, specular: 0x222222, shininess: 12 }),
+    mesh: P({ color: 0xd9b46a, specular: 0x6b5a3a, shininess: 30, side: THREE.DoubleSide, transparent: true, opacity: 0.82 }),
     line: new THREE.LineBasicMaterial({ color: 0xb9bcc0, transparent: true, opacity: 0.85 }),
     wire: new THREE.LineBasicMaterial({ color: 0xc49a62, transparent: true, opacity: 0.9 }),
   };
@@ -283,7 +297,319 @@ function newHorizons() {
   return { group: k.build(), r: 2.6, view: 9 };
 }
 
-const BUILD = { '-31': voyager, '-32': voyager, '-23': pioneer, '-24': pioneer, '-98': newHorizons };
+// ---------- Bauteile für die neueren Sonden ----------
+// Solarzellenfläche mit Mitte c, Breite w entlang u, Höhe h entlang v; Zellen auf der Seite n = u × v
+function panel(k, c, u, v, w, h, mat) {
+  const m = materials(), n = new THREE.Vector3().crossVectors(u, v).normalize();
+  const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 0.5, uv.getY(i) * h / 0.5);
+  k.put(mat || m.cells, g, new THREE.Matrix4().makeBasis(u.clone().normalize(), v.clone().normalize(), n).setPosition(c.clone().addScaledVector(n, 0.017)));
+  k.box(m.panelBack, c, w, h, 0.03, n, v);
+}
+// Flügel aus einer Reihe von Paneelen: vom Gelenk (Ursprung) entlang out, Breite quer dazu, Zellen in Richtung n
+// side: Paneele seitlich am mittleren Paneel (kreuzförmige Flügel); yoke: Abstand Gelenk–erstes Paneel
+function wingKit(out, n, count, len, width, { yoke = 0.6, gap = 0.06, side = 0, sideW = width } = {}) {
+  const k = new Kit(), m = materials(), u = out.clone().normalize(), v = new THREE.Vector3().crossVectors(n, u).normalize();
+  k.rod(m.alu, V(0, 0, 0).addScaledVector(v, width * 0.3), u.clone().multiplyScalar(yoke), 0.025, 0.025, 6);
+  k.rod(m.alu, V(0, 0, 0).addScaledVector(v, -width * 0.3), u.clone().multiplyScalar(yoke), 0.025, 0.025, 6);
+  k.rod(m.alu, V(0, 0, 0), u.clone().multiplyScalar(yoke), 0.04, 0.04, 8);
+  for (let i = 0; i < count; i++) {
+    const c = u.clone().multiplyScalar(yoke + len * (i + 0.5) + gap * i);
+    panel(k, c, u, v, len, width);
+    if (side && i === Math.floor(count / 2)) for (const sg of [1, -1]) panel(k, c.clone().addScaledVector(v, sg * (width + sideW) / 2 + sg * gap), u, v, len, sideW);
+  }
+  return k;
+}
+// runde Fächer-Solarzellenfläche (UltraFlex): Durchmesser D, Mitte c, Zellen in Richtung n, gores Segmente
+function ultraflex(k, c, n, D, gores = 10) {
+  const m = materials(), R = D / 2, nn = n.clone().normalize(), a = new THREE.Vector3().crossVectors(nn, Math.abs(nn.z) < 0.9 ? Z : Y).normalize(), b = new THREE.Vector3().crossVectors(nn, a);
+  const P = [], N = [], U = [], ring = j => { const t = j / (gores * 2) * Math.PI * 2; return c.clone().addScaledVector(a, Math.cos(t) * R).addScaledVector(b, Math.sin(t) * R); };
+  for (let j = 0; j < gores * 2; j++) {
+    const p0 = c.clone().addScaledVector(nn, 0.02), p1 = ring(j).addScaledVector(nn, 0.02), p2 = ring(j + 1).addScaledVector(nn, 0.02);
+    for (const q of [p0, p1, p2]) { P.push(q.x, q.y, q.z); N.push(nn.x, nn.y, nn.z); const d = q.clone().sub(c); U.push(d.dot(a) / 0.5, d.dot(b) / 0.5); }
+    k.line(m.line, c.clone().addScaledVector(nn, 0.03), ring(j).addScaledVector(nn, 0.03));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  k.put(m.cells, g);
+  const bk = new THREE.CircleGeometry(R, gores * 2); k.put(m.panelBack, bk, new THREE.Matrix4().makeBasis(a, b.clone().negate(), nn.clone().negate()).setPosition(c));
+  k.put(m.alu, new THREE.TorusGeometry(R, 0.03, 5, gores * 2), new THREE.Matrix4().makeBasis(a, b, nn).setPosition(c));
+}
+// Modell zusammensetzen; Flügel (drehbar zur Sonne um axis) und zeitabhängige Teile als eigene Gruppen
+function assemble(k, extra = {}) {
+  const group = k.build(), out = { group, wings: [], parts: [], ...extra };
+  for (const w of extra.wingList || []) { const pv = new THREE.Group(); pv.position.copy(w.at); pv.add(w.kit.build()); group.add(pv); out.wings.push({ pivot: pv, axis: w.axis.clone().normalize(), n0: w.n0.clone().normalize() }); }
+  for (const pt of extra.partList || []) { const g = pt.kit.build(); group.add(g); out.parts.push({ node: g, from: pt.from ?? -Infinity, to: pt.to ?? Infinity }); }
+  delete out.wingList; delete out.partList; return out;
+}
+// Hauptantenne mit Fangspiegel (Cassegrain) auf drei Streben
+function hga(k, D, h, z0, sub = 0.18, subH = D * 0.32, ribs = 12) {
+  const m = materials(), A = dish(k, D, h, z0, ribs), sz = z0 + subH;
+  for (let i = 0; i < 3; i++) { const a = az(90 + i * 120, A.R * 0.55, 0); a.z = A.zAt(A.R * 0.55); k.rod(m.white, a, az(90 + i * 120, sub * 0.5, sz), 0.012, 0.01, 6); }
+  k.put(m.white, new THREE.SphereGeometry(sub, 18, 6, 0, Math.PI * 2, 0, 0.55), new THREE.Matrix4().compose(V(0, 0, sz + sub * 0.85), new THREE.Quaternion().setFromUnitVectors(Y, V(0, 0, -1)), V(1, 1, 1)));
+  k.rod(m.white, V(0, 0, z0), V(0, 0, z0 + h * 0.8), D * 0.035, D * 0.028, 12);
+  return A;
+}
+
+// ---------- Juno ----------
+// Maße nach NASA/JPL (Pressemappe Juno): sechseckige Zelle 3,5 m hoch und 3,5 m breit, drei Solarflügel je 8,9 m × 2,7 m
+// (ein Flügel mit drei statt vier Paneelen und dem Magnetometer-Ausleger am Ende), Hauptantenne 2,5 m auf dem Strahlenschutz-Tresor.
+// Die Flügel stehen fest; Juno dreht sich um die Antennenachse, die zur Erde und fast zur Sonne zeigt.
+function juno() {
+  const k = new Kit(), m = materials(), R = 1.75 / Math.cos(Math.PI / 6);
+  prism(k, m.black, m.dark, m.dark, 6, R, -1.6, 0, 0);
+  k.box(m.alu, V(0, 0, 0.42), 1.0, 1.0, 0.84);   // Strahlenschutz-Tresor (Titan)
+  hga(k, 2.5, 0.38, 0.86, 0.2);
+  k.rod(m.white, V(0, 0, 1.9), V(0, 0, 2.25), 0.09, 0.07, 12);   // Mittelgewinn-Antenne obenauf
+  // Mikrowellenradiometer: große flache Antennen an zwei Seiten, kleinere an einer dritten
+  for (const [deg, sz] of [[60, 1.3], [180, 1.0], [300, 0.7]]) { const a = deg * Math.PI / 180, n = V(Math.cos(a), Math.sin(a), 0), c = n.clone().multiplyScalar(1.75 + 0.02).add(V(0, 0, -0.8)); k.box(m.white, c, sz, sz, 0.04, n, Z); }
+  // Triebwerk (Leros 1b) unten, Plasmawellen-Dipol, Kamera
+  k.rod(m.grey, V(0, 0, -1.6), V(0, 0, -2.15), 0.18, 0.42, 20, true);
+  k.line(m.wire, V(0.3, 0, -1.6), V(2.6, 0, -3.0)); k.line(m.wire, V(-0.3, 0, -1.6), V(-2.6, 0, -3.0));
+  k.box(m.dark, az(120, 1.8, -0.4), 0.25, 0.2, 0.2); k.rod(m.lens, az(120, 1.92, -0.4), az(120, 2.0, -0.4), 0.06, 0.06, 12);   // JunoCam
+  const wingList = [];
+  for (const [deg, n] of [[30, 4], [150, 4], [270, 3]]) {
+    const out = dirAz(deg), at = az(deg, 1.75, -0.25), w = wingKit(out, Z, n, 2.06, 2.65, { yoke: 0.5 });
+    if (n === 3) {   // Magnetometer-Ausleger am Ende des kurzen Flügels: zwei Sensoren und Sternkameras
+      const e = out.clone().multiplyScalar(0.5 + 3 * 2.12);
+      w.box(m.white, e.clone().addScaledVector(out, 0.9), 1.8, 0.4, 0.4, out, Z);
+      w.box(m.dark, e.clone().addScaledVector(out, 1.0).add(V(0, 0, 0.3)), 0.25, 0.25, 0.25); w.box(m.dark, e.clone().addScaledVector(out, 1.6).add(V(0, 0, 0.3)), 0.25, 0.25, 0.25);
+    }
+    wingList.push({ kit: w, at, axis: out, n0: Z });
+  }
+  return assemble(k, { wingList, r: 10.6, view: 30, fixedWings: true });
+}
+
+// ---------- Cassini mit Huygens ----------
+// Maße nach NASA/JPL und de.wikipedia „Cassini-Huygens“: 6,8 m hoch, Hauptantenne 4 m, drei Radionuklidbatterien (GPHS-RTG),
+// Magnetometer-Ausleger 11 m, Huygens-Sonde 2,7 m (bis 25.12.2004 an Bord), drei 10 m lange Antennen für Radio- und Plasmawellen.
+function cassini() {
+  const k = new Kit(), m = materials();
+  hga(k, 4.0, 0.62, 0.05, 0.3, 1.25, 16);
+  k.rod(m.white, V(0, 0, 1.6), V(0, 0, 1.95), 0.06, 0.05, 10);   // Rundstrahlantenne auf dem Fangspiegel
+  prism(k, m.black, m.dark, m.dark, 12, 0.95, -0.6, 0, 0);   // zwölfeckiger Elektronikring
+  k.rod(m.gold, V(0, 0, -0.6), V(0, 0, -1.0), 0.75, 0.9, 24);   // obere Geräteplattform
+  k.rod(m.gold, V(0, 0, -1.0), V(0, 0, -4.1), 0.95, 0.95, 28);   // Antriebsmodul mit den Tanks
+  k.rod(m.black, V(0, 0, -4.1), V(0, 0, -4.5), 0.95, 0.6, 24);   // untere Geräteplattform
+  for (const x of [0.32, -0.32]) { k.rod(m.grey, V(x, 0, -4.5), V(x, 0, -5.0), 0.12, 0.26, 16, true); }   // zwei Haupttriebwerke
+  k.put(m.black, new THREE.SphereGeometry(0.62, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Matrix4().compose(V(0, 0, -4.55), new THREE.Quaternion().setFromUnitVectors(Y, V(0, 0, -1)), V(1, 1, 0.75)));   // Triebwerksabdeckung
+  for (const deg of [60, 180, 300]) { const d = dirAz(deg, -0.5), a = az(deg, 0.75, -4.4); rtg(k, a, a.clone().addScaledVector(d, 1.14), 0.15, 0.21, 8); }
+  // Fernerkundungs-Plattform (Kameras, Spektrometer) und Plattform für Felder und Teilchen
+  k.box(m.black, az(90, 1.25, -1.6), 0.8, 0.6, 1.1, dirAz(90), Z);
+  for (const [dx, dz, r, L] of [[-0.2, -1.3, 0.11, 0.95], [0.18, -1.35, 0.07, 0.5], [0, -1.9, 0.14, 0.45]]) { const c = az(90, 1.55, dz).add(V(dx, 0, 0)); k.rod(m.white, c, c.clone().add(V(0, 0.7 * L, 0)), r, r, 14); k.rod(m.lens, c.clone().add(V(0, 0.7 * L - 0.01, 0)), c.clone().add(V(0, 0.7 * L + 0.01, 0)), r * 0.85, r * 0.85, 14); }
+  k.box(m.gold, az(225, 1.2, -1.8), 0.7, 0.5, 0.8, dirAz(225), Z); k.rod(m.alu, az(225, 1.45, -1.5), az(225, 1.75, -1.5), 0.16, 0.18, 14);
+  // Magnetometer-Ausleger 11 m mit Sensor in der Mitte und am Ende
+  const md = dirAz(300, 0.02), m0 = az(300, 0.95, -0.7);
+  k.truss(m0, m0.clone().addScaledVector(md, 11), 0.09, 0.05, 0.35);
+  k.box(m.white, m0.clone().addScaledVector(md, 5.6), 0.14, 0.14, 0.14); k.rod(m.white, m0.clone().addScaledVector(md, 10.85), m0.clone().addScaledVector(md, 11.15), 0.08, 0.08, 14);
+  for (const [deg, dz] of [[20, -0.1], [160, -0.1], [270, -0.75]]) { const a = az(240, 0.9, -1.2); k.line(m.wire, a, a.clone().addScaledVector(dirAz(deg, dz), 10)); }
+  // Huygens: Hitzeschild (Kegel 60°) mit Rückseite, seitlich am Antriebsmodul
+  const hk = new Kit(), hc = az(0, 1.55, -2.6), hn = dirAz(0);
+  hk.put(m.gold, new THREE.ConeGeometry(1.35, 0.55, 32, 1, true), new THREE.Matrix4().compose(hc.clone().addScaledVector(hn, 0.55), new THREE.Quaternion().setFromUnitVectors(Y, hn.clone().negate()), V(1, 1, 1)));
+  hk.put(m.white, new THREE.CylinderGeometry(1.35, 0.6, 0.5, 32), new THREE.Matrix4().compose(hc.clone().addScaledVector(hn, 0.05), new THREE.Quaternion().setFromUnitVectors(Y, hn.clone().negate()), V(1, 1, 1)));
+  hk.rod(m.alu, az(0, 0.95, -2.6), hc.clone().addScaledVector(hn, -0.2), 0.3, 0.3, 12);
+  return assemble(k, { partList: [{ kit: hk, to: 2453364.6 }], r: 11.5, view: 26 });   // Huygens abgetrennt am 25.12.2004
+}
+
+// ---------- Galileo ----------
+// Maße nach NASA/JPL und de.wikipedia „Galileo (Raumsonde)“: 6,2 m hoch, Hauptantenne 4,8 m (öffnete sich nur teilweise wie ein
+// halb aufgespannter Schirm), zwei Radionuklidbatterien an Auslegern, Magnetometer-Ausleger 11 m, Eintrittssonde (bis 13.7.1995).
+function galileo() {
+  const k = new Kit(), m = materials();
+  // Schirmantenne: 18 Rippen, einige klemmten; Netz zwischen benachbarten Rippen
+  const N = 18, hub = V(0, 0, 0.35), ang = [];
+  for (let i = 0; i < N; i++) ang.push([2, 5, 11].includes(i) ? 0.62 : [3, 4, 12, 13].includes(i) ? 0.42 : 0.18 + 0.05 * Math.sin(i * 2.1));
+  const tip = i => { const a = i / N * Math.PI * 2, t = ang[i % N]; return hub.clone().add(V(Math.cos(a) * Math.sin(t) * 2.4, Math.sin(a) * Math.sin(t) * 2.4, Math.cos(t) * 2.4)); };
+  const P = [], Nn = [];
+  for (let i = 0; i < N; i++) {
+    k.rod(m.gold, hub, tip(i), 0.02, 0.012, 5);
+    const a = hub, b = tip(i), c = tip(i + 1), n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+    for (const q of [a, b, c]) { P.push(q.x, q.y, q.z); Nn.push(n.x, n.y, n.z); }
+  }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); k.put(m.mesh, mg);
+  k.rod(m.white, V(0, 0, 0.1), V(0, 0, 2.9), 0.09, 0.07, 12); k.box(m.white, V(0, 0, 2.95), 0.5, 0.5, 0.05);   // Mast mit Sonnenschirmen
+  prism(k, m.black, m.dark, m.dark, 10, 1.0, -0.6, 0.1, 0);   // drehender Teil: Elektronikring
+  k.rod(m.gold, V(0, 0, -0.6), V(0, 0, -1.7), 0.7, 0.75, 24);   // Antriebsmodul
+  k.rod(m.black, V(0, 0, -1.7), V(0, 0, -2.1), 0.6, 0.5, 20);   // nicht drehender Teil
+  k.box(m.black, V(0.55, 0, -2.5), 0.6, 0.5, 0.5); k.rod(m.white, V(0.55, -0.1, -2.5), V(0.55, -0.1, -3.2), 0.13, 0.13, 14); k.rod(m.lens, V(0.55, -0.1, -3.19), V(0.55, -0.1, -3.21), 0.11, 0.11, 14);   // Scanplattform mit Kamera
+  for (const deg of [0, 180]) { const d = dirAz(deg, -0.25), a = az(deg, 1.0, -0.4); k.truss(a, a.clone().addScaledVector(d, 2.1), 0.08, 0.06, 0.3, 0.01); rtg(k, a.clone().addScaledVector(d, 2.1), a.clone().addScaledVector(d, 3.24), 0.15, 0.21, 8); }
+  const md = dirAz(90, 0.0), m0 = az(90, 1.0, -0.3);
+  k.truss(m0, m0.clone().addScaledVector(md, 11), 0.09, 0.05, 0.35); k.box(m.white, m0.clone().addScaledVector(md, 11), 0.15, 0.15, 0.15); k.box(m.white, m0.clone().addScaledVector(md, 7), 0.12, 0.12, 0.12);
+  k.line(m.wire, az(270, 1.0, -0.3), az(270, 7.6, -0.3));   // Plasmawellen-Antenne
+  // Eintrittssonde unten (Durchmesser 1,25 m)
+  const pk = new Kit(); pk.put(m.gold, new THREE.ConeGeometry(0.63, 0.45, 28, 1, true), new THREE.Matrix4().compose(V(0, 0, -2.85), new THREE.Quaternion().setFromUnitVectors(Y, V(0, 0, -1)), V(1, 1, 1)));
+  pk.rod(m.white, V(0, 0, -2.6), V(0, 0, -2.1), 0.6, 0.45, 24);
+  return assemble(k, { partList: [{ kit: pk, to: 2449911.73 }], r: 11.5, view: 26 });
+}
+
+// ---------- Parker Solar Probe ----------
+// Maße nach NASA/JHUAPL: Hitzeschild 2,4 m Durchmesser und 11,4 cm dick, Höhe 3 m, zwei kleine wassergekühlte Solarflügel,
+// vier Kühler unter dem Schild; der Schild zeigt immer zur Sonne (+Z hier zur Sonne, nicht zur Erde).
+function parker() {
+  const k = new Kit(), m = materials();
+  const sh = new THREE.CylinderGeometry(1.2, 1.2, 0.114, 6); sh.rotateX(Math.PI / 2); sh.rotateZ(Math.PI / 6); sh.translate(0, 0, 0.6); k.put(m.dark, sh);
+  const face = new THREE.CircleGeometry(1.2, 6); face.rotateZ(Math.PI / 6); face.translate(0, 0, 0.658); k.put(m.white, face);
+  for (let i = 0; i < 6; i++) { const a = az(i * 60, 0.95, 0.54); k.rod(m.alu, a, az(i * 60 + 30, 0.45, -0.5), 0.022, 0.022, 6); }
+  prism(k, m.black, m.dark, m.dark, 6, 0.62, -1.9, -0.5, Math.PI / 6);
+  for (let i = 0; i < 4; i++) k.box(m.white, az(45 + i * 90, 0.5, 0.12), 0.7, 0.04, 0.55, dirAz(45 + i * 90), Z);   // Kühler
+  const wingList = [];
+  for (const deg of [90, 270]) { const out = dirAz(deg), at = az(deg, 0.62, -0.75); wingList.push({ kit: wingKit(out, dirAz(deg, 1.6), 1, 0.7, 1.1, { yoke: 0.5 }), at, axis: out, n0: dirAz(deg, 1.6) }); }
+  k.rod(m.alu, V(0, 0, -1.9), V(0, 0, -2.4), 0.1, 0.1, 10); dish(k, 0.6, 0.08, -2.4, 6);   // Hauptantenne auf der Rückseite (zeigt hier nach unten angedeutet)
+  for (let i = 0; i < 4; i++) { const a = az(45 + i * 90, 1.05, 0.5); k.line(m.wire, a, a.clone().add(az(45 + i * 90, 2.0, 0.15))); }   // FIELDS-Antennen am Schildrand
+  k.truss(V(0, 0, -1.9), V(0, 0, -5.4), 0.06, 0.04, 0.3);   // Magnetometer-Ausleger
+  k.rod(m.gold, az(200, 0.9, 0.7), az(200, 0.9, 0.95), 0.1, 0.1, 12);   // Faraday-Becher (SWEAP) über dem Schildrand
+  k.box(m.black, az(330, 0.75, -1.1), 0.25, 0.25, 0.4);   // WISPR-Kamera
+  return assemble(k, { wingList, r: 5.5, view: 12, sunward: true, fixedWings: true });
+}
+
+// ---------- JUICE ----------
+// Maße nach ESA („Juice spacecraft specs“) und DLR: zwei kreuzförmige Solarflügel mit zusammen 85 m² (zehn Paneele),
+// Hauptantenne 2,5 m, Magnetometer-Ausleger 10,6 m, Radar-Antenne (RIME) 16 m, Ausdehnung entfaltet rund 16,8 × 21,7 × 13,7 m.
+function juice() {
+  const k = new Kit(), m = materials();
+  k.box(m.black, V(0, 0, -1.5), 2.5, 2.6, 3.0);
+  k.box(m.gold, V(0, 0, -3.05), 1.4, 1.4, 0.1); k.rod(m.grey, V(0, 0, -3.1), V(0, 0, -3.6), 0.12, 0.28, 16, true);
+  hga(k, 2.5, 0.32, 0.05, 0.18);
+  k.box(m.white, V(1.27, 0, -1.2), 0.04, 1.8, 1.6, V(1, 0, 0), Z);   // Kühler
+  for (const [y, z, r] of [[0.6, -2.3, 0.12], [0.2, -2.4, 0.09], [-0.4, -2.2, 0.15]]) { k.rod(m.white, V(-1.25, y, z), V(-1.55, y, z), r, r, 14); k.rod(m.lens, V(-1.54, y, z), V(-1.56, y, z), r * 0.85, r * 0.85, 14); }   // Fernerkundung
+  k.rod(m.white, V(-1.25, -0.9, -0.8), V(-1.5, -0.9, -0.8), 0.08, 0.08, 8); dishAt(k, V(-1.5, -0.9, -0.8), V(-1, 0, 0), 0.3);   // SWI
+  k.truss(V(1.25, 1.3, -0.3), V(1.25, 1.3 + 10.6, -0.3), 0.07, 0.04, 0.35); k.box(m.white, V(1.25, 11.9, -0.3), 0.14, 0.14, 0.14); k.box(m.white, V(1.25, 7.5, -0.3), 0.12, 0.12, 0.12);
+  k.rod(m.alu, V(-8, 1.0, -0.05), V(8, 1.0, -0.05), 0.04, 0.04, 6);   // RIME 16 m
+  for (const [x, y] of [[1.3, -1.35], [-1.3, -1.35], [1.3, 1.35], [-1.3, 1.35]]) { const d = V(x, y, -0.4).normalize(); k.line(m.wire, V(x * 0.95, y * 0.95, -0.1), V(x * 0.95, y * 0.95, -0.1).addScaledVector(d, 3)); k.put(m.alu, new THREE.SphereGeometry(0.05, 8, 6), new THREE.Matrix4().makeTranslation(x * 0.95 + d.x * 3, y * 0.95 + d.y * 3, -0.1 + d.z * 3)); }
+  const wingList = [];
+  for (const sg of [1, -1]) { const out = V(sg, 0, 0), at = V(sg * 1.25, 0, -1.5); wingList.push({ kit: wingKit(out, Z, 3, 2.6, 3.3, { yoke: 1.0, side: 1 }), at, axis: out, n0: Z }); }
+  return assemble(k, { wingList, r: 12, view: 34 });
+}
+function dishAt(k, c, n, D) {
+  const m = materials(), R = D / 2, pts = []; for (let i = 0; i <= 10; i++) { const r = R * i / 10; pts.push(new THREE.Vector2(Math.max(r, 1e-3), 0.12 * D * (r / R) ** 2)); }
+  const g = new THREE.LatheGeometry(pts, 32); k.put(m.white, g, new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromUnitVectors(Y, n.clone().normalize()), V(1, 1, 1)));
+}
+
+// ---------- Europa Clipper ----------
+// Maße nach NASA/JPL: Spannweite der Solarflügel 30,5 m (je fünf Paneele), Höhe rund 5 m, Hauptantenne 3 m,
+// Magnetometer-Ausleger 8,5 m, Radar-Antennen (REASON) an den Flügeln.
+function clipper() {
+  const k = new Kit(), m = materials();
+  k.rod(m.black, V(0, 0, -0.9), V(0, 0, -4.4), 0.78, 0.78, 28);   // Antriebsmodul
+  k.box(m.alu, V(0, 0, -0.45), 1.6, 1.6, 0.9);   // Strahlenschutz-Tresor für die Elektronik
+  hga(k, 3.0, 0.4, 0.05, 0.2);
+  k.rod(m.grey, V(0, 0, -4.4), V(0, 0, -4.9), 0.15, 0.3, 16, true);
+  k.box(m.gold, V(-0.95, 0, -1.6), 0.4, 1.2, 1.4, V(-1, 0, 0), Z);   // Nadir-Plattform mit Kameras und Spektrometern
+  for (const [y, z] of [[0.35, -1.3], [-0.3, -1.4], [0.05, -2.0]]) { k.rod(m.white, V(-1.15, y, z), V(-1.45, y, z), 0.1, 0.1, 12); k.rod(m.lens, V(-1.44, y, z), V(-1.46, y, z), 0.085, 0.085, 12); }
+  k.truss(V(0.6, 0.5, -3.5), V(0.6 + 8.5 * 0.7, 0.5 + 8.5 * 0.7, -3.5), 0.07, 0.04, 0.35); k.box(m.white, V(0.6 + 5.95, 0.5 + 5.95, -3.5), 0.13, 0.13, 0.13);
+  const wingList = [];
+  for (const sg of [1, -1]) {
+    const out = V(0, sg, 0), at = V(0, sg * 0.78, -2.6), w = wingKit(out, Z, 5, 2.72, 4.1, { yoke: 0.8 });
+    w.rod(m.alu, V(1.95, sg * 1.2, 0.1), V(1.95, sg * 14.5, 0.1), 0.03, 0.03, 6); w.rod(m.alu, V(-1.95, sg * 1.2, 0.1), V(-1.95, sg * 14.5, 0.1), 0.03, 0.03, 6);   // Radar (HF)
+    wingList.push({ kit: w, at, axis: out, n0: Z });
+  }
+  return assemble(k, { wingList, r: 15.4, view: 42 });
+}
+
+// ---------- Lucy ----------
+// Maße nach NASA: zwei runde Solarflächen mit je 7,3 m Durchmesser, Spannweite gut 15,5 m, Hauptantenne 2 m,
+// Instrumentenplattform (L'LORRI, L'Ralph, L'TES) an einem Ausleger.
+function lucy() {
+  const k = new Kit(), m = materials();
+  k.box(m.gold, V(0, 0, -1.1), 1.6, 1.2, 2.2);
+  hga(k, 2.0, 0.28, 0.05, 0.14);
+  k.rod(m.grey, V(0, 0, -2.2), V(0, 0, -2.6), 0.12, 0.25, 14, true);
+  k.box(m.black, V(-1.35, 0, -1.6), 0.9, 0.9, 0.5, V(-1, 0, 0.3), Z);   // Instrumentenplattform
+  k.rod(m.alu, V(-0.8, 0, -1.6), V(-1.0, 0, -1.6), 0.08, 0.08, 8);
+  k.rod(m.white, V(-1.55, 0.2, -1.45), V(-2.15, 0.2, -1.3), 0.11, 0.11, 14); k.box(m.alu, V(-1.75, -0.25, -1.55), 0.4, 0.3, 0.3);
+  const wingList = [];
+  for (const sg of [1, -1]) {
+    const w = new Kit(); w.rod(m.alu, V(0, 0, 0), V(0, sg * 0.25, 0), 0.05, 0.05, 8); ultraflex(w, V(0, sg * (0.25 + 3.65), 0), Z, 7.3, 10);
+    wingList.push({ kit: w, at: V(0, sg * 0.6, -1.2), axis: V(0, sg, 0), n0: Z });
+  }
+  return assemble(k, { wingList, r: 8.2, view: 24 });
+}
+
+// ---------- Psyche ----------
+// Maße nach NASA/JPL (Pressemappe Psyche): zwei kreuzförmige Solarflügel je 11,3 m × 7,3 m (zusammen 75 m²), Spannweite 24,7 m,
+// Zelle 2,2 m × 2,4 m, mit den zwei Auslegern 4,9 m hoch, Hauptantenne 2 m; Hall-Triebwerke (elektrischer Antrieb).
+function psyche() {
+  const k = new Kit(), m = materials();
+  k.box(m.black, V(0, 0, -1.3), 2.2, 2.4, 2.6);
+  hga(k, 2.0, 0.28, 0.05, 0.14);
+  for (const x of [0.5, -0.5]) { k.rod(m.grey, V(x, 0, -2.6), V(x, 0, -2.85), 0.16, 0.2, 16, true); }
+  k.truss(V(0.9, 0.9, -0.1), V(0.9, 0.9, 1.9), 0.05, 0.03, 0.3); k.box(m.white, V(0.9, 0.9, 1.95), 0.12, 0.12, 0.12); k.box(m.white, V(0.9, 0.9, 1.1), 0.1, 0.1, 0.1);   // Magnetometer
+  k.truss(V(-0.9, -0.9, -0.1), V(-0.9, -0.9, 1.9), 0.05, 0.03, 0.3); k.box(m.gold, V(-0.9, -0.9, 1.95), 0.25, 0.25, 0.3);   // Gamma- und Neutronenspektrometer
+  for (const y of [0.4, -0.4]) { k.box(m.dark, V(-1.15, y, -1.8), 0.2, 0.25, 0.25); k.rod(m.lens, V(-1.25, y, -1.8), V(-1.27, y, -1.8), 0.07, 0.07, 12); }   // zwei Kameras
+  const wingList = [];
+  for (const sg of [1, -1]) { const out = V(0, sg, 0); wingList.push({ kit: wingKit(out, Z, 3, 3.43, 2.43, { yoke: 0.8, side: 1 }), at: V(0, sg * 1.2, -1.3), axis: out, n0: Z }); }
+  return assemble(k, { wingList, r: 12.5, view: 34 });
+}
+
+// ---------- Rosetta mit Philae ----------
+// Maße nach ESA und de.wikipedia „Rosetta (Sonde)“: Zelle 2,8 m × 2,1 m × 2,0 m, zwei Solarflügel je 14 m (fünf Paneele, zusammen 64 m²),
+// Spannweite 32 m, schwenkbare Hauptantenne 2,2 m; Lander Philae (bis 12.11.2014) an der Seite.
+function rosetta() {
+  const k = new Kit(), m = materials();
+  k.box(m.black, V(0, 0, -1.0), 2.8, 2.1, 2.0);
+  k.box(m.alu, V(0.6, 0, 0.02), 1.2, 1.6, 0.04);
+  k.rod(m.alu, V(0.9, 0, 0), V(0.9, 0, 0.35), 0.08, 0.08, 10); dish(k, 2.2, 0.3, 0.35, 12);   // schwenkbare Hauptantenne (hier zur Erde)
+  for (const [x, y] of [[-0.6, 0.5], [-0.9, -0.4]]) { k.rod(m.white, V(x, y, -2.0), V(x, y, -2.5), 0.12, 0.12, 14); k.rod(m.lens, V(x, y, -2.49), V(x, y, -2.51), 0.1, 0.1, 14); }   // OSIRIS-Kameras
+  k.box(m.white, V(-1.42, 0, -1.0), 0.04, 1.6, 1.4, V(-1, 0, 0), Z);
+  const pk = new Kit();   // Philae: Kasten 1 m × 1 m × 0,8 m, Solarzellen außen, drei Beine
+  pk.box(m.cells, V(1.9, 0, -1.0), 0.8, 1.0, 1.0, V(1, 0, 0), Z);
+  for (let i = 0; i < 3; i++) { const a = az(i * 120, 0.45, 0); pk.rod(m.alu, V(2.3, a.x, -1.0 + a.y), V(2.75, a.x * 1.4, -1.0 + a.y * 1.4), 0.025, 0.025, 6); }
+  const wingList = [];
+  for (const sg of [1, -1]) { const out = V(0, sg, 0); wingList.push({ kit: wingKit(out, Z, 5, 2.73, 2.25, { yoke: 0.9 }), at: V(0, sg * 1.05, -1.0), axis: out, n0: Z }); }
+  return assemble(k, { wingList, partList: [{ kit: pk, to: 2456973.857 }], r: 16, view: 44 });
+}
+
+// ---------- Dawn ----------
+// Maße nach NASA/JPL und de.wikipedia „Dawn (Raumsonde)“: Zelle 1,64 m × 1,27 m × 1,77 m, Spannweite der Solarflügel 19,7 m,
+// Hauptantenne 1,52 m, drei Ionentriebwerke (je 30 cm).
+function dawn() {
+  const k = new Kit(), m = materials();
+  k.box(m.gold, V(0, 0, -0.885), 1.64, 1.27, 1.77);
+  dish(k, 1.52, 0.2, 0.05, 10); k.rod(m.white, V(0, 0, 0.05), V(0, 0, 0.3), 0.05, 0.04, 10);
+  for (const x of [-0.45, 0, 0.45]) { k.rod(m.grey, V(x, 0, -1.77), V(x, 0, -1.97), 0.17, 0.17, 18, true); k.rod(m.dark, V(x, 0, -1.95), V(x, 0, -1.97), 0.15, 0.15, 18); }
+  for (const y of [0.3, -0.3]) { k.rod(m.white, V(-0.82, y, -0.6), V(-1.1, y, -0.6), 0.08, 0.08, 12); k.rod(m.lens, V(-1.09, y, -0.6), V(-1.11, y, -0.6), 0.065, 0.065, 12); }   // Kameras
+  k.box(m.black, V(-0.95, 0, -1.2), 0.3, 0.4, 0.35);
+  const wingList = [];
+  for (const sg of [1, -1]) { const out = V(0, sg, 0); wingList.push({ kit: wingKit(out, Z, 5, 1.66, 2.27, { yoke: 0.6 }), at: V(0, sg * 0.635, -0.9), axis: out, n0: Z }); }
+  return assemble(k, { wingList, r: 9.9, view: 28 });
+}
+
+// ---------- BepiColombo: Mercury Planetary Orbiter (MPO) ----------
+// Maße nach ESA: Zelle rund 2,4 m × 2,2 m × 1,7 m, ein Solarflügel 7,5 m (drei Paneele, Zellen mit Spiegelstreifen gegen die Hitze),
+// großer Kühler auf der Schattenseite, schwenkbare Hauptantenne 1,0 m, Magnetometer-Ausleger 2,8 m. Gezeigt ist MPO nach der
+// Trennung von Mio am 9.12.2026; vorher flogen Transfermodul, Mio und MPO gemeinsam.
+function bepi() {
+  const k = new Kit(), m = materials();
+  k.box(m.white, V(0, 0, -0.85), 2.4, 2.2, 1.7);
+  k.box(m.alu, V(0, 1.12, -0.85), 2.2, 0.04, 1.5, V(0, 1, 0), Z);   // Kühler
+  for (let i = -6; i <= 6; i++) k.line(m.line, V(i * 0.16, 1.15, -1.55), V(i * 0.16, 1.15, -0.15));
+  k.truss(V(0.8, -0.6, 0), V(0.8, -0.6, 1.0), 0.05, 0.04, 0.25); dishAt(k, V(0.8, -0.6, 1.0), Z, 1.0);
+  k.truss(V(-1.2, -0.9, -0.5), V(-1.2 - 2.8, -0.9, -0.5), 0.05, 0.03, 0.3); k.box(m.white, V(-4.0, -0.9, -0.5), 0.12, 0.12, 0.12);
+  const wingList = [], w = wingKit(V(0, -1, 0), Z, 3, 2.3, 1.8, { yoke: 0.6 });
+  wingList.push({ kit: w, at: V(0, -1.1, -0.85), axis: V(0, -1, 0), n0: Z });
+  return assemble(k, { wingList, r: 8.6, view: 20 });
+}
+
+// ---------- OSIRIS-REx / OSIRIS-APEX ----------
+// Maße nach NASA und de.wikipedia „OSIRIS-REx“: Zelle 2,4 m × 2,4 m × 3,15 m, Spannweite der Solarflügel 6,2 m, Hauptantenne 2 m,
+// Probenarm TAGSAM 3,35 m; Rückkehrkapsel (0,81 m) bis zur Abtrennung am 24.9.2023.
+function osiris() {
+  const k = new Kit(), m = materials();
+  k.box(m.gold, V(0, 0, -1.575), 2.4, 2.4, 3.15);
+  dish(k, 2.0, 0.26, 0.05, 12); k.rod(m.white, V(0, 0, 0.05), V(0, 0, 0.45), 0.07, 0.05, 10);
+  k.box(m.white, V(-1.22, 0, -1.6), 0.04, 2.0, 2.4, V(-1, 0, 0), Z);   // Kühler
+  // Wissenschaftsdeck unten: Kameras (OCAMS), Lidar (OLA), Probenarm mit Kopf
+  for (const [x, y] of [[0.5, 0.5], [0.6, -0.4], [-0.5, 0.6]]) { k.rod(m.white, V(x, y, -3.15), V(x, y, -3.45), 0.09, 0.09, 12); k.rod(m.lens, V(x, y, -3.44), V(x, y, -3.46), 0.075, 0.075, 12); }
+  k.box(m.black, V(-0.5, -0.5, -3.3), 0.3, 0.3, 0.3);
+  k.rod(m.alu, V(0, 0.9, -3.15), V(1.6, 0.9, -3.35), 0.04, 0.04, 8); k.rod(m.alu, V(1.6, 0.9, -3.35), V(1.2, 0.9, -3.15), 0.035, 0.035, 8);   // TAGSAM eingeklappt
+  const sk = new Kit(); sk.put(m.dark, new THREE.ConeGeometry(0.405, 0.5, 28), new THREE.Matrix4().compose(V(0.4, -0.3, 0.05), new THREE.Quaternion().setFromUnitVectors(Y, Z), V(1, 1, 1)));   // Rückkehrkapsel
+  sk.rod(m.white, V(0.4, -0.3, 0.0), V(0.4, -0.3, 0.06), 0.41, 0.41, 28);
+  const wingList = [];
+  for (const sg of [1, -1]) { const out = V(0, sg, 0); wingList.push({ kit: wingKit(out, Z, 1, 1.5, 2.24, { yoke: 0.4 }), at: V(0, sg * 1.2, -1.2), axis: out, n0: Z }); }
+  return assemble(k, { wingList, partList: [{ kit: sk, to: 2460211.946 }], r: 3.7, view: 12 });
+}
+
+const BUILD = { '-31': voyager, '-32': voyager, '-23': pioneer, '-24': pioneer, '-98': newHorizons, '-61': juno, '-82': cassini, '-77': galileo,
+  '-96': parker, '-28': juice, '-159': clipper, '-49': lucy, '-255': psyche, '-226': rosetta, '-203': dawn, '-121': bepi, '-64': osiris };
 export const hasProbeModel = id => !!BUILD[id];
 // Modell für eine Sonde (Horizons-Kennung): { group, r (Ausdehnung in m), view (Betrachtungsabstand in m) }
 export function probeModel(id) { const f = BUILD[id]; return f ? f() : null; }

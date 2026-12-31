@@ -47,9 +47,13 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   (Bahnformen der bekannten, Lage zufällig). Heliosphäre: Termination Shock und Heliopause durch die vier Voyager-Durchgänge
   gelegt (Stone et al. 2005, 2008, 2013, 2019), Anströmrichtung nach IBEX (McComas et al. 2015), Heliopause als stromlinienförmiger
   Halbkörper (Strömungsmodell), Schweif nachgebildet.
-  Voyager 1 und 2, Pioneer 10 und 11, New Horizons mit Bahnen aus JPL Horizons (`data/probes.json`) und selbst gebauten
-  3D-Modellen nach den veröffentlichten Maßen (`js/probes3d.js`, Hauptantenne zur Erde, Licht aus Richtung Sonne); „Modell“ und
-  „Bahn“ im Infofeld wechseln zwischen Nahansicht und ganzer Flugbahn.
+  17 Raumsonden: Voyager 1 und 2, Pioneer 10 und 11, New Horizons, Juno, Cassini (mit Huygens), Galileo, Parker Solar Probe,
+  JUICE, Europa Clipper, Lucy, Psyche, Rosetta (mit Philae), Dawn, BepiColombo und OSIRIS-REx. Bahnen aus Zustandsvektoren von
+  JPL Horizons, dazwischen nach Kepler gerechnet, nahe Planeten, Ceres und Vesta relativ zu ihnen, Umlaufphasen als momentane
+  Bahn um den Körper (`tools/probes.py` → `data/probes.json`); die übrigen Sonden zeigen die Spur der letzten 150 Tage.
+  Selbst gebaute 3D-Modelle nach den veröffentlichten Maßen (`js/probes3d.js`, Hauptantenne zur Erde, Solarflügel zur Sonne,
+  Licht aus Richtung Sonne, abgetrennte Landesonden verschwinden zum Trennzeitpunkt); „Modell“ und „Bahn“ im Infofeld wechseln
+  zwischen Nahansicht und ganzer Flugbahn. Beschriftungen sind in allen Ansichten antippbar.
 - **Monde und Kleinkörper**: Karten von Mimas, Tethys, Dione, Rhea, Iapetus (Cassini), Miranda, Ariel, Umbriel, Titania, Oberon,
   Triton (Voyager 2) und Charon (New Horizons), gemeinfrei über CDS-HiPS; nie fotografierte Gebiete ergänzt (`tools/moon_maps.py`).
   Phobos, Deimos, Amalthea, Hyperion, Proteus, Haumea, Arrokoth, ʻOumuamua u. a. als nachgebildete Körper mit gemessenen Achsen,

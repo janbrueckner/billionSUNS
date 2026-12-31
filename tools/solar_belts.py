@@ -11,7 +11,7 @@ Quellen:
     Voyager 1 (-31), Voyager 2 (-32), Pioneer 10 (-23), Pioneer 11 (-24), New Horizons (-98), alle 10 Tage.
 
 Aufruf: python3 -I tools/solar_belts.py <ordner mit MBA.json, IMB.json, … und probes_raw.json>
-Ausgabe: data/belts.bin, data/belts.json, data/probes.json
+Ausgabe: data/belts.bin, data/belts.json, in data/probes.json der Schlüssel 'helio' (die Bahnen der Sonden schreibt tools/probes.py)
 
 belts.bin je Objekt 14 Byte: Uint16 × 6 (log a, e, i, Ω, ω, M; s. belts.json 'q'), danach Uint8 (H + 2) × 10,
 Uint8 Klasse (0 Hauptgürtel, 1 Hilda, 2 Trojaner, 3 Zentaur, 4 TNO, 5 erdnah), zuerst alle Uint16, dann alle Uint8.
@@ -58,21 +58,8 @@ def main(d):
     meta = {'src': 'NASA/JPL Small-Body Database (Bahnelemente, Abruf 31.12.2026)', 'n': len(objs), 'epoch': E0, 'la': [LA0, LA1], 'count': cnt}
     json.dump(meta, open(os.path.join(ROOT, 'data/belts.json'), 'w'), separators=(',', ':'))
     print(len(objs), 'Objekte,', len(data), 'Byte; Epoche', E0, cnt)
-    # Sonden: Bahn vereinfacht (Punkte, an denen die Richtung merklich dreht), letzter Punkt mit Geschwindigkeit
-    P = json.load(open(os.path.join(d, 'probes_raw.json'))); out = []
-    for pid, p in P.items():
-        jd, pts = p['jd'], p['p']; keep = [0]
-        for k in range(1, len(pts) - 1):
-            a, b, c = pts[keep[-1]], pts[k], pts[k + 1]
-            u = [b[j] - a[j] for j in range(3)]; v = [c[j] - b[j] for j in range(3)]
-            nu, nv = math.sqrt(sum(x * x for x in u)), math.sqrt(sum(x * x for x in v))
-            if nu < 1e-9 or nv < 1e-9: continue
-            cosang = sum(u[j] * v[j] for j in range(3)) / nu / nv
-            r = math.sqrt(sum(x * x for x in b))
-            if cosang < math.cos(math.radians(0.6)) or nu > max(1.5, r * 0.03): keep.append(k)
-        keep.append(len(pts) - 1)
-        out.append({'id': pid, 'n': p['n'], 'jd': [round(jd[k], 1) for k in keep], 'p': [[round(x, 4) for x in pts[k]] for k in keep], 'v': [round(x, 7) for x in p['v']]})
-        print(p['n'], len(keep), 'Punkte')
+    # Sonden: die Bahnen schreibt tools/probes.py (Schlüssel 'probes'); hier nur die Voyager-Orte für die Heliosphäre
+    P = json.load(open(os.path.join(d, 'probes_raw.json')))
     # Heliosphäre: Form durch die vier Durchgänge der Voyager-Sonden gelegt
     #   Termination Shock: Voyager 1 am 16.12.2004 (Stone et al. 2005), Voyager 2 am 30.8.2007 (Stone et al. 2008)
     #   Heliopause: Voyager 1 am 25.8.2012 (Stone et al. 2013), Voyager 2 am 5.11.2018 (Stone et al. 2019)
@@ -96,8 +83,9 @@ def main(d):
         R0k = (A1 - A2) / (s1 - s2); R0 = A1 - R0k * s1
         helio[sname] = {'R0': round(R0, 2), 'k': round(R0k / R0, 4), 'r': [round(r1, 1), round(r2, 1)], 'ang': [round(math.degrees(math.acos(dot(u1, nose))), 1), round(math.degrees(math.acos(dot(u2, nose))), 1)]}
     print('Heliosphäre', helio)
-    json.dump({'src': 'NASA/JPL Horizons, Ortsvektoren ICRF (Sonne), Abruf 31.12.2026; danach geradlinig fortgesetzt', 'probes': out, 'helio': helio},
-              open(os.path.join(ROOT, 'data/probes.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    fn = os.path.join(ROOT, 'data/probes.json'); old = json.load(open(fn)) if os.path.exists(fn) else {}
+    old['helio'] = helio
+    json.dump(old, open(fn, 'w'), separators=(',', ':'), ensure_ascii=False)
 
 
 if __name__ == '__main__':

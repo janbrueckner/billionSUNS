@@ -15,6 +15,8 @@ export const SHAPES = {
   Hyperion: { abc: [180, 133, 103], col: [0.74, 0.65, 0.52], rough: 0.07, cr: 3.2, deep: 1.8, src: 'Thomas et al. 2007; schwammartig' },
   Proteus: { abc: [210, 208, 201], col: [0.46, 0.44, 0.43], rough: 0.05, cr: 1.0, src: 'Karkoschka 2003',
     big: [{ d: [0.2, -0.3, 0.93], r: 0.6, depth: 0.12 }] },                                      // Pharos (≈ 255 km)
+  'minor:4': { abc: [286.3, 278.6, 223.2], col: [0.62, 0.6, 0.56], rough: 0.035, cr: 1.4, mottle: 0.16, src: 'Vesta: 572,6 × 557,2 × 446,4 km (Russell et al. 2012), Albedo 0,42; Rheasilvia (505 km) und Veneneia (395 km) am Südpol',
+    big: [{ d: [0.05, -1, 0.02], r: 0.97, depth: 0.075 }, { d: [0.55, -0.78, 0.3], r: 0.76, depth: 0.05 }] },
   'minor:136199': { abc: [1163, 1163, 1163], col: [0.9, 0.89, 0.88], rough: 0.004, cr: 0.15, mottle: 0.12, src: 'Eris: Albedo 0,96 (Sicardy et al. 2011)' },
   'minor:136108': { abc: [1161, 852, 513], col: [0.86, 0.86, 0.87], rough: 0.006, cr: 0.2, mottle: 0.1, spot: { d: [0.5, 0.1, 0.86], r: 0.16, col: [0.55, 0.32, 0.3] },
     src: 'Haumea: Ortiz et al. 2017; dunkelroter Fleck (Lacerda et al. 2008)' },
@@ -32,7 +34,7 @@ export const SHAPES = {
 // Englische Fassung der Quellenangaben
 if (EN) for (const k in SHAPES) SHAPES[k].src = SHAPES[k].src.replace(/(\d),(\d)/g, '$1.$2').replace('Albedo', 'albedo').replace('rötester Körper des Sonnensystems', 'reddest body in the Solar System')
   .replace('schwammartig', 'sponge-like').replace('dunkelroter Fleck', 'dark red spot').replace('rötlich', 'reddish').replace('sehr rot', 'very red').replace(': rot (', ': red (')
-  .replace('neutral grau, Wassereis', 'neutral gray, water ice').replace('zwei Teilkörper', 'two lobes').replace('Kern', 'nucleus');
+  .replace('neutral grau, Wassereis', 'neutral gray, water ice').replace(' und Veneneia', ' and Veneneia').replace(' am Südpol', ' at the south pole').replace('zwei Teilkörper', 'two lobes').replace('Kern', 'nucleus');
 
 // --- 3D-Wertrauschen ---
 function hash3(x, y, z, s) { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }

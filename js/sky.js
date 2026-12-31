@@ -69,7 +69,7 @@ export class SkyView {
     const ctx = this.ctx, dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.setupProjection();
-    this.hits = []; this.lq = []; this.placed = []; this.marks = [];
+    this.hits = []; this.labHits = []; this.lq = []; this.placed = []; this.marks = [];
     const sun = bodies.find(b => b.id === 'Sun');
     const sunAlt = sun.alt;
 
@@ -126,7 +126,7 @@ export class SkyView {
       if (s[2] < 4.5 || s[4]) this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 6), pri: 6 - s[2], obj: { kind: 'star', idx: i } });
       const labelMag = 1.6 + Math.log2(Math.max(1, 100 / this.view.fov)) * 1.2;
       if (opt.names && s[4] && s[2] < labelMag) {
-        this.label(s[4], p, this.labelGap('star', i, r), '500 13px "Barlow Condensed",sans-serif', 'rgba(212,243,246,.82)', this.isSel('star', i) ? 100 : 20 - s[2]);
+        this.label(s[4], p, this.labelGap('star', i, r), '500 13px "Barlow Condensed",sans-serif', 'rgba(212,243,246,.82)', this.isSel('star', i) ? 100 : 20 - s[2], { kind: 'star', idx: i });
       }
     }
     ctx.globalAlpha = 1;
@@ -145,7 +145,7 @@ export class SkyView {
         else if (['pn', 'snr', 'sfr', 'rn', 'en', 'bn'].includes(d.type)) ctx.rect(p[0] - sz, p[1] - sz, sz * 2, sz * 2);
         else ctx.arc(p[0], p[1], sz, 0, 6.2832);
         ctx.stroke(); ctx.globalAlpha = 1;
-        if (opt.names && (this.view.fov < 90 || d.mag < 5)) this.label(d.id, p, this.labelGap('dso', d.id, sz), '500 11px "JetBrains Mono",ui-monospace,monospace', col, this.isSel('dso', d.id) ? 100 : 10 - d.mag * 0.1);
+        if (opt.names && (this.view.fov < 90 || d.mag < 5)) this.label(d.id, p, this.labelGap('dso', d.id, sz), '500 11px "JetBrains Mono",ui-monospace,monospace', col, this.isSel('dso', d.id) ? 100 : 10 - d.mag * 0.1, { kind: 'dso', id: d.id });
         this.hits.push({ x: p[0], y: p[1], r: Math.max(sz, 10), pri: 3, obj: { kind: 'dso', id: d.id } });
         this.marks.push([p[0] - sz * 1.5, p[1] - sz, p[0] + sz * 1.5, p[1] + sz]);
       }
@@ -184,7 +184,7 @@ export class SkyView {
           ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.2832); ctx.fill();
         }
         this.label(b.de, p, this.labelGap('body', b.id, r), (b.minor ? '500 13px' : '600 15px') + ' "Barlow Condensed",sans-serif',
-          CAT[b.cat] ? CAT[b.cat].color : '#ffb547', this.isSel('body', b.id) ? 100 : b.minor ? 30 : 40);
+          CAT[b.cat] ? CAT[b.cat].color : '#ffb547', this.isSel('body', b.id) ? 100 : b.minor ? 30 : 40, { kind: 'body', id: b.id });
         this.hits.push({ x: p[0], y: p[1], r: Math.max(r, 14), pri: b.minor ? 8 : 10, obj: { kind: 'body', id: b.id } });
         this.marks.push([p[0] - r - 2, p[1] - r - 2, p[0] + r + 2, p[1] + r + 2]);
       }
@@ -381,7 +381,8 @@ export class SkyView {
   }
   // ---------- Beschriftungen ohne Überlappung ----------
   isSel(kind, id) { const s = this.selected; return !!s && s.kind === kind && (kind === 'star' ? s.idx === id : s.id === id); }
-  label(text, p, gap, font, color, pri) { if (text) this.lq.push({ text, x: p[0], y: p[1], gap, font, color, pri, mode: 'side' }); }
+  // obj: das beschriftete Objekt; der Name ist dann ebenso antippbar wie die Markierung
+  label(text, p, gap, font, color, pri, obj) { if (text) this.lq.push({ text, x: p[0], y: p[1], gap, font, color, pri, mode: 'side', obj }); }
   selRect() {
     const s = this.selected; if (!s || !s.v) return null;
     const p = this.proj(s.v); if (!this.onScreen(p, 0)) return null;
@@ -413,6 +414,7 @@ export class SkyView {
       if (!pick && L.pri >= 100) { const [cx, cy] = cand[0]; pick = [cx, cy, [cx - pad, cy - a - pad, cx + w + pad, cy + d + pad]]; }
       if (!pick) continue;
       placed.push(pick[2]);
+      if (L.obj) this.labHits.push({ rect: pick[2], obj: L.obj });
       ctx.globalAlpha = L.alpha ?? 1;
       if (L.mode === 'box') { ctx.fillStyle = 'rgba(2,8,12,.75)'; ctx.fillRect(pick[2][0], pick[2][1], pick[2][2] - pick[2][0], pick[2][3] - pick[2][1]); }
       ctx.fillStyle = L.color; ctx.fillText(L.text, pick[0], pick[1]);
@@ -443,6 +445,8 @@ export class SkyView {
     ctx.fillText(label || '', px - Math.cos(ang) * 26, py - Math.sin(ang) * 26 + 4); ctx.textAlign = 'left';
   }
   pick(x, y) {
+    // zuerst die Namen: ein Tipp auf die Schrift wählt das beschriftete Objekt (4 px Rand für Finger)
+    for (const L of this.labHits || []) { const r = L.rect; if (x >= r[0] - 4 && x <= r[2] + 4 && y >= r[1] - 4 && y <= r[3] + 4) return L.obj; }
     let best = null, bd = 1e9;
     for (const h of this.hits) {
       const d = Math.hypot(h.x - x, h.y - y);
