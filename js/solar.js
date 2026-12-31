@@ -8,6 +8,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { BODIES, bodyAxes, mapTex, procTex, ringMesh, MOON_TEX, MOON_COLOR, moonPositions, moonOrbit, loadMoons, setOrbitUp, ease, bindTap, v3 } from './planet3d.js';
+import { procBody } from './bodies.js';
 import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
 
@@ -86,9 +87,10 @@ export class SolarView {
     if (def.rings) { const rg = ringMesh(def.rings, def.r); g.add(rg); g.userData.rings = rg; }
     g.scale.setScalar(def.r / AU); this.scene.add(g); return g;
   }
-  plainNode(color, segs = 32, scaleKm) {
-    const g = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segs, Math.round(segs * 0.65)), new THREE.MeshLambertMaterial(typeof color === 'string' ? { color } : { map: color }));
+  plainNode(color, segs = 32, scaleKm, key) {
+    const g = new THREE.Group(), pb = key && procBody(key, 64);
+    const mesh = pb ? new THREE.Mesh(pb.geo, new THREE.MeshLambertMaterial({ map: pb.map }))
+      : new THREE.Mesh(new THREE.SphereGeometry(1, segs, Math.round(segs * 0.65)), new THREE.MeshLambertMaterial(typeof color === 'string' ? { color } : { map: color }));
     mesh.matrixAutoUpdate = false; g.add(mesh); g.userData.mesh = mesh; g.scale.setScalar(scaleKm / AU); this.scene.add(g); return g;
   }
   build(date) {
@@ -127,14 +129,14 @@ export class SolarView {
       for (const m of moonPositions(p, t)) {
         const tex = MOON_TEX[m.name];
         const o = this.add({ id: 'moon:' + m.name, name: m.name, kind: 'moon', parent: p, r: m.r, color: COL.moon, prio: 30 + m.r / 1000, period: m.period });
-        o.node = this.plainNode(tex ? mapTex(tex) : (MOON_COLOR[m.name] || '#a8a39a'), 32, m.r);
+        o.node = this.plainNode(tex ? mapTex(tex) : (MOON_COLOR[m.name] || '#a8a39a'), 48, m.r, tex ? null : m.name);
       }
     }
     // Zwergplaneten, Kuipergürtel, interstellare Besucher
     for (const el of this.minorList) {
       const id = 'minor:' + el.id, r = MINOR_R[el.id] ?? 100;
       const o = this.add({ id, name: el.de, kind: 'minor', cat: el.cat, r: el.id === '1' ? BODIES['minor:1'].r : r, el0: el, color: COL[el.cat] || COL.kbo, prio: el.cat === 'dwarf' ? 45 : el.cat === 'kbo' ? 20 : 15 });
-      o.node = el.id === '1' ? this.bodyNode(BODIES['minor:1'], 48) : this.plainNode('#8f8a84', 32, r);
+      o.node = el.id === '1' ? this.bodyNode(BODIES['minor:1'], 48) : this.plainNode('#8f8a84', 32, r, id);
       if (el.id === '1') o.def = BODIES['minor:1'];
     }
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);

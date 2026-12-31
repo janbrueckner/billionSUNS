@@ -8,7 +8,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { setOrbitUp, ease, bindTap, slerpDir } from './planet3d.js';
-import { buildGalaxy, typeParams, FEAT } from './galaxies.js';
+import { typeParams, FEAT, orient } from './galaxies.js';
 
 const D2R = Math.PI / 180;
 export const R0 = 8.275, ZSUN = 0.0208, LY = 3261.56;        // GRAVITY 2021; Bennett & Bovy 2019; Lj pro kpc
@@ -72,18 +72,64 @@ function glowMaterial(opt = {}) {
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
-// Staub: dunkle, weiche Punkte, die das Sternlicht dahinter abschwächen
-function dustMaterial() {
+// Galaxie als Volumen: Scheibe (eigene Textur: Licht + Staub) wird entlang des Sehstrahls abgetastet,
+// der Bulge bzw. der Körper einer Elliptischen ist eine Summe von 3D-Gaußkörpern und wird analytisch integriert
+// (Fehlerfunktion), vor und hinter der Staubschicht getrennt. Lokale Einheit: R25; Achsen u, v (Scheibe), n (Normale).
+const GAL_VS = `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const GAL_FS = `precision highp float;
+  uniform sampler2D uTex, uDust; uniform float uMaxN, uHasDust, uHasDisc, uTE, uE, uZh, uZd, uGD, uTau, uOp, uExpo, uH;
+  uniform vec3 uCam, uBCol; uniform mat3 uBA; uniform vec4 uBS, uBW;
+  varying vec3 vP;
+  float erf1(float x){ float s = sign(x); x = abs(x); float t = 1.0 / (1.0 + 0.3275911 * x);
+    float y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-x * x); return s * y; }
+  // Integral des Bulge-Lichts von t1 bis t2 längs o + t·d
+  float bulge(vec3 o, vec3 d, float t1, float t2){
+    vec3 a = uBA * o, b = uBA * d; float bb = max(dot(b, b), 1e-12), ab = dot(a, b), t0 = ab / bb, c2 = max(dot(a, a) - ab * t0, 0.0), lb = sqrt(bb), acc = 0.0;
+    for (int k = 0; k < 4; k++) { float s = uBS[k], w = uBW[k];
+      acc += w * exp(-c2 / (2.0 * s * s)) * s * 1.2533141 / lb * (erf1((t2 + t0) * lb / (s * 1.4142136)) - erf1((t1 + t0) * lb / (s * 1.4142136))); }
+    return acc;
+  }
+  void main(){
+    vec3 o = uCam, d = normalize(vP - uCam);
+    // Schnitt mit dem Quader |u|,|v| < uE, |n| < uH
+    vec3 bmax = vec3(uE, uE, uH), inv = 1.0 / (d + vec3(1e-9)), ta = (-bmax - o) * inv, tb = (bmax - o) * inv;
+    vec3 tmin = min(ta, tb), tmax = max(ta, tb); float t1 = max(max(max(tmin.x, tmin.y), tmin.z), 0.0), t2 = min(min(tmax.x, tmax.y), tmax.z);
+    if (t2 <= t1) discard;
+    vec3 col = vec3(0.0); float T = 1.0;
+    // Ebene der Scheibe (n = 0) trennt den Bulge in vorderen und hinteren Teil
+    float tp = abs(d.z) > 1e-6 ? -o.z / d.z : -1.0; bool cross = tp > t1 && tp < t2;
+    if (uHasDisc > 0.5) {
+      // Abschnitt innerhalb der Scheibenschicht |n| < 4·zh
+      float hz = 4.0 * uZh, s1 = t1, s2 = t2;
+      if (abs(d.z) > 1e-6) { float za = (-hz - o.z) / d.z, zb = (hz - o.z) / d.z; s1 = max(t1, min(za, zb)); s2 = min(t2, max(za, zb)); }
+      else if (abs(o.z) > hz) s2 = s1;
+      if (s2 > s1) {
+        // Schrittzahl nach Weglänge in der Schicht: in Kantenlage mehr Schritte, damit keine Streifen entstehen
+        float N = clamp(floor((s2 - s1) / (0.6 * uZh)), 12.0, uMaxN), dt = (s2 - s1) / N, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        for (int i = 0; i < 72; i++) { if (float(i) >= N) break;
+          vec3 p = o + d * (s1 + (float(i) + j) * dt);
+          vec2 uv = vec2(p.x / uTE * 0.5 + 0.5, p.y / uTE * 0.5 + 0.5); bool inT = max(abs(p.x), abs(p.y)) < uTE;
+          vec4 tx = inT ? vec4(texture2D(uTex, uv).rgb, uHasDust > 0.5 ? pow(texture2D(uDust, uv).r, 1.0 / 0.7) : 0.0) : vec4(0.0);
+          float zl = exp(-abs(p.z) / uZh) / (2.0 * uZh), zd = exp(-abs(p.z) / uZd) / (2.0 * uZd);
+          float tau = tx.a * 2.0 * uTau * zd * dt;
+          col += T * tx.rgb * uGD * zl * dt * (tau > 1e-4 ? (1.0 - exp(-tau)) / tau : 1.0);
+          T *= exp(-tau);
+        }
+      }
+    }
+    float bf = cross ? bulge(o, d, t1, tp) : bulge(o, d, t1, t2), bk = cross ? bulge(o, d, tp, t2) : 0.0;
+    col += uBCol * (bf + bk * T);
+    col = 1.0 - exp(-col * uExpo);
+    float a = (1.0 - T) * uOp; gl_FragColor = vec4(col * uOp, a);
+  }`;
+// Zwerge: Gaußkomponenten (in r_h) als Näherung an ein exponentielles Profil
+const DW_S = [0.3, 0.6, 1.0, 1.7], DW_W = [0.12, 0.33, 0.38, 0.17];
+function galaxyMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 500 }, uDpr: { value: 1 }, uOpacity: { value: 1 } },
-    vertexShader: `attribute float asize; attribute float aal; uniform float uScale, uDpr; varying float vA;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-        float px = asize * uScale * uDpr / max(-mv.z, 1e-9); float p = max(px, 1.5 * uDpr);
-        vA = aal * min(1.0, px * px / (p * p)); gl_PointSize = min(p, 40.0 * uDpr); }`,
-    fragmentShader: `uniform float uOpacity; varying float vA;
-      void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d) * 4.0; if (r2 > 1.0) discard; float a = 1.0 - r2;
-        gl_FragColor = vec4(0.0, 0.0, 0.0, a * vA * uOpacity); }`,
-    transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending,
+    uniforms: { uMaxN: { value: Math.min(innerWidth, innerHeight) < 600 ? 36 : 72 }, uTex: { value: null }, uDust: { value: null }, uHasDust: { value: 0 }, uHasDisc: { value: 0 }, uTE: { value: 1.2 }, uE: { value: 1.2 }, uZh: { value: 0.03 }, uZd: { value: 0.015 }, uGD: { value: 1 }, uTau: { value: 1 }, uOp: { value: 1 }, uExpo: { value: 1.6 }, uH: { value: 0.2 },
+      uCam: { value: new THREE.Vector3() }, uBCol: { value: new THREE.Vector3(1, 0.82, 0.6) }, uBA: { value: new THREE.Matrix3() }, uBS: { value: new THREE.Vector4(1, 1, 1, 1) }, uBW: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    vertexShader: GAL_VS, fragmentShader: GAL_FS, side: THREE.BackSide,
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
 }
 function points(pos, size, col, mat) {
@@ -168,13 +214,18 @@ export class CosmosView {
     try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
     let exo = null;
     try { exo = await fetch(base + 'data/cosmos/exo.json').then(r => r.ok ? r.json() : null); } catch { exo = null; }
-    let gm = null;
-    try { gm = await fetch(base + 'data/cosmos/galmod.json').then(r => r.ok ? r.json() : null); } catch { gm = null; }
+    let gm = null, gt = null;
+    try { [gm, gt] = await Promise.all(['galmod', 'galtex'].map(f => fetch(base + `data/cosmos/${f}.json`).then(r => r.ok ? r.json() : null))); } catch { gm = null; }
     this.lv = lv; this.lss = lss;
+    // NGC 5195 wechselwirkt mit M51 (Gezeitenbrücke). Ihre LVDB-Entfernungen (7,59 bzw. 7,66 Mpc) unterscheiden sich nur
+    // im Rahmen der Messfehler; beide daher auf die Entfernung von M51 gesetzt, Himmelslage unverändert.
+    const g51 = lv.gal.find(g => g.k === 'ngc_5194'), g95 = lv.gal.find(g => g.k === 'ngc_5195');
+    if (g51 && g95) { const d51 = dist3(g51.p, SUN), v = g95.p.map((x, i) => x - SUN[i]), l = Math.hypot(...v); g95.p = v.map((x, i) => SUN[i] + x / l * d51); }
     this.buildMilkyWay();
     if (exo) this.buildExo(exo);
     this.buildLocal(lv);
-    if (gm) this.buildModels(gm);
+    if (gm) this.buildModels(gm, gt, base);
+    this.buildDwarfs(lv);
     this.buildLarge(lss, base);
     this.buildScale();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
@@ -291,43 +342,128 @@ export class CosmosView {
     if (late) { o.lw = o.name.length * 7 + 24; const k = this.order.findIndex(x => x.prio < o.prio); this.order.splice(k < 0 ? this.order.length : k, 0, o); }
     return o;
   }
-  // ---------- 3D-Modelle großer Galaxien (prozedural, nach RC3-Form und Ausrichtung am Himmel) ----------
-  buildModels(gm) {
-    this.models = []; const small = Math.min(innerWidth, innerHeight) < 600, BIG = new Set(['lmc', 'smc', 'm_031', 'm_033']);
-    const V = a => new THREE.Vector3(...a);
+  // ---------- 3D-Modelle großer Galaxien: Volumen aus eigener Scheibentextur + analytischem Bulge ----------
+  buildModels(gm, gt, base) {
+    this.models = []; this.galBase = base; const E = (gt && gt.E) || 1.2, small = Math.min(innerWidth, innerHeight) < 600;
+    // Bulge/Elliptische als Summe von vier 3D-Gaußkörpern (Näherung an ein Hernquist- bzw. de-Vaucouleurs-Profil)
+    const MGE_S = [0.25, 0.7, 1.8, 4.0], MGE_W = [0.3, 0.35, 0.25, 0.1];
     for (const m of gm.gal) {
       const o = this.byId.get(m.k), idx = this.galIdx.get(m.k); if (!o || idx == null) continue;
-      const P = { ...typeParams(m.type, m.T), ...(FEAT[m.k] || {}) }, R = m.a / 2;
-      // Ausrichtung: Sichtlinie g, Osten e, Norden n am Ort der Galaxie; große Achse unter PA (N über O)
-      const c = V(o.pos), gv = c.clone().sub(V(SUN)), d = gv.length(); gv.normalize();
-      const [ra, dec] = eqOf(gv.toArray()), e = V(galVec(ra + 90, 0)), n = V(galVec(ra, dec + 90));
-      const pa = (m.pa ?? 0) * D2R, ax = n.clone().multiplyScalar(Math.cos(pa)).addScaledVector(e, Math.sin(pa));
-      let w = n.clone().multiplyScalar(-Math.sin(pa)).addScaledVector(e, Math.cos(pa));
-      if (m.near != null) { const u = n.clone().multiplyScalar(Math.cos(m.near * D2R)).addScaledVector(e, Math.sin(m.near * D2R)); if (u.dot(w) < 0) w.negate(); }
-      // Neigung: kinematisch, sonst aus dem Achsenverhältnis (Hubble 1926, q0 = 0,2); Elliptische liegen in der Himmelsebene
-      const q = m.q || 1, inc = P.kind === 'ell' ? 90 * D2R : m.i != null ? m.i * D2R : P.inc != null ? P.inc * D2R : Math.acos(Math.sqrt(Math.max(0, (q * q - 0.04) / 0.96)));
-      if (P.kind === 'ell' && P.qi == null) P.qi = q;
-      const yd = w.clone().multiplyScalar(Math.cos(inc)).addScaledVector(gv, -Math.sin(inc)), nz = ax.clone().cross(yd);
-      // benannte Gebiete: Himmelslage → Schnittpunkt der Sichtlinie mit der Scheibe
-      if (P.knots) P.knots = P.knots.map(k => {
-        const s = e.clone().multiplyScalar((((k.ra - ra + 540) % 360) - 180) * Math.cos(dec * D2R) * D2R * d).addScaledVector(n, (k.dec - dec) * D2R * d);
-        s.addScaledVector(gv, -s.dot(nz) / gv.dot(nz)); return { ...k, x: s.dot(ax), y: s.dot(yd), s: k.s };
-      });
-      const N = BIG.has(m.k) ? (small ? 9000 : 16000) : (small ? 3500 : 6000), G = buildGalaxy(m.k, P, R, N);
-      const toW = (a, out) => { for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; out.push(c.x + x * ax.x + y * yd.x + z * nz.x, c.y + x * ax.y + y * yd.y + z * nz.y, c.z + x * ax.z + y * yd.z + z * nz.z); } return out; };
-      const mat = glowMaterial({ minPx: 0.7, maxPx: 400, gain: 1.1 }); this.mats.push(mat);
-      const pts = points(toW(G.pos, []), G.size, G.col, mat); pts.visible = false; this.scene.add(pts);
-      let dust = null, dmat = null;
-      if (G.dpos.length) {
-        dmat = dustMaterial(); this.mats.push(dmat);
-        const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(toW(G.dpos, []), 3));
-        g2.setAttribute('asize', new THREE.Float32BufferAttribute(G.dsize, 1)); g2.setAttribute('aal', new THREE.Float32BufferAttribute(G.dal, 1));
-        dust = new THREE.Points(g2, dmat); dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 2; this.scene.add(dust);
-      }
-      pts.renderOrder = 1;
-      o.r = R; o.view = R * 1.3; o.model = { pts, mat, dust, dmat, idx, R, c, n, face: gv.clone().negate() }; o.gal.D25 = m.a; o.gal.rc3 = m.rc3;
+      const P = { ...typeParams(m.type, m.T), ...(FEAT[m.k] || {}) }, R = m.a / 2, t = gt && gt[m.k];
+      const or = orient(m, P, o.pos, SUN, galVec, eqOf), c = new THREE.Vector3(...o.pos), V = a => new THREE.Vector3(...a);
+      const du = V(or.disc.u), dv = V(or.disc.v), dn = V(or.disc.n);
+      // Bulge-Achsen (ax, yd, nz) in Scheibenkoordinaten, Abplattung entlang nz
+      const ell = P.kind === 'ell', q = ell ? (P.qi ?? m.q ?? 0.8) : (P.bq ?? 0.65), sc = ell ? (P.re ?? 0.12) : (P.rb ?? 0.09);
+      const ax = V(or.ax), yd = V(or.yd), nz = V(or.nz);
+      const rows = [ax, yd, nz.clone().multiplyScalar(1 / q)].map(b => [b.dot(du), b.dot(dv), b.dot(dn)]);
+      const BA = new THREE.Matrix3().set(...rows[0], ...rows[1], ...rows[2]);
+      // Gesamtlicht des Bulges relativ zum Scheibenlicht der Textur (B = Lichtanteil des Bulges)
+      const B = ell ? 1 : (P.B ?? 0), Lt = t ? t.Lt : 1;
+      const Lb = ell ? (P.Lb ?? 1.2) : Lt * B / Math.max(0.05, 1 - B) * (P.kB ?? 1);
+      const bs = MGE_S.map(s => s * sc), bw = MGE_W.map((w, k) => Lb * w / (Math.pow(2 * Math.PI, 1.5) * bs[k] ** 3 * q));
+      const zh = P.zh ?? 0.025, ext = B > 0 ? Math.min(1.8, 3 * bs[3]) : 0, H = Math.max(4 * zh, ext), Eb = Math.max(E, ext);
+      const mat = galaxyMaterial(), u = mat.uniforms;
+      u.uE.value = Eb; u.uH.value = H; u.uZh.value = zh; u.uZd.value = zh * 0.5; u.uGD.value = (P.gainD ?? 1) * ((gt && gt.Lmax) || 1); u.uTau.value = P.tau ?? 1.2;
+      u.uBA.value = BA; u.uBS.value.set(...bs); u.uBW.value.set(...bw); u.uExpo.value = P.expo ?? 1.25;
+      u.uBCol.value.set(...(ell ? [1, 0.8, 0.58] : [1, 0.8, 0.56]));
+      u.uTE.value = E;
+      // Quader in Scheibenkoordinaten (Einheit R25) → Welt
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2 * Eb, 2 * Eb, 2 * H), mat);
+      box.matrixAutoUpdate = false; box.matrix.makeBasis(du.clone().multiplyScalar(R), dv.clone().multiplyScalar(R), dn.clone().multiplyScalar(R)).setPosition(c);
+      box.frustumCulled = false; box.visible = false; box.renderOrder = 1; this.scene.add(box);
+      const inv = new THREE.Matrix4().copy(box.matrix).invert();
+      o.r = R; o.view = R * 1.3; o.gal.D25 = m.a; o.gal.rc3 = m.rc3;
+      o.model = { box, mat, inv, idx, R, c, n: V(or.n), face: V(or.gv).negate(), tex: t ? m.k : null, dust: !!(t && t.tau), loaded: false };
+      if (!t) u.uHasDisc.value = 0;
       this.models.push(o);
     }
+  }
+  loadGalTex(M) {
+    if (M.loaded || !M.tex) return; M.loaded = true;
+    new THREE.TextureLoader().load(this.galBase + 'data/cosmos/gal/' + M.tex + '.webp', tx => {
+      tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
+      M.mat.uniforms.uTex.value = tx; M.mat.uniforms.uHasDisc.value = 1;
+    }, undefined, () => { M.loaded = false; });
+    if (M.dust) new THREE.TextureLoader().load(this.galBase + 'data/cosmos/gal/' + M.tex + '_d.webp', tx => {
+      tx.colorSpace = THREE.NoColorSpace; tx.anisotropy = 4; M.mat.uniforms.uDust.value = tx; M.mat.uniforms.uHasDust.value = 1;
+    });
+  }
+  // ---------- Zwerggalaxien: analytische Ellipsoide (LVDB: Halblichtradius, Elliptizität, Lagewinkel, M_V) ----------
+  // Ein kleiner Vorrat an Volumenkörpern wird jeweils den auf dem Bildschirm größten Zwergen zugeteilt; aus der Nähe
+  // lösen sie sich in einzelne Riesensterne auf (Anzahl nach Leuchtkraft, gasreiche Zwerge mit jungen blauen Sternen).
+  buildDwarfs(lv) {
+    const have = new Set((this.models || []).map(o => o.id)); this.dwarfs = [];
+    for (const g of lv.gal) {
+      if (have.has(g.k) || !(g.rh > 0)) continue;
+      const o = this.byId.get(g.k), idx = this.galIdx.get(g.k); if (!o || idx == null) continue;
+      const mv = g.mv ?? (g.m != null ? 4.83 - 2.5 * (g.m - 0.2) : -8);
+      // mittlere Flächenhelligkeit innerhalb r_h (entfernungsunabhängig), relativ zu einem hellen Zwerg
+      const sb = mv + 2.5 * Math.log10(2 * Math.PI * g.rh * g.rh), f = Math.min(1.5, Math.max(0.002, Math.pow(10, -0.4 * (sb + 14))));
+      o.r = g.rh * 2.5; o.view = Math.max(g.rh * 4.5, 0.05);
+      this.dwarfs.push({ o, idx, rh: g.rh, q: g.e != null ? Math.max(0.15, 1 - g.e) : 0.85, pa: g.pa ?? 0, f, mv, gas: g.hi > 0, c: new THREE.Vector3(...g.p), slot: null, a: 0, pr: 0 });
+    }
+    const NS = Math.min(innerWidth, innerHeight) < 600 ? 6 : 10, EXT = 5.5, NST = 2600, R = rng(77);
+    const gauss = () => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+    this.dwSlots = [];
+    for (let i = 0; i < NS; i++) {
+      const mat = galaxyMaterial(), u = mat.uniforms; u.uE.value = EXT; u.uH.value = EXT; u.uHasDisc.value = 0; u.uExpo.value = 1.25;
+      u.uBS.value.set(...DW_S); u.uBA.value.identity();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2 * EXT, 2 * EXT, 2 * EXT), mat);
+      // Sterne in Einheiten von r_h, gleiche Dichteverteilung wie der Körper
+      const pos = new Float32Array(NST * 3), col = new Float32Array(NST * 3), size = new Float32Array(NST).fill(1e-12), rr = new Float32Array(NST);
+      for (let j = 0; j < NST; j++) {
+        let k = 0, x = R(); while (k < 3 && x > DW_W[k]) { x -= DW_W[k]; k++; }
+        const s = DW_S[k]; pos[j * 3] = gauss() * s; pos[j * 3 + 1] = gauss() * s; pos[j * 3 + 2] = gauss() * s; rr[j] = R();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('asize', new THREE.BufferAttribute(size, 1)); geo.setAttribute('acol', new THREE.BufferAttribute(col, 3));
+      const smat = glowMaterial({ minPx: 1.7, maxPx: 3, gain: 1, floor: 1 }); this.mats.push(smat);
+      const pts = new THREE.Points(geo, smat);
+      for (const m of [box, pts]) { m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; m.renderOrder = 1; this.scene.add(m); }
+      this.dwSlots.push({ box, mat, pts, smat, rr, inv: new THREE.Matrix4(), d: null });
+    }
+  }
+  assignDwarf(S, D) {
+    S.d = D; D.slot = S;
+    const or = orient({ pa: D.pa }, { kind: 'ell' }, D.o.pos, SUN, galVec, eqOf), V = a => new THREE.Vector3(...a);
+    // große Achse am Himmel, kleine Achse am Himmel (× q), Sichtlinie (× √q, Mittel aus abgeplattet und gestreckt)
+    S.box.matrix.makeBasis(V(or.ax).multiplyScalar(D.rh), V(or.nz).multiplyScalar(D.rh * D.q), V(or.yd).multiplyScalar(D.rh * Math.sqrt(D.q))).setPosition(D.c);
+    S.pts.matrix.copy(S.box.matrix); S.inv.copy(S.box.matrix).invert();
+    const u = S.mat.uniforms, Lb = 2.8 * Math.pow(D.f, 0.55);
+    u.uBW.value.set(...DW_W.map((w, k) => Lb * w / (Math.pow(2 * Math.PI, 1.5) * DW_S[k] ** 3)));
+    u.uBCol.value.set(...(D.gas ? [0.82, 0.88, 1] : [1, 0.85, 0.68]));
+    // Zahl der aufgelösten Sterne nach Leuchtkraft (M_V = −13 → alle, −3 → etwa 60)
+    const n = Math.round(S.rr.length * Math.min(1, Math.max(0.02, Math.pow(Math.pow(10, -0.4 * (D.mv + 13)), 0.4))));
+    S.pts.geometry.setDrawRange(0, n);
+    const ca = S.pts.geometry.attributes.acol.array;
+    for (let j = 0; j < n; j++) {
+      const r = S.rr[j], b = 0.35 + 0.65 * Math.pow((j * 0.618034) % 1, 3);
+      const c = D.gas && r < 0.3 ? [0.62, 0.74, 1] : r < 0.08 ? [1, 0.95, 0.85] : [1, 0.72, 0.46];
+      for (let k = 0; k < 3; k++) ca[j * 3 + k] = c[k] * b;
+    }
+    S.pts.geometry.attributes.acol.needsUpdate = true;
+  }
+  updateDwarfs(cam, kPx, gA, ca) {
+    if (!this.dwarfs) return false;
+    const on = this.gals.visible, act = []; let dirty = false;
+    for (const D of this.dwarfs) {
+      D.pr = on ? D.rh * 2 / Math.max(1e-9, cam.position.distanceTo(D.c)) * kPx : 0;
+      if (D.pr > 5) act.push(D);
+    }
+    act.sort((a, b) => b.pr - a.pr); const top = new Set(act.slice(0, this.dwSlots.length));
+    for (const S of this.dwSlots) if (S.d && !top.has(S.d)) { S.d.slot = null; S.d = null; }
+    for (const D of top) if (!D.slot) { const S = this.dwSlots.find(s => !s.d); if (S) this.assignDwarf(S, D); }
+    for (const S of this.dwSlots) {
+      const D = S.d, a = D ? Math.min(1, Math.max(0, (D.pr - 5) / 20)) : 0;
+      S.box.visible = a > 0.01; S.pts.visible = D && D.pr > 30;
+      if (S.box.visible) { S.mat.uniforms.uOp.value = a * gA; S.mat.uniforms.uCam.value.copy(cam.position).applyMatrix4(S.inv); }
+      if (S.pts.visible) S.smat.uniforms.uOpacity.value = Math.min(1, (D.pr - 30) / 120) * gA * Math.min(1, 0.4 + Math.sqrt(D.f));
+    }
+    for (const D of this.dwarfs) {
+      const a = D.slot ? Math.min(1, Math.max(0, (D.pr - 5) / 20)) : 0;
+      if (D.a !== a) { D.a = a; const k = 1 - 0.95 * a; for (let j = 0; j < 3; j++) ca.array[D.idx * 3 + j] = this.galCol0[D.idx * 3 + j] * k; dirty = true; }
+    }
+    return dirty;
   }
   // ---------- Nachbarschaft: LVDB ----------
   buildLocal(lv) {
@@ -517,15 +653,17 @@ export class CosmosView {
     const exoA = Math.min(1, Math.max(0, (Math.log10(12) - Math.log10(dist)) / 0.4));
     if (this.exoPts) { this.exoMat.uniforms.uOpacity.value = exoA; this.exoPts.visible = this.opts.exo && exoA > 0.01; }
     this.gals.visible = this.opts.galaxies && gA > 0.01;
-    // 3D-Modelle ab etwa 8 px Radius einblenden, den Leuchtpunkt der Galaxie dafür abdunkeln
+    // 3D-Modelle ab etwa 6 px Radius einblenden, den Leuchtpunkt der Galaxie dafür abdunkeln
     if (this.models) {
       const ca = this.gals.geometry.attributes.acol; let dirty = false;
       for (const o of this.models) {
-        const M = o.model, pr = M.R / Math.max(1e-9, cam.position.distanceTo(M.c)) * kPx, a = this.gals.visible ? Math.min(1, Math.max(0, (pr - 8) / 30)) : 0;
-        M.pts.visible = a > 0.01; M.mat.uniforms.uOpacity.value = a * gA;
-        if (M.dust) { M.dust.visible = a > 0.01; M.dmat.uniforms.uOpacity.value = a * gA; }
-        if (M.a !== a) { M.a = a; const k = 1 - 0.92 * a; for (let j = 0; j < 3; j++) ca.array[M.idx * 3 + j] = this.galCol0[M.idx * 3 + j] * k; dirty = true; }
+        const M = o.model, pr = M.R / Math.max(1e-9, cam.position.distanceTo(M.c)) * kPx, a = this.gals.visible ? Math.min(1, Math.max(0, (pr - 6) / 24)) : 0;
+        if (pr > 3) this.loadGalTex(M);
+        M.box.visible = a > 0.01;
+        if (M.box.visible) { M.mat.uniforms.uOp.value = a * gA; M.mat.uniforms.uCam.value.copy(cam.position).applyMatrix4(M.inv); }
+        if (M.a !== a) { M.a = a; const k = 1 - 0.95 * a; for (let j = 0; j < 3; j++) ca.array[M.idx * 3 + j] = this.galCol0[M.idx * 3 + j] * k; dirty = true; }
       }
+      if (this.updateDwarfs(cam, kPx, gA, ca)) dirty = true;
       if (dirty) ca.needsUpdate = true;
     }
     this.gcs.visible = this.opts.gcs && mwPx > 25;

@@ -109,7 +109,8 @@ def main(comb, subdir, out):
             name = cur[0] if cur else r['name']
             g = top(k); grp = GROUP.get(g) if g != k or k in GROUP else None
             gals.append({'k': k, 'n': name, 'w': cur[1] if cur else None, 't': cur[2] if cur else None, 'p': world(ra, dec, d), 'd': round(d, 2),
-                         'm': lm, 'mv': f(r['M_V']), 'rh': rh_kpc, 'D': diam, 'h': r['host'] or None, 'g': GROUP.get(g), 'v': f(r['vlos_systemic']), 'kind': kind})
+                         'm': lm, 'mv': f(r['M_V']), 'rh': rh_kpc, 'D': diam, 'h': r['host'] or None, 'g': GROUP.get(g), 'v': f(r['vlos_systemic']), 'kind': kind,
+                         'e': f(r.get('ellipticity', '')), 'pa': f(r.get('position_angle', '')), 'hi': f(r.get('mass_HI', ''))})
         elif s & {'gc_harris', 'gc_mw_new'} and r['confirmed_real'] == '1' and d:
             gcs.append([r['name'], *world(float(r['ra']), float(r['dec']), d), round(d, 3)])
     gals.sort(key=lambda g: -(g['m'] or 0))

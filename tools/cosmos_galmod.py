@@ -22,9 +22,11 @@ VIZ = 'https://vizier.idia.ac.za/viz-bin/asu-tsv'
 KEYS = ['lmc', 'smc', 'm_031', 'm_033', 'ngc_0205', 'm_032', 'ngc_0147', 'ngc_0185', 'ic_0010', 'ngc_6822', 'ic_1613', 'wlm',
         'ngc_3109', 'ngc_0055', 'ngc_0300', 'ngc_0253', 'm_081', 'm_082', 'ngc_2403', 'ngc_5128', 'm_083', 'ngc_4945', 'circinus',
         'ngc_4826', 'ngc_5194', 'ngc_5055', 'ngc_4258', 'ngc_0628', 'ngc_3623', 'ngc_3627', 'ngc_3628', 'ngc_4594', 'ngc_4565',
-        'ngc_6946', 'ngc_6744', 'ngc_3379', 'ngc_1313', 'ngc_4449', 'ngc_4236', 'ngc_2903', 'ngc_5195']
+        'ngc_6946', 'ngc_6744', 'ngc_3379', 'ngc_1313', 'ngc_4449', 'ngc_4236', 'ngc_2903', 'ngc_5195',
+        'ngc_1023', 'ngc_3521', 'ngc_1291', 'ngc_3115', 'ngc_4631', 'ngc_7090', 'ngc_3621', 'ngc_1808', 'ngc_3344',
+        'ngc_3556', 'ngc_7424', 'ngc_3432', 'ngc_4656', 'ngc_2787', 'ngc_7713', 'ic_5332', 'ngc_1637', 'ngc_4605', 'eso_300-014', 'ngc_3037']
 # Namensauflösung über Sesame (die Kegelsuche nach Koordinaten hängt am Spiegel)
-NAME = {'lmc': 'PGC 17223', 'smc': 'NGC 292', 'm_031': 'NGC 224', 'm_033': 'NGC 598', 'm_032': 'NGC 221', 'wlm': 'DDO 221', 'circinus': 'Circinus Galaxy', 'maffei_2': 'Maffei 2', 'ic_0010': 'IC 10', 'ic_1613': 'IC 1613', 'ic_0342': 'IC 342'}
+NAME = {'lmc': 'PGC 17223', 'smc': 'NGC 292', 'm_031': 'NGC 224', 'm_033': 'NGC 598', 'm_032': 'NGC 221', 'wlm': 'DDO 221', 'circinus': 'Circinus Galaxy', 'maffei_2': 'Maffei 2', 'ic_0010': 'IC 10', 'ic_1613': 'IC 1613', 'ic_0342': 'IC 342', 'maffei_1': 'Maffei 1', 'eso_300-014': 'ESO 300-14'}
 # Kinematisch bestimmte Neigung i, Knotenlinie bzw. PA (Grad, N über O) und nahe Seite (Richtung am Himmel, Grad N über O)
 OVR = {
     'lmc': dict(i=34.7, pa=122.5, near=32.5, src='van der Marel & Cioni 2001, AJ 122, 1807'),

@@ -1,6 +1,8 @@
 // 3D-Modell eines Planeten mit seinen Monden in der berechneten Stellung.
 // Welt-Koordinaten = ICRF/J2000 äquatorial, Einheit = Äquatorradius des Planeten.
 import * as THREE from 'three';
+import { procBody } from './bodies.js';
+export { SHAPES } from './bodies.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
@@ -23,7 +25,11 @@ export const BODIES = {
   Moon: { de: 'Mond', r: 1737.4, pole: (T) => [269.9949 + 0.0031 * T, 66.5392 + 0.0130 * T], W: [38.3213, 13.17635815], tex: 'moon', map: 'LRO WAC' },
   'minor:1': { de: 'Ceres', r: 482.1, rp: 445.9, pole: () => [291.418, 66.764], W: [170.650, 952.1532635], tex: 'ceres', map: 'Dawn FC', helio: true },
 };
-export const MOON_TEX = { Io: 'io', Europa: 'europa', Ganymed: 'ganymede', Kallisto: 'callisto', Enceladus: 'enceladus' };
+export const MOON_TEX = { Io: 'io', Europa: 'europa', Ganymed: 'ganymede', Kallisto: 'callisto', Enceladus: 'enceladus',
+  Mimas: 'mimas', Tethys: 'tethys', Dione: 'dione', Rhea: 'rhea', Titan: 'titan_v', Iapetus: 'iapetus',
+  Miranda: 'miranda', Ariel: 'ariel', Umbriel: 'umbriel', Titania: 'titania', Oberon: 'oberon', Triton: 'triton', Charon: 'charon' };
+// Karten mit ergänzten (nie fotografierten) Gebieten, Anteil der Oberfläche; Titan: Dunst im sichtbaren Licht, Oberfläche (ISS 938 nm) schwach
+export const MOON_FILL = { Miranda: 0.64, Ariel: 0.68, Umbriel: 0.66, Titania: 0.69, Oberon: 0.68, Triton: 0.48, Charon: 0.45 };
 export const MOON_COLOR = { Titan: '#d9a35b', Phobos: '#7a6a5c', Deimos: '#8a7a6a', Charon: '#9b9690', Triton: '#cfc4bd', Iapetus: '#b9ab94', Hyperion: '#bfae98' };
 const GALILEAN = [['io', 'Io', 1821.6], ['europa', 'Europa', 1560.8], ['ganymede', 'Ganymed', 2634.1], ['callisto', 'Kallisto', 2410.3]];
 
@@ -195,9 +201,9 @@ export class SystemScene {
   moonMesh(m) {
     let o = this.moons.get(m.name);
     if (!o) {
-      const tex = MOON_TEX[m.name];
-      const mat = new THREE.MeshLambertMaterial(tex ? { map: mapTex(tex) } : { color: MOON_COLOR[m.name] || '#a8a39a' });
-      o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat); o.matrixAutoUpdate = false; o.castShadow = true; o.receiveShadow = true;
+      const tex = MOON_TEX[m.name], pb = !tex && procBody(m.name);
+      const mat = new THREE.MeshLambertMaterial(tex ? { map: mapTex(tex) } : pb ? { map: pb.map } : { color: MOON_COLOR[m.name] || '#a8a39a' });
+      o = new THREE.Mesh(pb ? pb.geo : new THREE.SphereGeometry(1, 64, 40), mat); o.matrixAutoUpdate = false; o.castShadow = true; o.receiveShadow = true;
       o.userData = { name: m.name, r: m.r }; this.scene.add(o); this.moons.set(m.name, o);
     }
     return o;

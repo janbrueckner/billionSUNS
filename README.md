@@ -20,10 +20,17 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Laniakea, kosmischem Netz und Hintergrundstrahlung; alle bestätigten Exoplaneten mit Entfernung als Punkte, im Filter abschaltbar. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
   Milchstraße als Modell nach Messungen (Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, R0 GRAVITY 2021);
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
-  40 große Galaxien (Magellansche Wolken, Andromeda, M33, M51, M81, Sombrero …) als eigene prozedurale 3D-Modelle (`js/galaxies.js`):
-  Form, D25, Achsenverhältnis und Positionswinkel aus RC3 (`tools/cosmos_galmod.py` → `data/cosmos/galmod.json`), keine Fremdbilder;
+  60 große Galaxien (Magellansche Wolken, Andromeda, M33, M51, M81, Sombrero, NGC 4631 …) als eigene 3D-Modelle: selbst berechnete
+  Scheibentexturen (Licht, HII-Gebiete, Staub; `tools/galaxy_tex.mjs` + `tools/galaxy_tex.py` → `data/cosmos/gal/`), im Shader als
+  Volumen mit Staubabsorption und analytischem Bulge gerendert; Form, D25, Achsenverhältnis und Positionswinkel aus RC3
+  (`tools/cosmos_galmod.py` → `data/cosmos/galmod.json`), keine Fremdbilder. Rund 600 Zwerggalaxien als Ellipsoide nach
+  Halblichtradius, Elliptizität, Lagewinkel und M_V aus der LVDB, aus der Nähe in einzelne Sterne aufgelöst;
   kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py` und `tools/cosmos_lss.py`.
+- **Monde und Kleinkörper**: Karten von Mimas, Tethys, Dione, Rhea, Iapetus (Cassini), Miranda, Ariel, Umbriel, Titania, Oberon,
+  Triton (Voyager 2) und Charon (New Horizons), gemeinfrei über CDS-HiPS; nie fotografierte Gebiete ergänzt (`tools/moon_maps.py`).
+  Phobos, Deimos, Amalthea, Hyperion, Proteus, Haumea, Arrokoth, ʻOumuamua u. a. als nachgebildete Körper mit gemessenen Achsen,
+  Kratern und Farben (`js/bodies.js`).
 - **Ton und Musik**: Lautsprecher oben rechts schaltet den ganzen Ton an/aus. Solange er an ist, läuft immer leise ein tiefes
   Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) zehn eigene ruhige Stücke als filmische
   Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.

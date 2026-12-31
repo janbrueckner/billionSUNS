@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.25.1';
+export const APP_VERSION = '1.26.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -911,7 +911,7 @@ function renderOrInfo() {
   const f = s.focus && moons.find(m => m.name === s.focus);
   const focusHtml = f ? `<div class="orFocus"><h4>${esc(f.name)}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
       <p class="muted small">Durchmesser ${Math.round(f.r * 2).toLocaleString('de-DE')} km · Umlauf ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + ' Tage'} · Abstand ${Math.round(f.distR * def.r).toLocaleString('de-DE')} km · ${st(f)}
-      · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p></div>` : '';
+      · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p><p class="muted small">${esc(moonSurface(f.name))}</p></div>` : '';
   const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
   const anyApprox = s.moonList.some(m => m.approx), open = !!S.or.infoOpen;
   $('orInfo').classList.toggle('open', open);
@@ -923,6 +923,14 @@ function renderOrInfo() {
     (s.moonList.length ? (s.id === 'Jupiter' ? 'Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde' : 'Monde') +
       ' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius' + (anyApprox ? ', außerhalb 2026–2028 nur genähert' : '') + '). Kleinstmonde nicht dargestellt. ' : '') +
     `„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.</p></div>`;
+}
+// Herkunft der Oberfläche eines Mondes in der 3D-Ansicht
+function moonSurface(n) {
+  const T = p3d ? p3d.MOON_TEX : {}, F = p3d ? p3d.MOON_FILL : {}, Sh = p3d ? p3d.SHAPES : {};
+  if (n === 'Titan') return 'Oberfläche: Dunsthülle im sichtbaren Licht, darunter schwach die Cassini-Karte (ISS 938 nm; NASA, über CDS Straßburg).';
+  if (T[n]) return 'Oberfläche: Missionskarte (NASA, über CDS Straßburg)' + (F[n] ? `; nie fotografierte Gebiete (${Math.round(F[n] * 100)} %) sind ergänzt.` : '.');
+  if (Sh[n]) return 'Form und Oberfläche nachgebildet: Ellipsoid mit gemessenen Achsen, Krater und Farbe nach Messungen (' + Sh[n].src + ').';
+  return 'Oberfläche nicht kartiert: einfarbige Kugel.';
 }
 function bindOrrery() {
   $('orTools').onclick = e => {
@@ -973,6 +981,7 @@ async function openSolar(focusId) {
   if (focusId && solar.byId.has(focusId)) solar.focus(focusId);
   solar.start(); renderSolInfo(solar.byId.get(solar.focusId));
 }
+if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, getSolar: () => solar, pickMoon });   // nur für Tests
 function closeSolar() { $('solar').hidden = true; $('btnSolar').classList.remove('on'); solPlay = false; $('solPlay').classList.remove('on'); $('solPlay').textContent = '▶'; if (solar) solar.stop(); }
 function solOverview() { solar.overview = true; solar.focus('Sun', { dist: solar.fitDist(32) }); }
 function buildSolChips() {
