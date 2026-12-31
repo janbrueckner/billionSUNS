@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.28.1';
+export const APP_VERSION = '1.28.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1053,7 +1053,7 @@ function renderSolInfo(o) {
 }
 // Gürtel, Heliosphäre und Raumsonden (js/belts.js)
 const SOL_REGION = {
-  'belt:main': 'Zwischen Mars und Jupiter, etwa 2,1 bis 3,3 AE von der Sonne, kreisen über 1,5 Millionen bekannte Asteroiden. Zusammen haben sie nur wenige Prozent der Masse des Mondes (Schätzungen 3 bis 5 %). Wo die Umlaufzeit in einem einfachen Verhältnis zu der Jupiters steht, bleiben Lücken frei, die Kirkwoodlücken, etwa bei 2,5 und 2,8 AE. Die Hilda-Gruppe bei 4 AE läuft in der 3:2-Resonanz mit Jupiter und bildet ein Dreieck.',
+  'belt:main': 'Zwischen Mars und Jupiter, etwa 2,1 bis 3,3 AE von der Sonne, kreisen über 1,5 Millionen bekannte Asteroiden. Zusammen haben sie nur rund 3 % der Masse des Mondes (Pitjeva & Pitjev 2018), allein Ceres macht fast 40 % davon aus. Wo die Umlaufzeit in einem einfachen Verhältnis zu der Jupiters steht, bleiben Lücken frei, die Kirkwoodlücken, etwa bei 2,5 und 2,8 AE. Die Hilda-Gruppe bei 4 AE läuft in der 3:2-Resonanz mit Jupiter und bildet ein Dreieck.',
   'belt:trojan': 'Zwei Schwärme von Asteroiden teilen sich die Bahn mit Jupiter: 60° vor ihm (Lagrange-Punkt L4) und 60° hinter ihm (L5). Dort heben sich die Anziehung von Sonne und Jupiter und die Fliehkraft auf. Die Sonde Lucy ist seit 2021 zu ihnen unterwegs.',
   'belt:kuiper': 'Jenseits der Neptunbahn, etwa 30 bis 50 AE von der Sonne, kreisen eisige Kleinkörper, Reste aus der Entstehung des Sonnensystems. Pluto und die Plutinos laufen in der 3:2-Resonanz mit Neptun bei 39,4 AE; die klassischen Objekte liegen zwischen etwa 42 und 48 AE. Weiter außen folgt die gestreute Scheibe mit stark exzentrischen Bahnen.',
   'helio:ts': 'Hier bremst der Sonnenwind von rund 400 km/s schlagartig auf Unterschallgeschwindigkeit ab und staut sich. Voyager 1 hat diese Stoßfront am 16. Dezember 2004 in 94 AE Abstand durchflogen, Voyager 2 am 30. August 2007 in 84 AE: Die Heliosphäre ist nicht rund.',
@@ -1067,17 +1067,18 @@ const SOL_REGION = {
 function renderSolRegion(o) {
   const f = solar.facts(o), B = solar.belts, H = solar.probeData && solar.probeData.helio, au = x => fmtNum(x, x < 10 ? 2 : 1) + ' AE', facts = [], c = B ? B.count : null;
   const de = n => fmtNum(n, 0);
-  if (o.id === 'belt:main') facts.push(['Abstand Sonne', '2,1–3,3 AE'], ['Bekannt', 'über 1,5 Millionen'], ['Gezeigt', c ? de(c.main + c.hilda) + ' mit echten Bahnen (die hellsten)' : '…']);
+  if (o.id === 'belt:main') facts.push(['Abstand Sonne', '2,1–3,3 AE'], ['Bekannt', 'über 1,5 Millionen'], ['Gezeigt', c ? de(c.main + c.hilda) + ' · die hellsten' : '…']);
   if (o.id === 'belt:trojan') facts.push(['Lage', '60° vor und hinter Jupiter'], ['Gezeigt', c ? de(c.trojan) + ' (alle bekannten)' : '…']);
   if (o.id === 'belt:kuiper') facts.push(['Abstand Sonne', '30–50 AE'], ['Bekannt', c ? de(c.tno) + ' transneptunische Objekte' : '…'], ['Nachgebildet', B ? de(B.nClones) + ' klassische Objekte' : '…']);
   if (o.id === 'helio:ts' && H) facts.push(['Nase (Modell)', au(H.ts.R0)], ['Voyager 1', '94 AE · 16.12.2004'], ['Voyager 2', '84 AE · 30.8.2007']);
   if (o.id === 'helio:hp' && H) facts.push(['Nase (Modell)', au(H.hp.R0)], ['Voyager 1', '121,6 AE · 25.8.2012'], ['Voyager 2', '119 AE · 5.11.2018']);
   if (o.kind === 'probe') {
-    const v = o.probe.v, kms = Math.hypot(...v) * 149597870.7 / 86400;
+    // Geschwindigkeit zum gezeigten Zeitpunkt aus der Bahn (±5 Tage)
+    const jd = 2451545 + solar.time.tt, a = solMod.probePos(o.probe, jd - 5), b = solMod.probePos(o.probe, jd + 5), kms = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 10 * 149597870.7 / 86400 : 0;
     if (o.gone) facts.push(['Status', 'noch nicht gestartet']);
-    else facts.push(['Abstand Sonne', au(f.sunD)], ['Abstand Erde', au(f.earthD)], ['Licht braucht', fmtNum(f.earthD * 499.004784 / 3600, 1) + ' Stunden'], ['Geschwindigkeit', '≈ ' + fmtNum(kms, 1) + ' km/s (zur Sonne)']);
+    else facts.push(['Abstand Sonne', au(f.sunD)], ['Abstand Erde', au(f.earthD)], ['Licht braucht', fmtNum(f.earthD * 499.004784 / 3600, 1) + ' Stunden'], ['Geschwindigkeit', '≈ ' + fmtNum(kms, 1) + ' km/s']);
   }
-  const src = o.kind === 'probe' ? 'Bahn: NASA/JPL Horizons (bis 31.12.2026), danach geradlinig weitergerechnet.'
+  const src = o.kind === 'probe' ? 'Bahn: NASA/JPL Horizons (bis Ende 2026), danach geradlinig weitergerechnet.'
     : o.id.startsWith('helio') ? 'Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.'
     : 'Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.' + (o.id === 'belt:kuiper' ? ' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.' : '');
   const open = !!S.sol.infoOpen;
@@ -1184,7 +1185,8 @@ function renderCosInfo(o) {
   if (o.members) facts.push(['Galaxien im Katalog', fmtNum(o.members, 0)]);
   if (o.cl) {
     const z = o.cl.vFrame / M.C;
-    facts.push(['Rotverschiebung', 'z = ' + fmtNum(z, 4)], ['Fluchtgeschw.', fmtNum(o.cl.vFrame, 0) + ' km/s']);
+    // z wie gemessen (heliozentrisch); die Fluchtgeschwindigkeit für die Entfernung ist um die Bewegung der Milchstraße bereinigt
+    facts.push(['Rotverschiebung', 'z = ' + fmtNum(o.cl.zh ?? z, 4)], ['Fluchtgeschw.', fmtNum(o.cl.vFrame, 0) + ' km/s (ohne Bewegung der Milchstraße)']);
     if (o.cl.dMeas && !o.cl.real) facts.push(['Lage im Modell', both(o.cl.dz) + ' (Rotverschiebung)']);
     facts.push(['Licht unterwegs', fmtNum(M.lookback(z) * 1000, 0) + ' Mio. Jahre']);
     const X = o.cl.mcxc;

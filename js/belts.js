@@ -146,7 +146,7 @@ function shellGeo(H, which, nT, nP) {
 export class Heliosphere {
   constructor(scene, H, small) {
     this.H = H; this.group = new THREE.Group(); scene.add(this.group); this.meshes = [];
-    for (const [w, col, far] of [['ts', '#ffb547', 400], ['hp', '#5fc8ff', 950]]) {
+    for (const [w, col, far] of [['ts', '#ffb547', 400], ['hp', '#46d6e6', 950]]) {
       const mat = new THREE.ShaderMaterial({
         uniforms: { uCol: { value: new THREE.Color(col) }, uCam: { value: new THREE.Vector3() }, uNose: { value: new THREE.Vector3(...H.nose) }, uO: { value: new THREE.Vector3() },
           uOp: { value: 1 }, uTime: { value: 0 }, uFar: { value: far } },

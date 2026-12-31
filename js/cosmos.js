@@ -510,9 +510,9 @@ export class CosmosView {
     this.imp.done(); this.impLss = this.imp.count;
   }
   // Haufenmitglieder unterhalb der 2MRS-Grenze (K = 11,75), nachgebildet: Anzahl nach Lin, Mohr & Stanford 2004
-  // (N(M_K < −21, r < r500) ≈ 36 (M500/10¹⁴ M☉)^0,87, bis 1,2 r200 × 1,5), Leuchtkraftfunktion nach Schechter
-  // (M*_K = −24,0, α = −1,1; Lin et al. 2004) mit dem steileren Verlauf bei den Zwerggalaxien (unterhalb M_K ≈ −20,5
-  // α ≈ −1,4; vgl. Popesso et al. 2006), räumlich NFW-verteilt (c = 3), Anteil früher Typen nach Abstand vom Zentrum
+  // (N(M_K < −21, r < r500) ≈ 36 (M500/10¹⁴ M☉)^0,87; bis 1,2 r200 × 1,8 nach dem NFW-Profil mit c = 3), Leuchtkraftfunktion nach Schechter
+  // (M*_K = −24,0, α = −1,1; Lin et al. 2004) mit steilerem Verlauf bei den Zwerggalaxien unterhalb M_K ≈ −20,5 (Popesso et al.
+  // 2005/2006 messen −1,6 bis −2,5; hier zurückhaltend α ≈ −1,4), räumlich NFW-verteilt (c = 3, Lin et al. 2004), Anteil früher Typen nach Abstand vom Zentrum
   // (Morphologie-Dichte-Beziehung, Dressler 1980). Die Grenzhelligkeit (höchstens M_K = −17) ist für alle Haufen gleich
   // und so gewählt, dass das Budget reicht. Virgo und Fornax: katalogisierte Mitglieder (VCC, FDS).
   synthMembers(cl, cap) {
@@ -521,7 +521,11 @@ export class CosmosView {
     const cum = [0]; for (let k = 0; k < 200; k++) cum.push(cum[k] + phi(M0 + (k + 0.5) * dM) * dM);
     const C = M => { const x = Math.max(0, Math.min(200, (M - M0) / dM)), k = Math.min(199, Math.floor(x)); return cum[k] + (cum[k + 1] - cum[k]) * (x - k); };
     const ref = C(-21) - C(-27), list = cl.cl.filter(c => !CAT_CL[c.id]);
-    const nOf = (c, Mmin) => { const lim = Math.max(c.mlim, -26); return lim >= Mmin ? 0 : Math.round(36 * Math.pow(c.m5, 0.87) * 1.5 * (C(Mmin) - C(lim)) / ref); };
+    const nOf = (c, Mmin) => { const lim = Math.max(c.mlim, -26); return lim >= Mmin ? 0 : Math.round(36 * Math.pow(c.m5, 0.87) * 1.8 * (C(Mmin) - C(lim)) / ref); };
+    // Abstand vom Zentrum (Einheit r200) durch Umkehren der NFW-Massenverteilung m(x) = ln(1 + x) − x/(1 + x), x = c r/r200
+    const cN = 3, mN = x => Math.log(1 + x) - x / (1 + x), mT = mN(1.2 * cN), tab = [];
+    for (let k = 0; k <= 240; k++) tab.push(mN(cN * 1.2 * k / 240) / mT);
+    const nfwR = u => { let lo = 0, hi = 240; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tab[m] < u) lo = m; else hi = m; } return 1.2 * (lo + (u - tab[lo]) / Math.max(1e-12, tab[hi] - tab[lo])) / 240; };
     let lo = -22, hi = -17;
     if (list.reduce((a, c) => a + nOf(c, hi), 0) <= cap) lo = hi;
     else for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (list.reduce((a, c) => a + nOf(c, m), 0) > cap) hi = m; else lo = m; }
@@ -533,8 +537,8 @@ export class CosmosView {
         // Helligkeit durch Umkehren der kumulierten Leuchtkraftfunktion
         const x = c0 + R() * (c1 - c0); let k = Math.floor((lim - M0) / dM); while (k < 199 && cum[k + 1] < x) k++;
         const M = Math.min(Mmin, M0 + (k + (x - cum[k]) / Math.max(1e-12, cum[k + 1] - cum[k])) * dM);
-        // Radius aus der NFW-Dichte (Verwerfungsverfahren über r³-gleichverteilte Vorschläge), Richtung isotrop
-        let r = 0.02; for (let t = 0; t < 200; t++) { r = Math.max(0.02, Math.pow(R(), 1 / 3) * 1.2); const y = 3 * r; if (R() < 1 / (y * (1 + y) * (1 + y)) * 0.06 / 0.0459) break; }
+        // Abstand nach NFW, Richtung isotrop
+        const r = Math.max(0.008, nfwR(R()));
         const ct = R() * 2 - 1, st = Math.sqrt(1 - ct * ct), ph = R() * 2 * Math.PI, rr = r * r200;
         out.push(this.memberParams('s' + c.id + i, [c.p[0] + rr * st * Math.cos(ph), c.p[1] + rr * st * Math.sin(ph), c.p[2] + rr * ct], M, r, R));
       }
@@ -578,8 +582,8 @@ export class CosmosView {
   }
   // Haufen-Halos, beide als β-Modell (Emission ∝ (1 + r²/rc²)^−2, projiziert ∝ (1 + x²)^−1,5), längs des Sehstrahls exakt integriert:
   // heißes Haufengas (Röntgenlicht, Falschfarbe; Kernradius 0,2 r500, Helligkeit nach L500 / r500², MCXC) und
-  // Intracluster-Licht (frei zwischen den Galaxien treibende Sterne, echte Farbe; Kernradius 0,06 r500, fällt außen wie r^−3,
-  // vgl. Zibetti et al. 2005; Helligkeit wächst schwach mit der Masse)
+  // Intracluster-Licht (frei zwischen den Galaxien treibende Sterne, echte Farbe; Kernradius 0,15 r500: damit fällt es von 100 auf
+  // 700 kpc um rund 4,5 mag ab wie im gestapelten Profil von Zibetti et al. 2005; Helligkeit wächst schwach mit der Masse)
   haloMesh(cl, rc, amp, col, gain, ext, order, minPx = 0) {
     const n = cl.cl.length, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -603,7 +607,7 @@ export class CosmosView {
         void main(){ vec3 o = (cameraPosition - vC) / vP.x, d = normalize(vW - cameraPosition);
           float t0 = dot(o, d), c2 = max(dot(o, o) - t0 * t0, 0.0), A = 1.0 + c2;
           // von innen gesehen etwas zurückgenommen, damit der Halo die Galaxien nicht überdeckt
-          float inside = 0.3 + 0.7 * smoothstep(1.2, 7.0, length(o));
+          float inside = 0.12 + 0.88 * smoothstep(1.5, 9.0, length(o));
           float I = (F(1e4, A) - F(t0, A)) / 1.5707963 * vP.y * uOp * inside;
           gl_FragColor = vec4(vec3(${col.map(x => x.toFixed(3)).join(', ')}) * (1.0 - exp(-I * ${gain.toFixed(3)})), 0.0); }`,
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -612,13 +616,13 @@ export class CosmosView {
   }
   buildIcm(cl) {
     this.icm = this.haloMesh(cl, c => c.r5 * 0.2, c => Math.min(2.4, 0.95 * Math.pow(c.l5 / (c.r5 * c.r5 / 1e6), 0.5)), [0.56, 0.38, 1.0], 0.68, 9, -1, 1.4); this.icmMat = this.icm.material;
-    this.icl = this.haloMesh(cl, c => c.r5 * 0.1, c => 1.4 * Math.pow(c.m5 / 4, 0.33), [1.0, 0.76, 0.48], 0.6, 12, -1);
+    this.icl = this.haloMesh(cl, c => c.r5 * 0.15, c => 1.1 * Math.pow(c.m5 / 4, 0.33), [1.0, 0.76, 0.48], 0.6, 10, -1);
     // Alle Röntgenhaufen als wählbare Objekte; die bekannten stehen schon in CLUSTERS
     for (const c of cl.cl) {
       const k = CAT_ID[c.id]; if (k) continue;
       const nm = /^A\d/.test(c.n) ? 'Abell ' + c.n.slice(1).replace(/^0+/, '') : /^RXC/.test(c.n) || !c.n ? 'RXC ' + c.id : c.n;
       const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 2.4, parent: 'web', color: COL.cluster,
-        labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: c.z * 299792.458, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
+        labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: vFrame(galVec(c.ra, c.dec), c.z * C), zh: c.z, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
       o.wiki = /^A\d/.test(c.n) ? o.name : null;
     }
   }
@@ -674,7 +678,7 @@ export class CosmosView {
     for (const c of CLUSTERS) {
       const rv = refined[c.id] ? refined[c.id].v : c.v, w = worldV(c.ra, c.dec, rv), X = mc[c.id];
       if (X) w.p = X.p.slice();
-      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, vFrame: w.v, dz: X ? dist3(X.p, SUN) : w.d, n2: X ? X.n2 : refined[c.id] ? refined[c.id].n : 0, mcxc: X, real: !!X } });
+      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, zh: X ? X.z : rv / C, vFrame: w.v, dz: X ? dist3(X.p, SUN) : w.d, n2: X ? X.n2 : refined[c.id] ? refined[c.id].n : 0, mcxc: X, real: !!X } });
       o.ring = fatLine(circlePts(o.pos, c.ring, SG_N.toArray(), 96), LINE, 1, 0.38); this.rings.add(o.ring);
     }
     const virgo = this.byId.get('virgo'), norma = this.byId.get('norma');

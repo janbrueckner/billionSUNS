@@ -12,6 +12,7 @@ import { procBody } from './bodies.js';
 import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
 import { Belts, Heliosphere, probePos } from './belts.js';
+export { probePos };
 
 const A = window.Astronomy, D2R = Math.PI / 180, AU = 149597870.7, EPS = 23.4392911 * D2R;
 const ECL_N = new THREE.Vector3(0, -Math.sin(EPS), Math.cos(EPS));   // Pol der Ekliptik
@@ -161,7 +162,7 @@ export class SolarView {
       const N = H.nose;
       reg('helio:ts', 'Termination Shock', N.map(x => x * H.ts.R0), 130, [45, 3000], 'Heliosphäre', 24);
       reg('helio:hp', 'Heliopause', N.map(x => x * H.hp.R0 * 1.02), 220, [60, 3000], 'Heliosphäre', 25);
-      this.byId.get('helio:hp').color = '#5fc8ff'; this.byId.get('helio:hp').el.style.setProperty('--c', '#5fc8ff');
+      this.byId.get('helio:hp').color = '#46d6e6'; this.byId.get('helio:hp').el.style.setProperty('--c', '#46d6e6');
       this.byId.get('helio:ts').color = '#ffb547'; this.byId.get('helio:ts').el.style.setProperty('--c', '#ffb547');
     }
     this.probeLines = new THREE.Group(); this.scene.add(this.probeLines); this.probes = [];

@@ -34,9 +34,10 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   **Galaxienhaufen**: alle 497 Röntgenhaufen des MCXC (Piffaretti et al. 2011) bis z = 0,08 mit Masse, Radius und Leuchtkraft;
   heißes Gas als β-Modell (Falschfarbe, abschaltbar); 2MRS-Mitglieder aus dem Rotverschiebungs- in den Ortsraum gesetzt (NFW-Tiefe);
   Virgo mit 1137 Mitgliedern des VCC (Binggeli et al. 1985), Fornax mit 564 Zwergen der Fornax Deep Survey (Venhola et al. 2018);
-  in den übrigen Haufen lichtschwache Mitglieder bis M_K ≈ −18 (Handy ≈ −21) nach Lin et al. 2004 (Anzahl), Schechter-Funktion mit
-  steilerem Zwergen-Ende (Popesso et al. 2006) und Morphologie-Dichte-Beziehung nachgebildet; Intracluster-Licht als β-Modell
-  (Kern 0,1 r500, nachgebildet). Galaxien unter einem Pixel erscheinen als Punkt mit ihrem Gesamtlicht in ihrer Farbe. Kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
+  in den übrigen Haufen lichtschwache Mitglieder bis M_K ≈ −18,7 (Handy ≈ −21,2) nach Lin et al. 2004 (Anzahl, NFW c = 3),
+  Schechter-Funktion mit steilerem Zwergen-Ende (zurückhaltend α ≈ −1,4; gemessen −1,6 bis −2,5, Popesso et al. 2005/2006) und
+  Morphologie-Dichte-Beziehung nachgebildet; Intracluster-Licht als β-Modell (Kern 0,15 r500, Abfall wie im gestapelten Profil
+  von Zibetti et al. 2005, Form nachgebildet). Galaxien unter einem Pixel erscheinen als Punkt mit ihrem Gesamtlicht in ihrer Farbe. Kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py`, `tools/cosmos_galx.py` und `tools/cosmos_lss.py`
   (Kataloge von VizieR: J/ApJS/199/26, J/AJ/145/101, VII/155, VII/233, J/A+A/534/A109, J/AJ/90/1681, J/A+A/620/A165).
 - **Sonnensystem – Gürtel und Heliosphäre**: rund 96.000 Kleinkörper mit echten Bahnelementen der NASA/JPL Small-Body Database
@@ -44,7 +45,8 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Objekte, erdnahe Asteroiden H < 19; `tools/solar_belts.py` → `data/belts.bin`); die Grafikkarte löst für jeden Punkt die
   Kepler-Gleichung, alles bewegt sich mit der Zeitreise. Kuipergürtel zusätzlich mit nachgebildeten klassischen Objekten
   (Bahnformen der bekannten, Lage zufällig). Heliosphäre: Termination Shock und Heliopause durch die vier Voyager-Durchgänge
-  gelegt (Stone et al. 2005, 2008, 2013, 2019), Anströmrichtung nach IBEX (McComas et al. 2015), Schweif nachgebildet.
+  gelegt (Stone et al. 2005, 2008, 2013, 2019), Anströmrichtung nach IBEX (McComas et al. 2015), Heliopause als stromlinienförmiger
+  Halbkörper (Strömungsmodell), Schweif nachgebildet.
   Voyager 1 und 2, Pioneer 10 und 11, New Horizons mit Bahnen aus JPL Horizons (`data/probes.json`).
 - **Monde und Kleinkörper**: Karten von Mimas, Tethys, Dione, Rhea, Iapetus (Cassini), Miranda, Ariel, Umbriel, Titania, Oberon,
   Triton (Voyager 2) und Charon (New Horizons), gemeinfrei über CDS-HiPS; nie fotografierte Gebiete ergänzt (`tools/moon_maps.py`).
