@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>billionSUNS Musik</title>
+<meta name="claude:search" content="Übersicht aller Musikstücke der App billionSUNS zum Anhören: Fassung, Länge, Stimmung, Instrumente und letzte Änderungen je Stück. Dunkle Tabelle mit Abspielknöpfen, Lautstärkekurven und Sprungmarken. Auch: Playlist, Stückliste, Musikplayer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#041016;--hell:#0a2029;--linie:#1d4650;--ink:#e2f6f8;--matt:#93bcc3;--t:#46d6e6;--b:#ffb547}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:132px}
+main{max-width:1280px;margin:auto;padding:28px 20px}
+h1{font:600 44px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0 0 6px}
+p{margin:0 0 24px;color:var(--matt);max-width:68ch}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;color:var(--matt);text-align:start;font-size:14px;padding:8px 12px;border-bottom:1px solid var(--linie)}
+td{padding:16px 12px;vertical-align:top;border-bottom:1px solid var(--linie);font-size:15px}
+tr.an td{background:var(--hell)}
+.kopf{display:flex;gap:14px;align-items:flex-start}
+.titel{font:600 23px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.fass{color:var(--matt);font-size:14px;margin-top:3px}
+.probe .fass{color:var(--b)}
+.cello{color:var(--b);display:block;margin-top:4px}
+.dauer{font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--linie);border-radius:4px;cursor:pointer;min-height:44px;padding:0 12px}
+button:hover{border-color:var(--t)}
+button:focus-visible,.kurve:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--t);padding:0;display:grid;place-items:center}
+.play:hover{background:#8beaf5}
+.play svg{width:22px;height:22px;fill:#041016}
+.marken{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.marken button{font-size:14px}
+.marken b{color:var(--t);font-weight:500;font-variant-numeric:tabular-nums}
+footer{position:fixed;inset:auto 0 0;background:var(--hell);border-top:1px solid var(--linie)}
+footer>div{max-width:1280px;margin:auto;padding:12px 20px;display:grid;grid-template-columns:auto minmax(0,200px) minmax(0,1fr) auto;gap:16px;align-items:center}
+#zeit{font-variant-numeric:tabular-nums;color:var(--matt);white-space:nowrap}
+.kurve{height:64px;display:flex;align-items:flex-end;gap:1px;cursor:pointer;touch-action:none}
+.kurve i{flex:1;background:#33707d;border-radius:1px 1px 0 0;pointer-events:none}
+.kurve i.v{background:var(--t)}
+#fehler{color:var(--b);font-size:14px}
+@media(max-width:960px){
+ thead{display:none}table,tbody{display:block}tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:14px 12px;border-bottom:1px solid var(--linie)}
+ tr.an{background:var(--hell)}td{border:0;padding:4px 0}td:nth-child(n+3){grid-column:1/-1;padding-inline-start:66px}
+ td:nth-child(n+3)::before{content:attr(data-l);display:block;color:var(--matt);font-size:13px}
+}
+@media(max-width:600px){main{padding:20px 4px}h1,p{padding-inline:12px}h1{font-size:36px}td:nth-child(n+3){padding-inline-start:0}
+ body{padding-bottom:180px}footer>div{grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;padding:10px 12px}.kurve{grid-column:1/-1;order:9;height:52px}}
+</style></head><body>
+<main><h1>billionSUNS Musik</h1><p>Alle Stücke auf aktuellem Stand vom {{STAND}}. Hörproben sind noch nicht in der App.</p>
+<table><thead><tr><th style="width:25%">Stück und Version</th><th>Länge</th><th style="width:18%">Stimmung</th><th style="width:28%">Instrumente</th><th style="width:23%">Letzte Änderungen</th></tr></thead><tbody id="liste"></tbody></table></main>
+<footer><div><button class="play" id="haupt" aria-label="Abspielen"></button><div><div class="titel" id="jetzt"></div><div id="fehler" role="status"></div></div>
+<div class="kurve" id="kurve" role="slider" tabindex="0" aria-label="Position im Stück" aria-valuemin="0"></div><div id="zeit"></div></div></footer>
+<audio id="ton" preload="none"></audio>
+<script>{
+const S=/*DATEN*/[],$=i=>document.getElementById(i),a=$('ton');
+const PL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',PA='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
+const uhr=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),sek=t=>t.split(':').reduce((x,y)=>x*60+ +y,0);
+let nr=0,ziel=null;
+$('liste').innerHTML=S.map((s,i)=>`<tr class="${s.stand}" data-i="${i}"><td><div class="kopf"><button class="play" data-play="${i}"></button><div><div class="titel">${s.titel}</div><div class="fass">${s.fassung}, ${s.stand==='app'?'in der App':'Hörprobe'}</div></div></div>${s.marken.length?`<div class="marken">${s.marken.map(m=>`<button data-play="${i}" data-ab="${sek(m[0])}"><b>${m[0]}</b> ${m[1]}</button>`).join('')}</div>`:''}</td><td class="dauer">${uhr(s.dauer)}</td><td data-l="Stimmung">${s.stimmung}</td><td data-l="Instrumente">${s.instrumente}${s.cello?`<span class="cello">Cello ${s.cello}</span>`:''}</td><td data-l="Letzte Änderungen">${s.neu}</td></tr>`).join('');
+const zeit=()=>ziel??a.currentTime;
+function balken(){const f=zeit()/S[nr].dauer;[...$('kurve').children].forEach((e,i,l)=>e.className=i/l.length<f?'v':'');
+ $('zeit').textContent=uhr(zeit())+' / '+uhr(S[nr].dauer);$('kurve').setAttribute('aria-valuenow',Math.round(zeit()));$('kurve').setAttribute('aria-valuetext',uhr(zeit()))}
+function knoepfe(){const l=!a.paused;document.querySelectorAll('.play').forEach(b=>{const i=b.dataset.play??nr,an=l&&+i===nr;b.innerHTML=an?PA:PL;b.setAttribute('aria-label',S[i].titel+(an?' anhalten':' abspielen'))});
+ document.querySelectorAll('tbody tr').forEach((r,i)=>r.classList.toggle('an',i===nr))}
+function waehle(i){nr=i;ziel=null;a.src='musik/'+S[i].id+'.mp3';$('jetzt').textContent=S[i].titel;$('fehler').textContent='';
+ $('kurve').innerHTML=S[i].kurve.map(h=>`<i style="height:${h}%"></i>`).join('');$('kurve').setAttribute('aria-valuemax',Math.round(S[i].dauer));balken();knoepfe()}
+const los=()=>a.play().catch(e=>{if(e.name!=='AbortError')$('fehler').textContent='Lässt sich gerade nicht abspielen'});
+function springe(t){t=Math.max(0,Math.min(S[nr].dauer-.5,t));if(a.readyState>0){ziel=null;a.currentTime=t}else{ziel=t;if(a.networkState!==2)a.load()}balken()}
+a.addEventListener('loadedmetadata',()=>{if(ziel!==null){a.currentTime=ziel;ziel=null}});
+for(const e of['play','pause'])a.addEventListener(e,knoepfe);
+a.addEventListener('timeupdate',balken);a.addEventListener('ended',()=>{if(nr+1<S.length){waehle(nr+1);los()}});
+a.addEventListener('error',()=>$('fehler').textContent='Datei lässt sich nicht laden');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play],#haupt');if(!b)return;const i=+(b.dataset.play??nr);
+ if(b.dataset.ab){if(i!==nr)waehle(i);springe(+b.dataset.ab);los();return}
+ if(i!==nr){waehle(i);los()}else a.paused?los():a.pause()});
+let zieht=false;const pos=e=>{const r=$('kurve').getBoundingClientRect();springe((e.clientX-r.left)/r.width*S[nr].dauer)};
+$('kurve').addEventListener('pointerdown',e=>{zieht=true;$('kurve').setPointerCapture(e.pointerId);pos(e)});
+$('kurve').addEventListener('pointermove',e=>zieht&&pos(e));for(const e of['pointerup','pointercancel'])$('kurve').addEventListener(e,()=>zieht=false);
+$('kurve').addEventListener('keydown',e=>{const d={ArrowRight:10,ArrowLeft:-10}[e.key];if(d){e.preventDefault();springe(zeit()+d)}});
+waehle(0)}
+</script></body></html>

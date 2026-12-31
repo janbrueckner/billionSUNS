@@ -5,7 +5,7 @@
 Vier Muster ungleicher Länge (7, 5, 9 und 3 Sechzehntel) laufen über Akkorden von je 16 Schlägen. Ihre Dichte
 schwankt langsam und unabhängig voneinander, dadurch wiederholt sich nichts genau. Maßstab sind die ersten
 20 Sekunden von „Erde“: dunkler Grund, Schale, Metallophon in 7, Rückwärts-Klavier alle 8 Schläge, kein Puls. Drei Einschnitte:
-BRUCH (alles bricht ab, B-lydisch), LICHT (Steigerung, Öffnung nach E), STILLE (Muster verstummen, Chor und Cello).
+BRUCH (alles bricht ab, B-lydisch), LICHT (Steigerung, Öffnung nach E), STILLE (Muster verstummen, nur der Chor singt).
 """
 import math
 import os
@@ -141,9 +141,12 @@ def build():
     s.stimme('schimmer', t('d6:32 | c6:32', 640) + t('d6:16 | a5:16', 736) + t('b5:16 | d6:16 | d6:16 | e6:14.5', LICHT - 64)
              + t('b6:32 | g#6:32 | b6:32 | f#6:32', LICHT) + t('d6:24', STILLE + 40), ein=6)
     s.stimme('weite', t('g4:16 | b4:16 | d5:16 | e5:14.5', LICHT - 64) + t('b4:16 e5:16 g#4:16 e5:16 b4:16 e5:16 g#4:16 e5:16', LICHT), ein=5)
-    s.stimme('cello', t('d4:6 f4:2 c4:8 | bb3:6 a3:2 g3:8 | g3:4 bb3:4 d4:8 | e4:8 d4:8', STILLE), ein=1)
-    for b, k, d in t('bb2:16 | eb3:16 | g2:16 | a2:16', STILLE) + t('f3:16 | g3:16 | d3:16 | e3:16', STILLE):
-        s.ton('chm', b, k, d, .5)
+    # Chor (Sopran/Alt): singt in der Stille die Melodie und kehrt am Ende noch einmal zurück. Die tiefen
+    # Chorklänge (chm, cha) verklingen nach 1–2 Sekunden und taugen nicht für lange Töne.
+    s.stimme('chora', t('d5:6 f5:2 c5:8 | bb4:6 a4:2 g4:8 | g4:4 bb4:4 d5:8 | e5:8 d5:8', STILLE)
+             + t('f#5:16 | e5:16 | d5:24', ENDE - 64), ein=1.6)
+    s.stimme('choru', t('f4:16 | g4:16 | f4:16 | e4:16', STILLE) + t('a4:16 | f#4:16 | f#4:24', ENDE - 64), ein=3)
+    s.stimme('chorv', t('d4:16 | eb4:16 | d4:16 | a3:16', STILLE), ein=3)
     s.length = ENDE
     return s
 
