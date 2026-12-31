@@ -11,6 +11,7 @@ import { BODIES, bodyAxes, mapTex, procTex, ringMesh, MOON_TEX, MOON_COLOR, moon
 import { procBody } from './bodies.js';
 import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
+import { Belts, Heliosphere, probePos } from './belts.js';
 
 const A = window.Astronomy, D2R = Math.PI / 180, AU = 149597870.7, EPS = 23.4392911 * D2R;
 const ECL_N = new THREE.Vector3(0, -Math.sin(EPS), Math.cos(EPS));   // Pol der Ekliptik
@@ -48,18 +49,20 @@ export class SolarView {
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.05));
     this.light = new THREE.PointLight(0xfff4e6, 2.8, 0, 0); this.scene.add(this.light);
     const c = this.controls = new OrbitControls(this.camera, r.domElement);
-    Object.assign(c, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.7, zoomSpeed: 1.25, enablePan: false, minDistance: 0.01, maxDistance: 400 });
+    Object.assign(c, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.7, zoomSpeed: 1.25, enablePan: false, minDistance: 0.01, maxDistance: 2500 });
     setOrbitUp(c, ECL_N);
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true };
+    this.opts = { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true };
     this.objs = []; this.byId = new Map(); this.moonOrb = new Map(); this.origin = [0, 0, 0]; this.lastEmpty = 0;
     this.catalog = catalog;
     this.running = false;
   }
   async init(date) {
     await loadMoons();
+    let pr = null; try { pr = await fetch('data/probes.json').then(r => r.ok ? r.json() : null); } catch { pr = null; }
+    this.probeData = pr;
     this.build(date);
     this.setTime(date);
     this.resize();
@@ -139,9 +142,40 @@ export class SolarView {
       o.node = el.id === '1' ? this.bodyNode(BODIES['minor:1'], 48) : this.plainNode('#8f8a84', 32, r, id);
       if (el.id === '1') o.def = BODIES['minor:1'];
     }
+    this.buildRegions();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
     for (const o of this.objs) o.lw = o.el.querySelector('span').offsetWidth + 24;
     this.buildOrbits(t);
+    this.loadBelts();
+  }
+  // Gürtel, Heliosphäre, Raumsonden: als Ziele mit Namen; Gürtel und Heliosphäre um die Sonne zentriert
+  buildRegions() {
+    const small = Math.min(innerWidth, innerHeight) < 600, ecl = (l, r) => { const a = l * D2R; return [r * Math.cos(a), r * Math.sin(a) * Math.cos(EPS), r * Math.sin(a) * Math.sin(EPS)]; };
+    const reg = (id, name, lab, view, range, wiki, prio) => { const o = this.add({ id, name, kind: 'region', r: 1, color: '#c3b39c', prio, center: [0, 0, 0], view, labRange: range, wiki }); o.pos = lab; o.node = new THREE.Group(); this.scene.add(o.node); return o; };
+    reg('belt:main', 'Asteroidengürtel', ecl(300, 2.8), 3.6, [1.2, 40], 'Asteroidengürtel', 26);
+    reg('belt:kuiper', 'Kuipergürtel', ecl(120, 44), 55, [18, 700], 'Kuipergürtel', 27);
+    reg('belt:trojan', 'Jupiter-Trojaner', [0, 0, 0], 7, [2.5, 60], 'Trojaner (Astronomie)', 25);
+    const H = this.probeData && this.probeData.helio;
+    if (H) {
+      this.helio = new Heliosphere(this.scene, H, small);
+      const N = H.nose;
+      reg('helio:ts', 'Termination Shock', N.map(x => x * H.ts.R0), 130, [45, 3000], 'Heliosphäre', 24);
+      reg('helio:hp', 'Heliopause', N.map(x => x * H.hp.R0 * 1.02), 220, [60, 3000], 'Heliosphäre', 25);
+      this.byId.get('helio:hp').color = '#5fc8ff'; this.byId.get('helio:hp').el.style.setProperty('--c', '#5fc8ff');
+      this.byId.get('helio:ts').color = '#ffb547'; this.byId.get('helio:ts').el.style.setProperty('--c', '#ffb547');
+    }
+    this.probeLines = new THREE.Group(); this.scene.add(this.probeLines); this.probes = [];
+    for (const p of (this.probeData && this.probeData.probes) || []) {
+      const o = this.add({ id: 'probe:' + p.id, name: p.n, kind: 'probe', r: 0.002, color: '#d4f3f6', prio: 35, probe: p, view: 45, labRange: [0, 1e9], wiki: p.n });
+      o.node = new THREE.Group(); this.scene.add(o.node);
+      o.line = fatLine(p.p, 0xd4f3f6, 1, 0.28); this.probeLines.add(o.line); this.probes.push(o);
+    }
+  }
+  async loadBelts() {
+    try {
+      const meta = await fetch('data/belts.json').then(r => r.json()), buf = await fetch('data/belts.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      this.belts = new Belts(this.scene, buf, meta, Math.min(innerWidth, innerHeight) < 600);
+    } catch (e) { console.warn('Kleinkörpergürtel nicht geladen', e); }
   }
   // Bahnen der Planeten und Kleinkörper (absolut, AE)
   buildOrbits(t) {
@@ -204,6 +238,10 @@ export class SolarView {
       }
     }
     for (const el of this.minorList) { const o = this.byId.get('minor:' + el.id); o.pos = helioEqj(el, jd); if (o.def) this.orient(o, t); }
+    // Beschriftung der Trojaner am Lagrange-Punkt L4, 60° vor Jupiter (Drehung um den Pol der Ekliptik)
+    const tj = this.byId.get('belt:trojan'), J = this.byId.get('Jupiter').pos;
+    if (tj) { const v = new THREE.Vector3(...J).applyAxisAngle(ECL_N, 60 * D2R); tj.pos = [v.x, v.y, v.z]; }
+    for (const o of this.probes || []) { const q = probePos(o.probe, jd); o.gone = !q; o.pos = q || this.byId.get('Earth').pos.slice(); }
   }
   orient(o, t) {
     const d = o.def; if (!d) return;
@@ -218,6 +256,7 @@ export class SolarView {
   // Abstand, aus dem eine Kugel mit Radius r (AE) ganz ins Bild passt
   fitDist(r) { return r / Math.tan(this.camera.fov * D2R / 2) / Math.min(1, this.camera.aspect); }
   focusDist(o) {
+    if (o.kind === 'region' || o.kind === 'probe') return this.fitDist(o.view);
     if (o.kind === 'sun') return this.fitDist(1.75);
     if (o.kind === 'planet' || o.id === 'Pluto') {
       const ms = this.moonsOf(o.id);
@@ -232,10 +271,10 @@ export class SolarView {
     const d0 = cam.position.length(), d1 = opt.dist ?? this.focusDist(o);
     this.focusId = id;
     this.controls.minDistance = Math.max(o.rA * 1.25, 1e-8);
-    if (opt.instant) { this.fly = null; cam.position.setLength(d1); this.origin = o.pos.slice(); }
+    if (opt.instant) { this.fly = null; cam.position.setLength(d1); this.origin = (o.center || o.pos).slice(); }
     else {
       // weiter Weg: erst heraus-, dann hineinzoomen, damit Start und Ziel im Blick bleiben
-      const L = dist3(prev, o.pos), hump = Math.max(0, Math.log(L * 1.4 / Math.max(d0, d1)));
+      const L = dist3(prev, o.center || o.pos), hump = Math.max(0, Math.log(L * 1.4 / Math.max(d0, d1)));
       this.fly = { t0: performance.now(), dur: 1300 + 900 * Math.min(1, hump / 8), from: prev, d0, d1, hump };
     }
     this.highlight();
@@ -270,11 +309,11 @@ export class SolarView {
     const cam = this.camera, c = this.controls, f = this.fly, fo = this.byId.get(this.focusId);
     if (f) {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);
-      this.origin = lerp3(f.from, fo.pos, e);
+      this.origin = lerp3(f.from, fo.center || fo.pos, e);
       const ld = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
       cam.position.setLength(Math.exp(ld));
       if (t >= 1) this.fly = null;
-    } else if (fo) this.origin = fo.pos.slice();
+    } else if (fo) this.origin = (fo.center || fo.pos).slice();
     c.update();
     const O = this.origin, dist = cam.position.length();
     const near = Math.max(1e-10, dist * 2e-3);
@@ -285,6 +324,10 @@ export class SolarView {
     const sd = sun.node.position.distanceTo(cam.position); this.glow.position.copy(sun.node.position); this.glow.scale.setScalar(Math.max(SUN_R / AU * 9, sd * 0.05));
     if (this.stars) this.stars.position.copy(cam.position);
     this.orbits.position.set(-O[0], -O[1], -O[2]); this.orbits.visible = this.opts.orbits;
+    this.probeLines.position.copy(this.orbits.position); this.probeLines.visible = this.opts.helio;
+    const jd = 2451545.0 + this.time.tt;
+    if (this.belts) this.belts.update(jd, O, this.renderer.getPixelRatio(), this.opts.belts ? [1, 1, 1, this.opts.minor ? 1 : 0] : [0, 0, 0, 0], dist + Math.hypot(...O));
+    if (this.helio) this.helio.update(O, cam, this.opts.helio, Math.max(dist, Math.hypot(...O)));
     // Bahn des fokussierten Objekts aus der Nähe ausblenden (sie liefe sonst als Strich durch die Kugel)
     const close = fo && dist < fo.rA * 60;
     for (const o of this.objs) if (o.orbit) o.orbit.visible = (!o.minorOrbit || this.opts.minor) && !(close && o === fo);
@@ -307,6 +350,12 @@ export class SolarView {
     }
     if (this.focusId && this.byId.get(this.focusId).kind === 'moon' && this.opts.moonOrbits && this.opts.moons) activeMoonSys.add(this.byId.get(this.focusId).parent);
     for (const o of this.objs) if (o.kind === 'minor') { o.scr.vis = o.scr.vis && this.opts.minor; o.node.visible = this.opts.minor; }
+    // Gürtel und Heliosphäre nur im passenden Maßstab beschriften; Sonden nur nach dem Start
+    const camR = dist + Math.hypot(...O) * 0.3;
+    for (const o of this.objs) {
+      if (o.kind === 'region') o.scr.vis = o.scr.vis && (o.id === this.focusId || (camR > o.labRange[0] && camR < o.labRange[1] && (o.id.startsWith('helio') ? this.opts.helio : this.opts.belts)));
+      else if (o.kind === 'probe') o.scr.vis = o.scr.vis && !o.gone && this.opts.helio && (o.id === this.focusId || Math.hypot(...o.pos) > 8 || dist > 30);
+    }
     for (const [pid, rec] of this.moonOrb) rec.group.visible = activeMoonSys.has(pid);
     for (const pid of activeMoonSys) {
       const g = this.moonOrbits(pid), P = this.byId.get(pid);

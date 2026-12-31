@@ -12,13 +12,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.27.0';
+export const APP_VERSION = '1.28.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: true, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('sternenhimmel') || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -1017,10 +1017,11 @@ function solTick(dist, fo) {
     $('solHud').innerHTML = `Fokus <b>${esc(fo.name)}</b> · Kamera ${dist < 0.02 ? Math.round(km).toLocaleString('de-DE') + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + ' AE'}`;
   }
 }
-const solType = o => o.kind === 'sun' ? 'Stern' : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? 'Zwergplanet' : o.id === 'Moon' ? 'Mond der Erde'
+const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? 'Grenze der Heliosphäre' : 'Kleinkörpergürtel') : o.kind === 'probe' ? 'Raumsonde' : o.kind === 'sun' ? 'Stern' : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? 'Zwergplanet' : o.id === 'Moon' ? 'Mond der Erde'
   : o.kind === 'moon' ? `${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond` : ({ dwarf: 'Zwergplanet', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
 function renderSolInfo(o) {
   if (!o || !solar) return;
+  if (o.kind === 'region' || o.kind === 'probe') return renderSolRegion(o);
   const f = solar.facts(o), kmFmt = x => Math.round(x).toLocaleString('de-DE') + ' km';
   const au = x => fmtNum(x, x < 10 ? 3 : 1) + ' AE';
   const lm = x => { const m = x * 499.004784 / 60; return m < 60 ? fmtNum(m, 1) + ' Lichtminuten' : fmtNum(m / 60, 1) + ' Lichtstunden'; };
@@ -1048,6 +1049,42 @@ function renderSolInfo(o) {
     `<div class="cosBody">` + (text ? `<p class="orText">${esc(text)} <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>` : `<p class="orText"><a data-wiki="${esc(wiki)}" role="link">Wikipedia</a></p>`) +
     (plain ? `<p class="muted small">Oberfläche nicht kartiert: neutrale Kugel in ungefährer Größe.</p>` : '') +
     `<p class="muted small">Orte berechnet mit Astronomy Engine, Monde aus JPL-Horizons-Bahndaten, Kleinkörper aus JPL-Bahnelementen; Größen und Abstände maßstäblich, Kreise markieren die Lage. Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p></div>`;
+  $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
+}
+// Gürtel, Heliosphäre und Raumsonden (js/belts.js)
+const SOL_REGION = {
+  'belt:main': 'Zwischen Mars und Jupiter, etwa 2,1 bis 3,3 AE von der Sonne, kreisen über 1,5 Millionen bekannte Asteroiden. Zusammen haben sie nur wenige Prozent der Masse des Mondes (Schätzungen 3 bis 5 %). Wo die Umlaufzeit in einem einfachen Verhältnis zu der Jupiters steht, bleiben Lücken frei, die Kirkwoodlücken, etwa bei 2,5 und 2,8 AE. Die Hilda-Gruppe bei 4 AE läuft in der 3:2-Resonanz mit Jupiter und bildet ein Dreieck.',
+  'belt:trojan': 'Zwei Schwärme von Asteroiden teilen sich die Bahn mit Jupiter: 60° vor ihm (Lagrange-Punkt L4) und 60° hinter ihm (L5). Dort heben sich die Anziehung von Sonne und Jupiter und die Fliehkraft auf. Die Sonde Lucy ist seit 2021 zu ihnen unterwegs.',
+  'belt:kuiper': 'Jenseits der Neptunbahn, etwa 30 bis 50 AE von der Sonne, kreisen eisige Kleinkörper, Reste aus der Entstehung des Sonnensystems. Pluto und die Plutinos laufen in der 3:2-Resonanz mit Neptun bei 39,4 AE; die klassischen Objekte liegen zwischen etwa 42 und 48 AE. Weiter außen folgt die gestreute Scheibe mit stark exzentrischen Bahnen.',
+  'helio:ts': 'Hier bremst der Sonnenwind von rund 400 km/s schlagartig auf Unterschallgeschwindigkeit ab und staut sich. Voyager 1 hat diese Stoßfront am 16. Dezember 2004 in 94 AE Abstand durchflogen, Voyager 2 am 30. August 2007 in 84 AE: Die Heliosphäre ist nicht rund.',
+  'helio:hp': 'Die Heliopause trennt den Sonnenwind vom interstellaren Gas. Voyager 1 hat sie am 25. August 2012 in 121,6 AE durchquert, Voyager 2 am 5. November 2018 in 119 AE; beide fliegen seither im interstellaren Raum. Das interstellare Gas strömt aus Richtung des Schlangenträgers gegen die Heliosphäre; auf der Gegenseite zieht sie sich zu einem Schweif aus, dessen Länge und Form noch umstritten sind.',
+  'probe:-31': 'Gestartet am 5. September 1977, Vorbeiflug an Jupiter (1979) und Saturn (1980). Seit 2012 das erste menschengemachte Objekt im interstellaren Raum und das am weitesten entfernte.',
+  'probe:-32': 'Gestartet am 20. August 1977. Bis heute die einzige Sonde, die Uranus (1986) und Neptun (1989) besucht hat; seit November 2018 im interstellaren Raum.',
+  'probe:-23': 'Gestartet am 3. März 1972, erste Sonde durch den Asteroidengürtel und an Jupiter (1973). Der Kontakt endete 2003; die Bahn ist hier weitergerechnet.',
+  'probe:-24': 'Gestartet am 6. April 1973, flog an Jupiter (1974) und als erste Sonde an Saturn (1979) vorbei. Der Kontakt endete 1995; die Bahn ist hier weitergerechnet.',
+  'probe:-98': 'Gestartet am 19. Januar 2006, flog am 14. Juli 2015 an Pluto und am 1. Januar 2019 an Arrokoth vorbei, dem fernsten je besuchten Körper.',
+};
+function renderSolRegion(o) {
+  const f = solar.facts(o), B = solar.belts, H = solar.probeData && solar.probeData.helio, au = x => fmtNum(x, x < 10 ? 2 : 1) + ' AE', facts = [], c = B ? B.count : null;
+  const de = n => fmtNum(n, 0);
+  if (o.id === 'belt:main') facts.push(['Abstand Sonne', '2,1–3,3 AE'], ['Bekannt', 'über 1,5 Millionen'], ['Gezeigt', c ? de(c.main + c.hilda) + ' mit echten Bahnen (die hellsten)' : '…']);
+  if (o.id === 'belt:trojan') facts.push(['Lage', '60° vor und hinter Jupiter'], ['Gezeigt', c ? de(c.trojan) + ' (alle bekannten)' : '…']);
+  if (o.id === 'belt:kuiper') facts.push(['Abstand Sonne', '30–50 AE'], ['Bekannt', c ? de(c.tno) + ' transneptunische Objekte' : '…'], ['Nachgebildet', B ? de(B.nClones) + ' klassische Objekte' : '…']);
+  if (o.id === 'helio:ts' && H) facts.push(['Nase (Modell)', au(H.ts.R0)], ['Voyager 1', '94 AE · 16.12.2004'], ['Voyager 2', '84 AE · 30.8.2007']);
+  if (o.id === 'helio:hp' && H) facts.push(['Nase (Modell)', au(H.hp.R0)], ['Voyager 1', '121,6 AE · 25.8.2012'], ['Voyager 2', '119 AE · 5.11.2018']);
+  if (o.kind === 'probe') {
+    const v = o.probe.v, kms = Math.hypot(...v) * 149597870.7 / 86400;
+    if (o.gone) facts.push(['Status', 'noch nicht gestartet']);
+    else facts.push(['Abstand Sonne', au(f.sunD)], ['Abstand Erde', au(f.earthD)], ['Licht braucht', fmtNum(f.earthD * 499.004784 / 3600, 1) + ' Stunden'], ['Geschwindigkeit', '≈ ' + fmtNum(kms, 1) + ' km/s (zur Sonne)']);
+  }
+  const src = o.kind === 'probe' ? 'Bahn: NASA/JPL Horizons (bis 31.12.2026), danach geradlinig weitergerechnet.'
+    : o.id.startsWith('helio') ? 'Form: stromlinienförmiger Halbkörper (Strömungsmodell nach Parker 1961) für die Heliopause und eine geschlossene Fläche für den Termination Shock, beide durch die Voyager-Durchgänge gelegt; Anströmrichtung λ = 255,7°, β = 5,1° (IBEX, McComas et al. 2015). Rückseite und Schweif sind nicht gemessen, nur nachgebildet.'
+    : 'Bahnen: NASA/JPL Small-Body Database (Stand 31.12.2026), auf der Grafikkarte für jeden Zeitpunkt nach Kepler berechnet.' + (o.id === 'belt:kuiper' ? ' Bekannt ist nur ein kleiner Teil der Objekte; die nachgebildeten übernehmen die Bahnformen der bekannten klassischen Objekte (42–47,5 AE) mit zufälliger Lage.' : '');
+  const open = !!S.sol.infoOpen;
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span><b class="cosMore">${open ? 'Weniger ▾' : 'Mehr ▴'}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(SOL_REGION[o.id] || '')} <a data-wiki="${esc(o.wiki || o.name)}" role="link">Wikipedia</a></p>` +
+    `<p class="muted small">${esc(src)} Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.</p></div>`;
   $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
 }
 function bindSolar() {
