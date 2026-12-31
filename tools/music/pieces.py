@@ -36,20 +36,20 @@ piece(
     form=[
         dict(role='intro', prog='I', e=(.08, .15)),
         dict(role='a', prog='A', theme='A', lead=[('vla_l', 0), ('vc_l', -12)], e=(.2, .3)),
-        dict(role='a', prog='A', theme='A', lead=[('hn_l', 0), ('bsn_l', -12)], e=(.4, .6)),
-        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 0), ('fl_l', 12)], e=(.55, .68)),
-        dict(role='drop', prog='D', theme='D', lead=[('fl_l', 0), ('cl_l', -12)], e=(.3, .35)),
-        dict(role='pre', prog='P', e=(.35, .75)),
-        dict(role='release', prog='R', theme='R', lead=[('hn_l', 0), ('tbn_l', -12)], e=(.85, .92)),
-        dict(role='release', prog='R', theme='R', lead=[('hn_l', 0), ('tbn_l', -12), ('vln1_l', 12)], e=(.92, 1.0)),
-        dict(role='a', prog='A', theme='A', lead=[('vln1_l', 0), ('cl_l', -12)], e=(.55, .4)),
-        dict(role='coda', prog='C', theme='A', lead=[('hn_l', -12)], e=(.3, .1)),
+        dict(role='a', prog='A', theme='A', lead=[('vln1_l', 12), ('vla_l', 0), ('hn_l', -12)], e=(.38, .52)),
+        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 0), ('vln2_l', -12)], e=(.5, .64)),
+        dict(role='drop', prog='D', theme='D', lead=[('vln1_l', 0), ('fl_l', 12)], e=(.3, .35)),
+        dict(role='pre', prog='P', e=(.3, .62)),
+        dict(role='release', prog='R', theme='R', lead=[('vln1_l', 12), ('vla_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.85, .92)),
+        dict(role='release', prog='R', theme='R', lead=[('vln1_l', 12), ('vln2_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.92, 1.0)),
+        dict(role='a', prog='A', theme='A', lead=[('vln1_l', 0), ('vc_l', -12)], e=(.5, .36)),
+        dict(role='coda', prog='C', theme='A', lead=[('vc_l', -12)], e=(.28, .08)),
     ],
 )
 
 
 def std(intro, a1, a2, b, drop, pre, rel1, rel2, a3, coda, e_rel=(.85, 1.0)):
-    """Die übliche Welle: Einleitung, Thema leise, Thema mit Blech, Seitensatz, Absturz ohne Bass, Steigerung,
+    """Die übliche Welle: Einleitung, Thema leise, Thema voller, Seitensatz, Absturz ohne Bass, Steigerung,
     Atemzug, Befreiung (zweimal), Nachklang, Coda. Jedes Element: dict mit prog/theme/lead (oder None)."""
     f = []
     f.append(dict(role='intro', e=(.08, .15), **intro))

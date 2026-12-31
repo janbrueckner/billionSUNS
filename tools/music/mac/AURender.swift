@@ -5,7 +5,7 @@
 //   aurender probe  <plugin>                        – Parameter, Presets und Zustandsschlüssel des Plugins
 //   aurender ui     <plugin> <zustand.plist> …      – Plugin-Fenster öffnen; Instrument wählen, Fenster schließen →
 //                                                     Zustand wird gespeichert (nacheinander für jede Datei)
-//   aurender render <plugin> <zustand.plist> <spur.mid> <aus.wav> [--wait s] [--tail s]
+//   aurender render <plugin> <zustand.plist> <spur.mid> <aus.wav> [--wait s] [--tail s] [--set adresse=wert …]
 //   aurender mix    <wav-ordner> <aus.m4a>          – Spuren mit festen Pegeln zu einer AAC-Datei mischen
 //   aurender batch  <plugin> <zustände/> <midi/> <aus/> [--wait s] [--tail s]
 //                                                   – jede Spur <name>.mid mit <zustände>/<instrument>.plist
@@ -131,6 +131,9 @@ func render(_ comp: AVAudioUnitComponent, state: String, midi: String, out: Stri
     engine.connect(unit, to: engine.mainMixerNode, format: fmt)
     engine.mainMixerNode.outputVolume = 1.0
     unit.auAudioUnit.fullState = loadState(state)
+    for (addr, val) in SETS {
+        if let p = unit.auAudioUnit.parameterTree?.parameter(withAddress: addr) { p.value = val }
+    }
     do { try engine.start() } catch { die("Engine: \(error)") }
     // Proben laden lassen (das Plugin lädt im Hintergrund)
     spin(wait)
@@ -266,7 +269,7 @@ func probe(_ comp: AVAudioUnitComponent) {
 // ---------------- Orchester zusammenmischen (für die Übergabe) ----------------
 // Pegel je Spur in dB, wie in produce.py (GAIN). Ergebnis: AAC-Datei, Spitze bei −1 dBFS.
 let GAIN: [String: Float] = ["vln1_l": 0, "vln2_l": -1, "vla_l": -1, "vc_l": 0, "cb_l": -1, "vc_s": -3, "cb_s": -4,
-                             "vln2_s": -5, "fl_l": -3, "ob_l": -4, "cl_l": -3, "bsn_l": -5, "hn_l": -1, "tbn_l": -4,
+                             "vln2_s": -5, "fl_l": -3, "ob_l": -4, "cl_l": -3, "bsn_l": -5, "hn_l": -4, "tbn_l": -6,
                              "tpt_l": -8, "tba_l": -7, "harp": -4, "timp": -5]
 
 func mixdown(_ dir: String, _ out: String) {
@@ -315,6 +318,12 @@ var args = Array(CommandLine.arguments.dropFirst())
 func opt(_ name: String, _ def: Double) -> Double {
     if let i = args.firstIndex(of: name), i + 1 < args.count, let v = Double(args[i + 1]) { args.removeSubrange(i...i + 1); return v }
     return def
+}
+var SETS = [(AUParameterAddress, AUValue)]()
+while let i = args.firstIndex(of: "--set"), i + 1 < args.count {
+    let kv = args[i + 1].split(separator: "=")
+    if kv.count == 2, let a = UInt64(kv[0]), let v = Float(kv[1]) { SETS.append((a, v)) }
+    args.removeSubrange(i...i + 1)
 }
 let wait = opt("--wait", 20)
 let tail = opt("--tail", 8)

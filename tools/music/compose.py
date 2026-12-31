@@ -106,13 +106,7 @@ def arrange(sp):
                 sc.tr('cb_l', 'long').add(t + b, k, d, vel_l)
             dyn('cb_l', -.02)
         # --- Holz färbt die Mitte (Klarinette auf der Altstimme, Fagott auf dem Bass) ---
-        if .35 <= em < .8 and role not in ('pre',) and 'cl_l' not in lead_names:
-            put_line('cl_l', lines[1], .5)
-            dyn('cl_l', -.15, sw=.1)
-        if has_bass and .3 <= em < .75 and 'bsn_l' not in lead_names:
-            for b, k, d in bl:
-                sc.tr('bsn_l', 'long').add(t + b, k + 12, d, .5)
-            dyn('bsn_l', -.18)
+        # (Holzbläser spielen keine Akkordstimmen mehr – mit Discover klingt das orgelhaft; sie färben nur Melodien)
         # --- Ostinati ---
         if has_bass and em >= .35 and not sec.get('noost'):
             step = .5
@@ -134,19 +128,14 @@ def arrange(sp):
                     idx = arp[s % len(arp)] % len(ks)
                     sc.tr('vln2_s', 'short').add(t + b0 + s * .5, ks[idx], .5, min(1, (.3 + .5 * em) * (1 if s % 4 == 0 else .75)))
         # --- Blech ---
-        if em >= .5 and 'hn_l' not in lead_names:
-            put_line('hn_l', lines[1], .55)
-            put_line('hn_l', lines[2], .55)
-            dyn('hn_l', -.12)
-        if em >= .75 and has_bass:
-            put_line('tbn_l', lines[0], .6)
-            dyn('tbn_l', -.15)
-            for b, k, d in bl:
-                sc.tr('tba_l', 'long').add(t + b, k, d, .55)
-            dyn('tba_l', -.25)
-        if em >= .88 and 'tpt_l' not in lead_names:
-            put_line('tpt_l', lines[3], .55)
-            dyn('tpt_l', -.3)
+        # Blech nur als weiche Füllung unter den Streichern, nie offen
+        if em >= .6 and 'hn_l' not in lead_names:
+            put_line('hn_l', lines[1], .5)
+            put_line('hn_l', lines[2], .5)
+            dyn('hn_l', -.25)
+        if em >= .82 and has_bass and 'tbn_l' not in lead_names:
+            put_line('tbn_l', lines[0], .55)
+            dyn('tbn_l', -.3)
         # --- Pauken ---
         if has_bass and em >= .6:
             for b, k, d in bl[::2]:

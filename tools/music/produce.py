@@ -23,7 +23,7 @@ from suite import hzk, osc, pluck, riser, thump  # noqa: E402
 
 # Pegel der Orchesterspuren (dB, roh – das Gleichgewicht kommt aus Dynamik und Plugin)
 GAIN = dict(vln1_l=0, vln2_l=-1, vla_l=-1, vc_l=0, cb_l=-1, vc_s=-3, cb_s=-4, vln2_s=-5, fl_l=-3, ob_l=-4, cl_l=-3,
-            bsn_l=-5, hn_l=-1, tbn_l=-4, tpt_l=-8, tba_l=-7, harp=-4, timp=-5)
+            bsn_l=-5, hn_l=-4, tbn_l=-6, tpt_l=-8, tba_l=-7, harp=-4, timp=-5)
 # Synth-Schichten: Lautheit relativ zum Orchester (LU), Hall-Anteil
 SYN = dict(pad=(-11, .35), arp=(-15, .25), bass=(-10, .05), thump=(-17, .05), riser=(-19, .3))
 

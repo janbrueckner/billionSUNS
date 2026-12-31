@@ -230,20 +230,73 @@ class Score:
         meta.append(mido.MetaMessage('track_name', name=self.title, time=0))
         full.tracks.append(meta)
         info = {}
+        import random
+        bps = self.bpm / 60
         for name, t in sorted(self.tracks.items()):
             ev = []
-            for b, k, d, v in t.notes:
-                on = int(round(b * PPQ))
-                off = int(round((b + d) * PPQ))
+            rnd = random.Random(hash(name) & 0xffff)
+            fam = name.split('_')[0]
+            strings = fam in ('vln1', 'vln2', 'vla', 'vc', 'cb')
+            # Vorhalt: lange Proben setzen weich ein → früher ansetzen, damit der Ton auf dem Schlag „ankommt“
+            if t.kind == 'long':
+                lead_s = .075 if strings else .05
+            elif t.kind == 'short':
+                lead_s = .015
+            else:
+                lead_s = 0.0
+            notes = sorted(t.notes)
+            for i, (b, k, d, v) in enumerate(notes):
+                jit = rnd.uniform(-.012, .012)
+                b2 = b - (lead_s + jit) * bps
+                e2 = b + d
                 if t.kind == 'long':
-                    off += int(.06 * PPQ)     # leichte Überlappung → Legato, wo das Instrument es kann
-                ev.append((on, 1, mido.Message('note_on', note=k, velocity=max(1, min(127, int(v * 127))))))
+                    if strings:
+                        e2 += .06            # leichte Überlappung: weicher Übergang
+                    else:
+                        nxt = next((n[0] for n in notes[i + 1:] if n[0] > b), None)
+                        if nxt is not None and nxt - (b + d) < .3:
+                            e2 -= .04 * (1 if nxt - (b + d) < .05 else 0)   # Bläser: kein Überlappen
+                        else:
+                            e2 -= .12        # Phrasenende: atmen
+                on = int(round(max(0, b2) * PPQ))
+                off = int(round(e2 * PPQ))
+                vv = v * rnd.uniform(.94, 1.04)
+                ev.append((on, 1, mido.Message('note_on', note=k, velocity=max(1, min(127, int(vv * 127))))))
                 ev.append((max(on + 1, off), 0, mido.Message('note_off', note=k, velocity=0)))
             last = None
-            for b, v in sorted(t.cc):
+            cc = sorted(t.cc)
+            if t.kind == 'long' and cc and notes:
+                # Phrasierung: jeder Ton schwillt leicht an und lässt wieder nach (auf die Abschnittskurve)
+                import bisect
+                import math
+                cb = [c[0] for c in cc]
+                ons = sorted({n[0] for n in notes})
+                lens = {}
+                for b, k, d, v in notes:
+                    lens[b] = max(lens.get(b, 0), d)
+                out = []
+                x = cc[0][0]
+                end = max(n[0] + n[2] for n in notes)
+                while x <= end:
+                    j = bisect.bisect_right(cb, x) - 1
+                    if j < 0:
+                        base = cc[0][1]
+                    elif j + 1 < len(cc):
+                        (x0, y0), (x1, y1) = cc[j], cc[j + 1]
+                        base = y0 + (y1 - y0) * ((x - x0) / (x1 - x0) if x1 > x0 else 0)
+                    else:
+                        base = cc[-1][1]
+                    o = ons[max(0, bisect.bisect_right(ons, x) - 1)]
+                    L = max(.5, lens.get(o, 1))
+                    u = min(1, max(0, (x - o) / L))
+                    shape = .86 + .14 * math.sin(math.pi * min(1, u * 1.2)) if L >= 1 else 1
+                    out.append((x - lead_s * bps, max(.02, min(1, base * shape))))
+                    x += .125
+                cc = out
+            for b, v in cc:
                 val = int(round(v * 127))
                 if val != last:
-                    ev.append((int(round(b * PPQ)), 2, mido.Message('control_change', control=1, value=val)))
+                    ev.append((int(round(max(0, b) * PPQ)), 2, mido.Message('control_change', control=1, value=val)))
                     last = val
             ev.append((0, -1, mido.Message('control_change', control=11, value=110)))
             ev.sort(key=lambda e: (e[0], e[1]))
