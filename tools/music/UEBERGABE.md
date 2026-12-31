@@ -133,6 +133,12 @@ python3 messen.py mix erde_5.mp3
 - **„Drift“ Fassung 2:** Cello entfernt. Ursache beim Chor: `chm`/`cha` (tiefe Stimmen) verklingen nach 1–2 Sekunden. Neu sind `chor_ahh` und `chor_mmm` (Soprano & Alto – Long Ahh/Mmm, Tasten ab 55), die den Ton halten.
 - **Cello noch enthalten:** Erde Fassung 6 (ab 3:04), Ferne Station, Heliopause, Dämmerung auf Europa, Erdlicht, Weißer Zwerg. Bei der nächsten Überarbeitung den Klang prüfen: ersetzen oder weglassen, wenn er billig wirkt. Das Cello aus „Drift“ Fassung 1 (`csl`, Long CS) nicht wieder verwenden.
 
+- **„Erde“ Fassung 7** (31.12.2026, wartet auf Rückmeldung): nur das Cello ab 3:04 ersetzt, bis dahin wie Fassung 6. Zwei Hörproben, Erklärung in `cello.py`:
+  - **A, „Cello Moods“** (LABS, kostenlos): echte Phrasen der Cellistin Alice Allen. Jede Taste löst eine 8–12 Sekunden lange Phrase aus, immer dieselbe. Viele wandern in fremde Töne, deshalb nur gemessene Phrasen verwenden, die auf einem Ton bleiben. Zustände `vc_awe`, `vc_mel`, `vc_wist` (Tonart Fis, passt zu A-Dur).
+  - **B, „Frozen Strings – Cello“** (LABS, kostenlos): weich gestrichene Einzeltöne, Tasten 36–76, hält beliebig lange. Zustand `vc_frozen`. Noch leiser und rauschiger: `vc_tasto`.
+  - „Amplified Cello Quartet“ ist verzerrt und passt nicht.
+- **Quellenangabe**, sobald „Erde“ in die App kommt: zusätzlich „LABS (Spitfire Audio)“.
+
 **Nach jeder Komposition:** Übersicht aller Stücke aktualisieren und zeigen (Jans Wunsch). Eintrag in `uebersicht.py` ändern, dann:
 
 ```
