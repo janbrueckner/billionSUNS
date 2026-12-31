@@ -17,7 +17,6 @@ import soundfile as sf
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.join(HIER, '../../music')
-V123 = 'Klavier entfernt. Weiche Synthesizer-Muster und Harfe bringen jetzt die Bewegung.'
 # datei: „app“ = MP3 aus der App, sonst Name im Hörproben-Ordner. stand: probe | app
 STUECKE = [
     dict(id='drift', titel='Drift', fassung='Fassung 2, seit Version 1.32', stimmung='Schwebend, weit, geheimnisvoll. Lange ruhig, drei dramatische Stellen.',
@@ -48,16 +47,30 @@ STUECKE = [
          instrumente='Harfe, Cello (zeitweise zwei), gedämpfte Streicher, Geigen, Frauenchor, Synthesizer-Flächen, tiefe Schläge',
          neu='Jetzt in der App. Komplett neu komponiert und von 3:08 auf 7:27 verlängert. Dieselbe Basslinie läuft zehnmal, jede Runde bringt eine neue Stimme.',
          marken=[['1:27', 'Cello'], ['3:38', 'Zwei Celli'], ['4:22', 'Ohne Bass'], ['5:05', 'Dur']]),
-    dict(id='lichtminuten', titel='Lichtminuten', fassung='App-Version 1.23', stimmung='Hell und weit, langsam aufblühend.',
-         instrumente='Synthesizer-Muster, Harfe, Streicher, Chor, Altflöte, Horn, Weingläser, Gong, Becken und Pauke', neu=V123),
-    dict(id='orbit', titel='Langsamer Orbit', fassung='App-Version 1.16', stimmung='Schwerelos und gleichmäßig kreisend.',
-         instrumente='Glockenspielartige Klänge, Streicher, Flöte, Solo-Violine, Chor, Hörner, Weingläser, Becken', neu='Als filmische Klanglandschaft neu produziert, seitdem unverändert.'),
-    dict(id='welt', titel='Kleine Welt', fassung='App-Version 1.23', stimmung='Freundlich, leicht, verspielt.',
-         instrumente='Harfe, Oboe, Klarinette, Flöte, Streicher, leiser Chor, Weingläser', neu=V123),
-    dict(id='sternwarte', titel='Sternwarte', fassung='App-Version 1.23', stimmung='Nächtlich, still, staunend.',
-         instrumente='Tiefer Dauerton, Harfe, Synthesizer-Muster, Englischhorn, Altflöte, Streicher, Chor, Hörner, Weingläser, Gong, Becken', neu=V123),
-    dict(id='leuchtfeuer', titel='Leuchtfeuer', fassung='App-Version 1.23', stimmung='Freundlich, hoffnungsvoll, warm.',
-         instrumente='Harfe, Klarinette, Flöte, Oboe, Streicher, leiser Chor, Weingläser', neu=V123),
+    dict(id='lichtminuten', titel='Lichtminuten', fassung='Fassung 1, seit Version 1.36', stimmung='Hell und immer in Bewegung. Eine Reise mit dem Licht.',
+         instrumente='Gezupfte Streicher, Marimba, Filzklavier, Metallophon, Cello, Streicher, Summchor, tiefer Grundton',
+         neu='Jetzt in der App. Komplett neu komponiert und von 2:42 auf {lichtminuten} verlängert. Der Weg dauert so lange wie der des Lichts von der Sonne zur Erde. Das Echo kommt immer später zurück.',
+         marken=[['3:13', 'Merkur'], ['6:01', 'Venus'], ['8:19', 'Erde']]),
+    dict(id='orbit', titel='Langsamer Orbit', fassung='Fassung 1, seit Version 1.36', stimmung='Schwerelos, ohne Takt und ohne Ziel. Alles kreist.',
+         instrumente='Streicher, Geigen-Obertöne, Summchor, Frauenchor, Metallophon, Gitarre, Filzklavier, Cello, Klangschale, tiefer Grundton',
+         neu='Jetzt in der App. Komplett neu komponiert und von 2:32 auf {orbit} verlängert. Jede Stimme hat eine eigene Umlaufzeit und wandert hörbar im Kreis.',
+         marken=[['1:14', 'Cello'], ['4:32', 'Färbt sich um'], ['6:08', 'Am dichtesten']]),
+    dict(id='welt', titel='Kleine Welt', fassung='Fassung 1, seit Version 1.36', stimmung='Heiter, klein und wiegend, mit einer kurzen Nacht.',
+         instrumente='Gitarre, gezupfte Streicher, Metallophon als Spieldose, Marimba, Fingertippen, Cello, Streicher, Geigen-Obertöne',
+         neu='Jetzt in der App. Komplett neu komponiert und von 2:15 auf {welt} verlängert. Wiegender Takt, die Spieldose spielt die Melodie.',
+         marken=[['1:26', 'Cello'], ['3:09', 'Nacht'], ['5:09', 'Alle zusammen']]),
+    dict(id='sternwarte', titel='Sternwarte', fassung='Fassung 1, seit Version 1.36', stimmung='Nächtlich, still, staunend. Jeder Ton ist ein echter Stern.',
+         instrumente='Filzklavier, Metallophon, Gitarre, Marimba, Cello, Frauenchor, Streicher, Sinusglocken für schwache Sterne, tiefer Grundton',
+         neu='Jetzt in der App. Komplett neu komponiert und von 2:41 auf {sternwarte} verlängert. Der Himmel über Berlin in der Silvesternacht 2026 spielt die Töne: Höhe, Helligkeit und Farbe der Sterne bestimmen den Klang.',
+         marken=[['2:57', 'Aldebaran'], ['3:49', 'Beteigeuze'], ['4:16', 'Mitternacht'], ['4:23', 'Sirius']]),
+    dict(id='leuchtfeuer', titel='Leuchtfeuer', fassung='Fassung 1, seit Version 1.36', stimmung='Hoffnungsvoll, mit weichem Puls. Ein Licht kommt näher.',
+         instrumente='Gitarre mit Echo, Synthesizer-Flächen, Streicher, Frauenchor, Cello, Filzklavier als Bass, leises Klopfen, Metallophon, Rauschen',
+         neu='Jetzt in der App. Komplett neu komponiert und von 2:37 auf {leuchtfeuer} verlängert. Alle acht Schläge streicht ein Lichtkegel von einer Seite zur anderen.',
+         marken=[['1:16', 'Puls'], ['4:13', 'Nebel'], ['4:51', 'Hafen']]),
+    dict(id='pulsar', titel='Pulsar', fassung='Neu, Fassung 1, seit Version 1.36', stimmung='Dunkel, geheimnisvoll und präzise. Rein elektronisch.',
+         instrumente='Nur Synthesizer: Radiopuls, Bass, zwei Sequenzen, Flächen, künstliche Stimmen, gleitender Leitton, Glocken, Knistern',
+         neu='Jetzt in der App. Ganz neues Stück ohne eine einzige Aufnahme. Der Grundschlag ist die Drehung des Pulsars B0329+54, einmal alle 0,71 Sekunden.',
+         marken=[['1:54', 'Alles läuft'], ['3:26', 'Stille'], ['4:57', 'Weite'], ['7:03', 'Wird langsamer']]),
 ]
 
 

@@ -6,7 +6,7 @@
 
 Das Stück-Modul liefert build(), SPUR, CELLO, extra(), RAUM und ABRISS. SPUR je Spur:
   z Zustand · lu Lautheit · pan · h1/h2 kleiner/großer Hall · kv Verlauf [(Schlag, Anteil)] · art 'ton' | 'streich'
-  lp Filterfahrt [(Schlag, Hz)] · hp Hz · echo (Schläge, Rückkopplung) · cent Umstimmung · hell/dunkel (Farbe bei 'streich')
+  kreis Umlaufbahn (Schläge, Weite, Startwinkel 0–1) · lp Filterfahrt [(Schlag, Hz)] · hp Hz · echo (Schläge, Rückkopplung) · cent Umstimmung · hell/dunkel (Farbe bei 'streich')
 CELLO: (Schlag, Zustand, Taste, Beginn s, Ende s, Halbtöne, LUFS, Panorama) aus wav/phrasen, siehe phrasen.py.
 """
 import hashlib
@@ -152,6 +152,10 @@ def spur(a):
         x = eq(x, *e)
     if 'echo' in q:
         x = x + echo(x, q['echo'][0] * spb, q['echo'][1])
+    if 'kreis' in q:                     # Klang wandert auf einer Umlaufbahn: (Schläge je Umlauf, Weite, Startwinkel)
+        w = 2 * np.pi * (np.arange(n) / SR / spb / q['kreis'][0] + q['kreis'][2])
+        p_ = (np.sin(w) * q['kreis'][1] + 1) * np.pi / 4
+        x = (x * .35 + x.mean(1, keepdims=True) * .65) * (np.stack([np.cos(p_), np.sin(p_)], 1) * 2 ** .5 * (.86 + .14 * np.cos(w))[:, None]).astype(np.float32)
     x = x * db(q['lu'] - loud(x)) * pan_g(q['pan']) * kv[:, None]
     np.save(p, x.astype(np.float32))
     return k, p, q
