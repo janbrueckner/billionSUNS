@@ -159,6 +159,20 @@ python3 misch.py <render> <stück> <stück>_1.mp3
 python3 vergleich.py <stück>_1.wav erde_7a.wav               # Klangbalance, Dynamik, Einsätze
 ```
 
+**Zweite Runde (31.12.2026, v1.36.0), Auftrag „mach sie auch neu, gern auch ein nur elektronisches Stück“ und „danach direkt in die App“:**
+
+| Stück | Datei | Eigener Kern |
+|---|---|---|
+| Lichtminuten | `lichtminuten.py` | Lichtlaufzeit: Merkur 3:13, Venus 6:01, Erde 8:19. Pizzicato mit Marimba-Spiegel, dessen Verzögerung wächst |
+| Langsamer Orbit | `orbit.py` | jede Stimme eigene Umlaufzeit (19–43 Schläge) und eigene Kreisbahn im Raum, keine Akkordfolge |
+| Kleine Welt | `welt.py` | heiter, 6/8, Gitarre, Pizzicato, Spieldose, kurze Nachtseite in Des-Dur |
+| Sternwarte | `sternwarte.py` | echte Sterne über Berlin, 31.12.2026 18 Uhr bis 6 Uhr, aus `data/catalog.json`. Höhe, Helligkeit und Farbe werden Ton, Lautstärke und Instrument |
+| Leuchtfeuer | `leuchtfeuer.py` | Lichtkegel alle acht Schläge, Gitarre mit Echo, weicher Puls |
+| Pulsar | `pulsar.py`, `elektro.py` | nur Elektronik, Tempo = Drehung von PSR B0329+54. Keine MIDI-Spuren, alles in `extra()` |
+
+- `reibung.py <stück>` sucht lange Töne, die gegen die Harmonie reiben. `kreis` in SPUR lässt einen Klang im Raum kreisen.
+- Einspielen und Mischen nicht gleichzeitig laufen lassen, beide bremsen sich stark aus.
+
 - **Cello-Phrasen** liegen in `<render>/mac/wav/phrasen`, die gespielten Töne in `phrasen.json` (`phrasen.py`). Weiße Tasten halten einen Ton. Schwarze Tasten spielen kleine Melodien in Fis-Dur-Pentatonik: −1 Halbton passt zu d-Moll, +1 zu G-Dur, −3 zu c-Moll und Es-Dur. Phrasen möglichst nicht in mehreren Stücken verwenden.
 - **Neue Zustände:** `gitarre` (ab A2), `hviolin` (Geigen-Flageoletts ab Cis5, halten), `bird` (kurze Rufe ab Cis5), `upclose` (Filzklavier nah, klingt schnell ab, deshalb mit `felt` mischen), `pizz`.
 - **„Subscribe“-Hinweis im Plugin:** Nichts abschließen. Er erscheint nach einer Anmeldung, solange links die Einträge „Spitfire Audio, Splice, LABS“ fehlen. Etwa 45 Sekunden warten, dann ist das Abzeichen grün und der Klang lädt.
@@ -200,7 +214,7 @@ python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <o
 
 ## Stand der App
 
-Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben. Seit v1.34.0 auch die fünf neu komponierten Stücke (Fassung 1). Jan wollte sie gleich in der App haben und hört sie später durch, Änderungswünsche können also noch kommen. Dazu fünf alte Stücke: Lichtminuten, Langsamer Orbit, Kleine Welt, Sternwarte, Leuchtfeuer. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
+Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben. Seit v1.34.0 auch die fünf neu komponierten Stücke (Fassung 1). Jan wollte sie gleich in der App haben und hört sie später durch, Änderungswünsche können also noch kommen. Seit v1.36.0 sind auch Lichtminuten, Langsamer Orbit, Kleine Welt, Sternwarte und Leuchtfeuer neu komponiert, dazu das rein elektronische „Pulsar“. Alte Stücke gibt es in der App nicht mehr. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
 - MP3 nach `music/<id>.mp3`
 - Dauer in PIECES eintragen
 - neue Stücke in PIECES ergänzen
