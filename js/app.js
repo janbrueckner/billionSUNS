@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.30.2';
+export const APP_VERSION = '1.31.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -735,6 +735,8 @@ function bindUI() {
   });
   bindOrrery(); bindSolar(); bindCosmos(); bindMusic();
   $('btnSaver').onclick = () => startSaver();
+// Reise-Modul im Leerlauf vorab laden: der erste Druck auf den Knopf reagiert dann sofort
+(window.requestIdleCallback || (f => setTimeout(f, 4000)))(() => import('./saver.js').catch(() => {}), { timeout: 8000 });
   $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
   $('freezeChip').onclick = () => setFrozen(false);
@@ -800,6 +802,8 @@ async function startSaver() {
     distUnit: x => cosMod.distUnit(x), lyText: x => cosMod.lyText(x),
     // Himmel der Reise: liegt eine Richtung (ENU) im Bild?
     skyProj: v => { const p = sky.b && sky.proj(v); return !!p && p[2] > -0.2 && sky.onScreen(p, -70); }, catalog: () => catalog,
+    // … und wo auf dem Bildschirm (CSS-Pixel)?
+    skyXY: v => { const p = sky.b && sky.proj(v); if (!p || p[2] <= -0.2 || !sky.onScreen(p, -70)) return null; const r = $('sky').getBoundingClientRect(); return [r.left + p[0], r.top + p[1]]; },
   });
   saver.start();
 }

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Frame, raDecToVec, vecToAltAz, dirName } from './astro.js';
 import { tl, EN, LOC, moonName } from './i18n.js';
+import { DeepImage, DEPTH as DEPTH_HINT } from './deepimage.js';
 
 const D2R = Math.PI / 180, AU = 149597870.7, LY_KPC = 3261.56;
 const FADE = 2600;                     // Überblendung über Schwarz (ms)
@@ -42,13 +43,20 @@ function orbitPos(out, T, up, az, el, d, ref) {
   const ce = Math.cos(el);
   return out.copy(T).addScaledVector(e1, ce * Math.cos(az) * d).addScaledVector(e2, ce * Math.sin(az) * d).addScaledVector(up, Math.sin(el) * d);
 }
-// Kameraweg für eine Einstellung: Drehung, Höhe und Abstand gleiten gemeinsam
-// Ab und zu (push) fährt die Kamera in der zweiten Hälfte zusätzlich langsam auf das Ziel zu
+// Kameraweg für eine Einstellung: Drehung, Höhe und Abstand gleiten gemeinsam, die Kamera ist immer in Bewegung.
+// Dazu einmal je Einstellung eine Zoomfahrt: entweder fährt die Kamera irgendwann deutlich heran, oder sie beginnt
+// nah und zieht sich zurück (zoom). Zeitpunkt und Stärke sind zufällig.
+function zoomEvent(o = {}) {
+  const inward = o.inward ?? Math.random() < 0.6, f = o.f ?? rnd(0.45, 0.62);
+  const t0 = inward ? rnd(0.22, 0.5) : rnd(0.12, 0.4), len = rnd(0.2, 0.3);
+  const [a, b] = inward ? [1, f] : [f, 1];
+  return t => lerpLog(a, b, smooth(clamp01((t - t0) / len)));
+}
 function path(dur, o) {
-  const az0 = o.az ?? rnd(0, Math.PI * 2), daz = (o.daz ?? rnd(0.16, 0.42)) * sgn();
+  const az0 = o.az ?? rnd(0, Math.PI * 2), daz = (o.daz ?? rnd(0.3, 0.6)) * 1.35 * sgn();
   const el0 = o.el0 * D2R, el1 = (o.el1 ?? o.el0) * D2R;
-  const push = o.push ?? (Math.random() < 0.4 ? rnd(0.42, 0.62) : 1), p0 = rnd(0.35, 0.5);
-  return t => ({ az: az0 + daz * t, el: lerp(el0, el1, smooth(t)), d: lerpLog(o.d0, o.d1, smooth(t)) * lerpLog(1, push, smooth(clamp01((t - p0) / (1 - p0)))) });
+  const zoom = o.push === 1 ? (() => 1) : zoomEvent();
+  return t => ({ az: az0 + daz * t, el: lerp(el0, el1, smooth(t)), d: lerpLog(o.d0, o.d1, t) * zoom(t) });
 }
 
 // Zusätzliches Heranfahren gegen Ende, mit Wahrscheinlichkeit p
@@ -104,43 +112,76 @@ const IMAGES = [
 // Pressebilder aus dem NASA-Bildarchiv (images.nasa.gov), nur hochauflösende Originale: aus der Originaldatei
 // verkleinert auf höchstens das Doppelte von 1920 × 1080 (data/photos, siehe tools/photos.py). NASA-Material ist
 // gemeinfrei; Hubble-Bilder sind gemeinsame Veröffentlichungen von NASA und ESA. Diese Bilder darf auch die Sendung zeigen.
-// more: Zusatzangaben, die einige Sekunden nach dem Titel in Rot erscheinen
+// tags: Hinweise, die im Lauf der Einstellung in Rot direkt am Objekt erscheinen, mit einer Linie dorthin.
+// x, y: Lage im Bild (Anteil von Breite und Höhe), h: Überschrift, t: Text
 const HST = 'NASA, ESA, STScI (Hubble)';
+const T = (x, y, hde, hen, tde, ten) => ({ x, y, h: tl(hde, hen), t: tl(tde, ten) });
+const FG = (x, y) => T(x, y, 'Vordergrundstern', 'Foreground star', 'Ein Stern unserer Milchstraße, viel näher als der Nebel', 'A star in our Milky Way, much closer than the nebula');
 const PHOTOS = [
   { f: 'hst-e000842', n: 'Säulen der Schöpfung im Infrarot · M16', k: 'Sternentstehung · Hubble', c: HST, ra: 274.7125, dec: -13.8333, dist: 'rund 7000 Lichtjahre',
-    more: ['Adlernebel · Sternbild Schlange', 'Infrarotlicht durchdringt den Staub', 'Hubble WFC3 · 2015'] },
+    tags: [T(.37, .40, 'Säule aus Gas und Staub', 'Pillar of gas and dust', 'Rund 4 Lichtjahre hoch', 'About 4 light-years tall'),
+      T(.60, .42, 'Infrarot', 'Infrared', 'Hubble blickt durch den Staub auf die Sterne dahinter', 'Hubble sees through the dust to the stars behind'), FG(.10, .30)] },
   { f: 'hst-e002076', n: 'Mystic Mountain im Carinanebel', k: 'Sternentstehung · Hubble', c: HST, ra: 161.0, dec: -59.9, dist: 'rund 7500 Lichtjahre',
-    more: ['Säule aus kaltem Gas und Staub', 'Sternbild Kiel des Schiffs', 'Aufnahme zum 20. Jahrestag von Hubble · 2010'] },
+    tags: [T(.56, .12, 'Jet', 'Jet', 'Gas, das ein neugeborener Stern ausstößt', 'Gas shot out by a newborn star'),
+      T(.45, .33, 'Säule', 'Pillar', 'Rund 3 Lichtjahre hoch, aus kaltem Gas und Staub', 'About 3 light-years tall, made of cold gas and dust'),
+      T(.72, .62, 'Leuchtendes Gas', 'Glowing gas', 'Heiße junge Sterne bringen das Gas zum Leuchten', 'Hot young stars make the gas glow')] },
   { f: 'hst-e001955', n: 'Im Herzen des Lagunennebels · M8', k: 'Sternentstehung · Hubble', c: HST, ra: 270.925, dec: -24.38,
-    more: ['Junge heiße Sterne formen Gas und Staub', 'Sternbild Schütze', 'Hubble ACS · 2010'] },
+    tags: [T(.63, .44, 'Stern', 'Star', 'Ein junger, heißer Stern', 'A young, hot star'),
+      T(.67, .66, 'Gasgrate', 'Gas ridges', 'Geformt vom Licht und Wind der Sterne', 'Shaped by the light and winds of stars'),
+      T(.25, .45, 'Kinderstube der Sterne', 'Star nursery', 'Hier entstehen neue Sterne', 'New stars are forming here')] },
   { f: 'pia14415', n: 'Tarantelnebel', k: 'Große Magellansche Wolke · Hubble, Chandra, Spitzer', c: 'NASA, ESA, CXC, JPL-Caltech, STScI', ra: 84.6766, dec: -69.1009, dist: 'rund 160 000 Lichtjahre',
-    more: ['Röntgenlicht · Chandra', 'Sichtbares Licht · Hubble', 'Infrarot · Spitzer', 'Sternbild Schwertfisch'] },
+    tags: [T(.335, .215, 'Sternhaufen', 'Star cluster', 'Junge, heiße Sterne', 'Young, hot stars'),
+      T(.45, .83, 'Röntgenlicht · Chandra', 'X-rays · Chandra', 'Blau: Gas mit Millionen Grad, aufgeheizt von Sternwinden und Supernovae', 'Blue: gas at millions of degrees, heated by stellar winds and supernovae'),
+      T(.28, .44, 'Tarantelnebel', 'Tarantula Nebula', 'Das aktivste Sternentstehungsgebiet in unserer Nachbarschaft', 'The most active star-forming region near us')] },
   { f: 'hst-e002039', n: 'Blasen und junge Sterne · N11', k: 'Große Magellansche Wolke · Hubble', c: HST, ra: 74.2, dec: -66.4, dist: 'rund 160 000 Lichtjahre',
-    more: ['Sternentstehungsgebiet LHA 120-N 11', 'Eine der größten Hubble-Aufnahmen eines Sternentstehungsgebiets', 'Begleitgalaxie der Milchstraße'] },
+    tags: [T(.53, .28, 'Sternhaufen', 'Star cluster', 'Junge Sterne blasen das Gas zu Blasen auf', 'Young stars blow the gas into bubbles'),
+      T(.69, .84, 'Sternhaufen', 'Star cluster', 'Heiße, blaue Sterne', 'Hot blue stars'),
+      T(.30, .12, 'Wasserstoff', 'Hydrogen', 'Rosa leuchtendes Gas, angeregt von jungen Sternen', 'Pink glowing gas, lit up by young stars')] },
   { f: 'hst-e002154', n: 'Balkenspiralgalaxie NGC 1300', k: 'Galaxie · Hubble', c: HST, ra: 49.9208, dec: -19.4111,
-    more: ['Balken aus Sternen mit zwei großen Spiralarmen', 'Sternbild Eridanus'] },
+    tags: [T(.49, .46, 'Kern', 'Core', 'Darin eine eigene kleine Spirale, rund 3300 Lichtjahre groß', 'Inside: its own small spiral, about 3,300 light-years across'),
+      T(.33, .42, 'Balken', 'Bar', 'Ein Band aus Sternen quer durch die Mitte', 'A band of stars across the middle'),
+      T(.73, .58, 'Spiralarm', 'Spiral arm', 'Blau: junge Sternhaufen · Braun: Staub', 'Blue: young star clusters · brown: dust')] },
   { f: 'pia25433', n: 'Adlernebel im Infrarot · M16', k: 'Sternentstehung · WISE', c: 'NASA, JPL-Caltech (WISE)', ra: 274.70, dec: -13.80, dist: 'rund 5700 Lichtjahre',
-    more: ['Die ganze Wolke um die Säulen der Schöpfung', 'Sternbild Schlange', 'Wide-field Infrared Survey Explorer'] },
+    tags: [T(.50, .50, 'Adlernebel', 'Eagle Nebula', 'Junge Sterne heizen den Staub auf, er leuchtet im Infrarot', 'Young stars heat the dust, which glows in infrared'),
+      T(.13, .77, 'Dunkelwolke', 'Dark cloud', 'Kalter Staub verschluckt das Licht dahinter', 'Cold dust blocks the light behind it')] },
   { f: 'hst-e000117', n: 'Spiralgalaxie NGC 1448', k: 'Galaxie · Hubble', c: HST, ra: 56.133, dec: -44.644, dist: 'rund 50 Mio. Lichtjahre',
-    more: ['Spiralgalaxie fast von der Kante gesehen', 'Sternbild Pendeluhr', 'Hubble WFC3'] },
+    tags: [T(.80, .70, 'Zentrum', 'Center', 'Staubbänder vor dem hellen Kern', 'Dust lanes in front of the bright core'),
+      T(.83, .45, 'Sternhaufen', 'Star clusters', 'Junge Sterne leuchten blau', 'Young stars glowing blue'),
+      T(.633, .163, 'Hintergrund', 'Background', 'Eine andere Galaxie, viel weiter weg', 'Another galaxy, much farther away')] },
   { f: 'pia15226', n: 'Sombrerogalaxie · M104', k: 'Galaxie · Hubble', c: 'NASA, STScI, AURA (Hubble)', ra: 189.9976, dec: -11.6231,
-    more: ['Am Südrand des Virgo-Galaxienhaufens', 'Staubband vor dem hellen Zentrum', 'Sternbild Jungfrau'] },
+    tags: [T(.29, .52, 'Staubring', 'Dust ring', 'Fast genau von der Kante gesehen', 'Seen almost exactly edge-on'),
+      T(.50, .47, 'Zentrum', 'Core', 'Ein Schwarzes Loch von rund einer Milliarde Sonnenmassen', 'A black hole of about a billion suns'),
+      T(.845, .825, 'Vordergrundstern', 'Foreground star', 'Ein Stern unserer Milchstraße', 'A star in our own Milky Way')] },
   { f: 'pia03606', n: 'Krebsnebel · M1', k: 'Supernova-Überrest · Hubble', c: 'NASA, ESA, JPL, Arizona State Univ. (Hubble)', ra: 83.6331, dec: 22.0145, dist: 'rund 6500 Lichtjahre',
-    more: ['Überrest der Supernova von 1054', 'Zusammengesetzt aus 24 Einzelaufnahmen', 'Sternbild Stier'] },
+    tags: [T(.50, .50, 'Pulsar', 'Pulsar', 'Ein Neutronenstern, der sich 30-mal pro Sekunde dreht', 'A neutron star spinning 30 times a second'),
+      T(.18, .68, 'Fäden', 'Filaments', 'Gas, das die Sternexplosion von 1054 weggeschleudert hat', 'Gas blasted out by the star explosion of 1054'),
+      T(.62, .36, 'Blaues Leuchten', 'Blue glow', 'Elektronen, die durch ein Magnetfeld rasen', 'Electrons racing through a magnetic field')] },
   { f: 'hst-e000158', n: 'Spiralgalaxie NGC 3274', k: 'Galaxie · Hubble', c: HST, ra: 158.07, dec: 27.67, dist: 'über 20 Mio. Lichtjahre',
-    more: ['Fünf Filter von Ultraviolett bis Infrarot', 'Entdeckt 1783 von Wilhelm Herschel', 'Sternbild Löwe'] },
+    tags: [T(.50, .47, 'Galaxie', 'Galaxy', 'Eine kleine Spiralgalaxie im Sternbild Löwe', 'A small spiral galaxy in the constellation Leo'),
+      T(.37, .64, 'Blaue Knoten', 'Blue knots', 'Hier entstehen gerade neue Sterne', 'New stars are forming here'),
+      T(.905, .085, 'Hintergrund', 'Background', 'Eine Galaxie weit dahinter', 'A galaxy far behind')] },
   { f: 'hst-e000097', n: 'NGC 4302 und NGC 4298', k: 'Spiralgalaxien · Hubble', c: HST, ra: 185.43, dec: 14.60,
-    more: ['NGC 4302 genau von der Kante', 'NGC 4298 um 70° geneigt', 'Aufnahme zum 27. Jahrestag von Hubble · 2017'] },
+    tags: [T(.25, .50, 'NGC 4302', 'NGC 4302', 'Eine Spiralgalaxie, genau von der Kante gesehen', 'A spiral galaxy seen exactly edge-on'),
+      T(.75, .36, 'NGC 4298', 'NGC 4298', 'Eine Spiralgalaxie, um 70° geneigt', 'A spiral galaxy tilted by 70°'), FG(.255, .115)] },
   { f: 'hst-e001033', n: 'Galaxienhaufen SDSS J1531+3414', k: 'Gravitationslinse · Hubble', c: HST, ra: 232.79, dec: 34.24,
-    more: ['Blaue Bögen: verzerrte Galaxien weit dahinter', 'Kette junger Sternhaufen um zwei elliptische Galaxien', 'Sternbild Nördliche Krone'] },
+    tags: [T(.585, .30, 'Gravitationslinse', 'Gravitational lens', 'Blaue Bögen: Licht ferner Galaxien, von der Schwerkraft verbogen', 'Blue arcs: light from distant galaxies, bent by gravity'),
+      T(.51, .37, 'Perlenkette', 'Beads on a string', 'Junge Sternhaufen zwischen zwei Riesengalaxien', 'Young star clusters between two giant galaxies'),
+      T(.04, .76, 'Galaxien', 'Galaxies', 'Fast jeder Lichtfleck hier ist eine ganze Galaxie', 'Almost every smudge here is a whole galaxy')] },
   { f: 'pia01322', n: 'Im Herzen des Orionnebels', k: 'Sternentstehung · Spitzer und Hubble', c: 'NASA, JPL-Caltech, STScI', ra: 83.8221, dec: -5.3911, dist: 'rund 1500 Lichtjahre',
-    more: ['Infrarot · Spitzer', 'Sichtbares Licht · Hubble', 'Sternbild Orion'] },
+    tags: [T(.43, .44, 'Trapez', 'Trapezium', 'Vier junge Sterne bringen den Nebel zum Leuchten', 'Four young stars light up the nebula'),
+      T(.80, .50, 'Infrarot und Licht', 'Infrared and light', 'Spitzer zeigt warmen Staub, Hubble das leuchtende Gas', 'Spitzer shows warm dust, Hubble the glowing gas'),
+      T(.30, .22, 'Sternentstehung', 'Star nursery', 'Das nächstgelegene große Sternentstehungsgebiet', 'The nearest big star-forming region to Earth')] },
   { f: 'hst-e002063', n: 'Sternentstehungsgebiet NGC 2467', k: 'Sternentstehung · Hubble', c: HST, ra: 118.17, dec: -26.40,
-    more: ['Staubwolken vor leuchtendem Gas', 'Heiße junge blaue Sterne', 'Sternbild Achterdeck des Schiffs'] },
+    tags: [T(.432, .277, 'Stern', 'Star', 'Ein heißer, massereicher junger Stern', 'A hot, massive young star'),
+      T(.78, .14, 'Dunkelwolke', 'Dark cloud', 'Dichter Staub verschluckt das Licht dahinter', 'Dense dust swallows the light behind it'),
+      T(.12, .80, 'Leuchtendes Gas', 'Glowing gas', 'Vom Licht junger Sterne angeregt', 'Lit up by young stars')] },
   { f: 'pia13448', n: 'Flammennebel und Pferdekopf', k: 'Orion-Molekülwolke · WISE', c: 'NASA, JPL-Caltech, UCLA (WISE)', ra: 85.30, dec: -2.20,
-    more: ['Flammennebel, Pferdekopfnebel und NGC 2023', 'Teil der Orion-Molekülwolke', 'Sternbild Orion'] },
+    tags: [T(.50, .44, 'Flammennebel', 'Flame Nebula', 'NGC 2024, eine Brutstätte junger Sterne', 'NGC 2024, a nursery of young stars'),
+      T(.535, .665, 'NGC 2023', 'NGC 2023', 'Staub, der das Licht eines jungen Sterns zurückwirft', 'Dust reflecting the light of a young star'),
+      T(.49, .865, 'Pferdekopfnebel', 'Horsehead Nebula', 'Eine dunkle Staubwolke vor leuchtendem Gas', 'A dark dust cloud against glowing gas')] },
   { f: 'pia18905', n: 'Pferdekopfnebel im Infrarot', k: 'Dunkelwolke · Spitzer', c: 'NASA, JPL-Caltech (Spitzer)', ra: 85.2458, dec: -2.4583, dist: 'rund 1400 Lichtjahre',
-    more: ['Spitzer-Weltraumteleskop · 2014', 'Sternbild Orion'] },
+    tags: [T(.50, .46, 'Infrarot', 'Infrared', 'Spitzer sieht warmen Staub, der für das Auge unsichtbar ist', 'Spitzer sees warm dust that is invisible to the eye'),
+      T(.745, .44, 'Junge Sterne', 'Young stars', 'Eingebettet in die Molekülwolke', 'Embedded in the molecular cloud')] },
 ];
 
 // Englische Fassung der Bildtexte (Titel n, Art k, Zusatzangaben more); Entfernungen werden umgerechnet
@@ -204,9 +245,11 @@ export class Saver {
     this.imgBox = this.el.querySelector('.svImg');
     this.cap = this.el.querySelector('.svCap');
     this.hint = this.el.querySelector('.svHint');
+    this.tagsEl = this.el.querySelector('.svTags');
+    this.loadEl = this.el.querySelector('.svLoad');
     // In der Sendung nur Pressebilder (photo), in der App zusätzlich lagerichtige Himmelsaufnahmen (image)
-    this.types = new Bag(env.stream ? ['cosmos', 'planet', 'photo', 'galaxy', 'solar', 'cosmosTrip', 'photo', 'planet', 'galaxy', 'sky']
-      : ['cosmos', 'planet', 'image', 'galaxy', 'solar', 'cosmosTrip', 'photo', 'planet', 'galaxy', 'sky', 'image']);
+    // Nur frei verwendbare, hochauflösende Bilder (NASA, ESA): in App und Sendung dieselben Teleskopbilder
+    this.types = new Bag(['photo', 'cosmos', 'planet', 'photo', 'galaxy', 'solar', 'photo', 'cosmosTrip', 'planet', 'photo', 'galaxy', 'sky']);
     this.bags = {
       cosmos: new Bag(['mwTop', 'mwEdge', 'mwLow', 'sun', 'sgra', 'arms', 'exo', 'magellan', 'lg', 'groups', 'lv', 'virgo', 'lan', 'web', 'univ']),
       trip: new Bag([['sun', 'mw'], ['exoall', 'mw'], ['mw', 'lg'], ['lg', 'lv'], ['lv', 'vsc'], ['vsc', 'lan'], ['lan', 'web'], ['web', 'univ'], ['sun', 'lg']]),
@@ -219,13 +262,15 @@ export class Saver {
       photo: new Bag(PHOTOS),
     };
     this.coverCache = new Map();
-    this.onKey = e => { if (e.key === 'Tab') return; this.stop(); };
+    this.onKey = e => { if (e.key === 'Tab' || performance.now() - this.startT < 1500) return; this.stop(); };
     this.onMove = e => {
       if (e.pointerType !== 'mouse') return;
       if (!this.m0) { this.m0 = [e.clientX, e.clientY]; return; }
-      if (Math.hypot(e.clientX - this.m0[0], e.clientY - this.m0[1]) > 40) this.stop();
+      if (Math.hypot(e.clientX - this.m0[0], e.clientY - this.m0[1]) > 40 && performance.now() - this.startT > 2500) this.stop();
     };
-    this.onDown = e => { e.preventDefault(); e.stopPropagation(); this.stopAfterUp = true; };
+    // in den ersten Sekunden beendet eine Berührung die Reise nicht (sonst endet sie oft gleich wieder, wenn
+    // jemand nach dem Antippen noch einmal tippt, weil das erste Bild noch lädt)
+    this.onDown = e => { e.preventDefault(); e.stopPropagation(); this.stopAfterUp = performance.now() - this.startT > 2500; };
     this.onUp = e => { if (this.stopAfterUp) { e.preventDefault(); e.stopPropagation(); this.stopAfterUp = false; this.stop(); } };
     this.onVis = () => { if (this.active && document.visibilityState === 'visible') this.lock(); };
     this.onFs = () => { if (this.active && this.fs && !document.fullscreenElement && !document.webkitFullscreenElement) { this.fs = false; } };
@@ -235,7 +280,8 @@ export class Saver {
   start() {
     if (this.active) return;
     this.active = true; const tok = ++this.token;
-    this.m0 = null; this.stopAfterUp = false;
+    this.m0 = null; this.stopAfterUp = false; this.startT = performance.now();
+    this.tagEnd(true); this.loadEl.classList.add('on');
     document.body.classList.add('saver');
     this.el.hidden = false; this.fadeEl.style.transition = 'none'; this.fadeEl.style.opacity = 1;
     this.cap.classList.remove('on'); this.imgBox.innerHTML = '';
@@ -268,7 +314,8 @@ export class Saver {
     this.env.sky(null);
     if (this.wl) { this.wl.release().catch(() => {}); this.wl = null; }
     this.fullscreen(false);
-    this.el.hidden = true; this.imgBox.innerHTML = '';
+    this.el.hidden = true; this.imgBox.innerHTML = ''; this.tagEnd(true); this.loadEl.classList.remove('on');
+    if (this.deep) this.deep.free();
     document.body.classList.remove('saver');
     this.env.done();
   }
@@ -297,8 +344,8 @@ export class Saver {
 
   // ---------- Ablauf ----------
   async cycle(tok) {
-    // Sendung: mit einem Teleskopbild beginnen – wer zuschaltet, soll sofort etwas Prächtiges sehen
-    let shot = (this.env.stream && await Promise.resolve().then(() => this.make('photo', tok)).catch(() => null)) || await this.nextShot(tok), first = true;
+    // Immer mit einem Teleskopbild beginnen: liegt bei der App, ist schnell geladen und sofort prächtig
+    let shot = await Promise.resolve().then(() => this.make('photo', tok)).catch(() => null) || await this.nextShot(tok), first = true;
     while (tok === this.token) {
       let ok = false;
       try { ok = await shot.enter(); } catch (e) { console.error(e); ok = false; }
@@ -307,11 +354,12 @@ export class Saver {
       this.cur = shot; shot.t0 = performance.now(); this.frame();
       // Bild erst nach zwei gezeichneten Bildern aufblenden
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      this.fade(false); this.showCap(shot, first); first = false;
+      this.loadEl.classList.remove('on');
+      this.fade(false); this.showCap(shot, first); first = false; this.tagReset();
       const nextP = this.nextShot(tok, shot.type);
       await this.wait(shot.dur * 1000 - FADE - 600, tok);
       if (tok !== this.token) return;
-      this.hideMore(); this.cap.classList.remove('on');
+      this.tagEnd(); this.tagStop = true; this.cap.classList.remove('on');
       await this.wait(600, tok);
       this.fade(true);
       await this.wait(FADE + 100, tok);
@@ -325,6 +373,7 @@ export class Saver {
     for (let i = 0; i < 12; i++) {
       let type = this.types.next();
       const fam = t => ({ cosmosTrip: 'cosmos', galaxy: 'cosmos', photo: 'image' })[t] || t;
+      if (fam(type) === fam(avoid)) type = this.types.next();
       if (fam(type) === fam(avoid)) type = this.types.next();
       try {
         const s = await this.make(type, tok);
@@ -353,20 +402,7 @@ export class Saver {
     try { s.tick(clamp01(el / s.dur), el); } catch (e) { if (!this.tickErr) { this.tickErr = true; console.error(e); } }
     const t = performance.now();
     if (s.data && t - (this.capT || 0) > 500) { this.capT = t; const v = s.data(); if (v !== this.capData) { this.capData = v; this.cap.querySelector('.svData').textContent = v; } }
-    if (this.moreOn && t - (this.moreT || 0) > 4000) { this.moreT = t; this.fillMore(s); }
-  }
-  // Zusatzangaben in Rot: was gerade im Bild ist (Monde, Galaxien, Planeten, Sterne) oder Daten zur Aufnahme
-  fillMore(s) {
-    let m = null;
-    try { m = s.more && s.more(); } catch (e) { m = null; }
-    const items = m && m.items ? m.items.filter(Boolean).slice(0, 6) : [];
-    const box = this.cap.querySelector('.svMore'), key = items.length ? m.h + '|' + items.join('|') : '';
-    if (key === this.moreKey) return;
-    this.moreKey = key;
-    if (!items.length) return;          // einmal gezeigt, bleibt es ruhig stehen
-    box.querySelector('.svMoreH').textContent = m.h;
-    box.querySelector('.svMoreL').innerHTML = items.map(x => `<li>${esc(x)}</li>`).join('');
-    box.classList.add('on');
+    try { this.tagTick(s); } catch (e) { if (!this.tagErr) { this.tagErr = true; console.error(e); } }
   }
   showCap(s, first) {
     const c = this.cap;
@@ -378,11 +414,75 @@ export class Saver {
     c.dataset.pos = ['bl', 'br', 'tl'][this.corner];
     c.style.setProperty('--dx', Math.round(rnd(0, 26)) + 'px'); c.style.setProperty('--dy', Math.round(rnd(0, 18)) + 'px');
     setTimeout(() => { if (this.cur === s) c.classList.add('on'); }, 2200);
-    // nach einigen Sekunden: Zusatzangaben
-    const box = c.querySelector('.svMore'); box.classList.remove('on'); this.moreOn = false; this.moreKey = null;
-    setTimeout(() => { if (this.cur === s) { this.moreOn = true; this.moreT = performance.now(); this.fillMore(s); } }, 2200 + rnd(7000, 9500));
   }
-  hideMore() { this.moreOn = false; this.moreKey = null; this.cap.querySelector('.svMore').classList.remove('on'); }
+
+  // ---------- Hinweise im Bild ----------
+  // Rot leuchtende Hinweise direkt am Objekt: Fadenkreuz, Linie, Text. Einer nach dem anderen, sie wandern mit der Kamera.
+  // shot.tags() liefert Kandidaten { key, h, t, s, pos: () => [x, y] in CSS-Pixeln oder null }
+  tagReset() { this.tagEnd(true); this.tagSeen = new Set(); this.tagAt = performance.now() + rnd(6000, 8000); this.tagStop = false; }
+  tagTick(s) {
+    const now = performance.now(), T = this.tagCur;
+    if (T) {
+      let p = null; try { p = T.it.pos(); } catch { p = null; }
+      if (!p || now > T.until || !this.tagFree(p, 0.03)) { this.tagEnd(); this.tagAt = now + rnd(1200, 2000); }
+      else this.tagPlace(T, p);
+      return;
+    }
+    if (!this.tagSeen || this.tagStop || !s.tags || now < this.tagAt || (now - s.t0) / 1000 > s.dur - 9) return;
+    this.tagAt = now + 700;
+    let list = []; try { list = s.tags() || []; } catch (e) { list = []; }
+    for (const it of list) {
+      if (!it || this.tagSeen.has(it.key)) continue;
+      const p = it.pos(); if (!p || !this.tagFree(p, 0.12)) continue;
+      this.tagSeen.add(it.key); this.tagShow(it, p); return;
+    }
+  }
+  // liegt der Punkt im Bild, mit Rand, und nicht unter der Bildunterschrift oder der Senderkennung?
+  tagFree([x, y], m) {
+    const W = innerWidth, H = innerHeight;
+    if (!(x > W * m && x < W * (1 - m) && y > H * m && y < H * (1 - m))) return false;
+    for (const el of [this.cap, this.el.querySelector('.svBrand')]) {
+      const r = el && el.getBoundingClientRect(); if (!r || !r.width) continue;
+      if (x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 30) return false;
+    }
+    return true;
+  }
+  tagShow(it, p) {
+    const W = innerWidth, H = innerHeight, sc = Math.max(0.8, Math.min(1.6, Math.min(W, H * 1.6) / 900));
+    const el = document.createElement('div'); el.className = 'svTag';
+    // Linie zur Bildmitte hin; reicht der Platz für den Text nicht, zur anderen Seite
+    let dx = p[0] < W / 2 ? 1 : -1; const dy = p[1] > H * 0.45 ? -1 : 1;
+    const L1 = Math.round(rnd(46, 70) * sc), gap = 8 * sc, edge = 14;
+    const room = d => d > 0 ? W - (p[0] + L1 + gap) - edge : p[0] - L1 - gap - edge;
+    el.innerHTML = `<svg class="svTagG" width="1" height="1"><circle r="${11 * sc}"/><path class="tk" d="M${-17 * sc} 0H${-13 * sc}M${13 * sc} 0H${17 * sc}M0 ${-17 * sc}V${-13 * sc}M0 ${13 * sc}V${17 * sc}"/><circle class="c" r="${1.8 * sc}"/><path class="ln"/></svg>
+      <div class="svTagL"><span class="h">${esc(it.h || '')}</span><b>${esc(it.t || '')}</b>${it.s ? `<span class="s">${esc(it.s)}</span>` : ''}</div>`;
+    this.tagsEl.appendChild(el);
+    const lab = el.querySelector('.svTagL');
+    const want = Math.min(lab.offsetWidth, parseFloat(getComputedStyle(lab).maxWidth) || 1e9);
+    if (room(dx) < Math.min(want, 220) && room(-dx) > room(dx)) dx = -dx;
+    lab.style.maxWidth = Math.max(120, Math.min(want, room(dx))) + 'px';
+    lab.style.textAlign = dx > 0 ? 'left' : 'right'; lab.style.alignItems = dx > 0 ? 'flex-start' : 'flex-end';
+    // Breite des Textes selbst (bei Umbruch: die längste Zeile), für die Linie darunter
+    const rg = document.createRange(); let w = 0;
+    for (const ch of lab.children) { rg.selectNodeContents(ch); w = Math.max(w, rg.getBoundingClientRect().width); }
+    const h = lab.offsetHeight, ex = dx * L1, ey = dy * L1;
+    const r0 = 13 * sc, x2 = ex + dx * (w + gap + 6 * sc);
+    const ln = el.querySelector('.ln'), d = `M${dx * r0 * 0.7071} ${dy * r0 * 0.7071}L${ex} ${ey}H${x2}`;
+    ln.setAttribute('d', d);
+    const len = (L1 - r0 * 0.7071) * Math.SQRT2 + Math.abs(x2 - ex);
+    ln.style.strokeDasharray = len; ln.style.strokeDashoffset = len;
+    const lw = lab.offsetWidth;
+    lab.style.left = (dx > 0 ? ex + gap : ex - gap - lw) + 'px'; lab.style.top = (ey - h - 5 * sc) + 'px';
+    const T = this.tagCur = { it, el, until: performance.now() + rnd(8500, 10000) };
+    this.tagPlace(T, p);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  }
+  tagPlace(T, p) { T.el.style.transform = `translate3d(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px,0)`; }
+  tagEnd(now) {
+    const T = this.tagCur; this.tagCur = null;
+    if (now) { if (this.tagsEl) this.tagsEl.innerHTML = ''; return; }
+    if (T) { T.el.classList.remove('on'); T.el.classList.add('off'); setTimeout(() => T.el.remove(), 900); }
+  }
 
   // ---------- Kosmos ----------
   async cosmosShot(kind) {
@@ -403,7 +503,7 @@ export class Saver {
       web: { id: 'web', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(0.8, 1.0), m1: rnd(0.45, 0.65), t: tl('Das kosmische Netz', 'The cosmic web'), k: '2MASS Redshift Survey' },
       univ: { id: 'univ', el0: rnd(5, 25), el1: rnd(10, 35), m0: rnd(1.2, 1.5), m1: rnd(0.9, 1.1), k: tl('Hintergrundstrahlung · Planck', 'Cosmic microwave background · Planck') },
     }[kind];
-    const dur = rnd(55, 75);
+    const dur = rnd(44, 58);
     let v, P, o;
     const sh = {
       type: 'cosmos', dur, kicker: D.k, title: D.t || '',
@@ -418,13 +518,13 @@ export class Saver {
       },
       tick: t => { const p = P(t); this.cosPose(v, new THREE.Vector3(...o.pos), this.cosUp, p); },
       data: () => this.cosData(v, o),
-      more: () => this.cosMore(v, o),
+      tags: () => this.cosTags(v, o),
     };
     return sh;
   }
   // Einzelne Galaxie als 3D-Modell: Start im Blick von der Erde aus, dann langsam darum herum
   async galaxyShot() {
-    const dur = rnd(60, 80);
+    const dur = rnd(48, 62);
     let v, o, P, face, up;
     const sh = {
       type: 'galaxy', dur, kicker: '', title: '',
@@ -443,14 +543,14 @@ export class Saver {
       },
       tick: t => this.cosPose(v, new THREE.Vector3(...o.pos), up, P(t), face),
       data: () => this.cosData(v, o),
-      more: () => this.cosMore(v, o),
+      tags: () => this.cosTags(v, o),
     };
     return sh;
   }
   // Fahrt von einer Größenordnung in die nächste: hier sieht man die Objekte vorbeiziehen
   async tripShot([a, b]) {
     if (Math.random() < 0.4) [a, b] = [b, a];
-    const dur = rnd(80, 100);
+    const dur = rnd(70, 85);
     let v, A, B, P, d0, d1, hump, upA, upB;
     const zoomT = pushIn(0.6);
     const sh = {
@@ -478,7 +578,7 @@ export class Saver {
         this.cosPose(v, T, up, p);
       },
       data: () => this.cosData(v, null),
-      more: () => this.cosMore(v, null, [A, B]),
+      tags: () => this.cosTags(v, null, [A, B]),
     };
     return sh;
   }
@@ -502,7 +602,7 @@ export class Saver {
   async planetShot(id, mode) {
     const RATE = { Jupiter: 600, Saturn: 700, Uranus: 900, Neptune: 1200, Mars: 300, Pluto: 3000, Moon: 3600, Mercury: 6000, Venus: 6000 };
     if (['Moon', 'Mercury', 'Venus', 'Mars'].includes(id) && mode === 'moon') mode = 'close';
-    const rate = RATE[id] * rnd(0.8, 1.25), dur = rnd(55, 75);
+    const rate = RATE[id] * rnd(0.8, 1.25), dur = rnd(44, 58);
     let o, P, t0, moon, up, ref;
     const sh = {
       type: 'planet', dur, kicker: '', title: '',
@@ -556,14 +656,14 @@ export class Saver {
         parts.push(fmtD(d), rateText(rate));
         return parts.join(' · ');
       },
-      more: () => o && this.orMore(o, moon, this.env.bodyName(id)),
+      tags: () => o && this.orTags(o, moon, id),
     };
     return sh;
   }
 
   // ---------- Sonnensystem ----------
   async solarShot(kind) {
-    const dur = rnd(60, 80);
+    const dur = rnd(46, 60);
     let v, P, t0, rate, sunRef = null;
     const sh = {
       type: 'solar', dur, kicker: tl('Sonnensystem', 'Solar System'), title: '',
@@ -598,7 +698,7 @@ export class Saver {
         const km = dist * AU, cam = dist < 0.02 ? `${Math.round(km).toLocaleString(LOC)} km` : `${de(dist, dist < 1 ? 3 : 1)} ${tl('AE', 'AU')}`;
         return [`${tl('Fokus', 'focus')} ${fo ? fo.name : ''}`, `${tl('Kamera', 'camera')} ${cam}`, fmtD(v.date || new Date()), rateText(rate)].join(' · ');
       },
-      more: () => v && this.solMore(v),
+      tags: () => v && this.solTags(v),
     };
     return sh;
   }
@@ -614,7 +714,7 @@ export class Saver {
       t += 15 * 60000;
     }
     if (!night) return null;     // Polarsommer: keine dunkle Nacht
-    const dur = rnd(55, 70), rate = rnd(30, 50), az0 = rnd(0, 360), daz = rnd(10, 22) * sgn();
+    const dur = rnd(44, 56), rate = rnd(30, 50), az0 = rnd(0, 360), daz = rnd(20, 34) * sgn();
     const alt0 = rnd(15, 35), alt1 = rnd(25, 55), fov0 = rnd(95, 120), fov1 = Math.random() < 0.4 ? rnd(38, 52) : rnd(65, 85);
     const t0 = t, live = Math.abs(t0 - this.env.now().getTime()) < 60000;
     const state = { time: new Date(t0), view: { az: az0, alt: alt0, fov: fov0 } };
@@ -627,7 +727,7 @@ export class Saver {
         state.view.az = ((az0 + daz * q) % 360 + 360) % 360; state.view.alt = lerp(alt0, alt1, smooth(q)); state.view.fov = lerp(fov0, fov1, smooth(q));
       },
       leave: () => this.env.sky(null),
-      more: () => this.skyMore(state),
+      tags: () => this.skyTags(state),
       data: () => `${de(Math.abs(loc.lat), 2)}° ${loc.lat >= 0 ? 'N' : 'S'} ${de(Math.abs(loc.lon), 2)}° ${loc.lon >= 0 ? tl('O', 'E') : 'W'} · ${fmtD(state.time)} · ${rateText(rate)}`,
     };
   }
@@ -682,17 +782,63 @@ export class Saver {
       () => [it.dist, `${tl('Aufnahme', 'image')} ${CREDIT[layer.id] || layer.name}`, `${tl('Bildfeld', 'field')} ${fovText(it.fov)}`, this.altText(it.ra, it.dec)].filter(Boolean).join(' · '), 'image');
   }
   async photoShot(it, tok) {
+    // räumlich (WebGL, Ebenen aus tools/parallax.py); sonst als flaches Bild
+    if (this.deep === undefined) { try { this.deep = DeepImage.ok() ? new DeepImage() : null; } catch (e) { console.warn(e); this.deep = null; } }
+    if (this.deep) {
+      try { return await this.deepShot(it, tok); } catch (e) { console.warn('Reise, Bild mit Tiefe:', e); }
+      if (tok !== this.token) return null;
+    }
     const img = new Image(); img.decoding = 'async'; img.alt = '';
     const ok = await new Promise(r => { const tm = setTimeout(() => r(false), 45000); img.onload = () => { clearTimeout(tm); r(true); }; img.onerror = () => { clearTimeout(tm); r(false); }; img.src = new URL(it.f + '.jpg', PHOTO_DIR).href; });
     if (!ok || tok !== this.token) return null;
     try { await img.decode(); } catch { /* geladen */ }
-    const sh = this.kenBurns(img, rnd(38, 50), it.k, it.n, () => {
-      const parts = [it.dist, `${tl('Bild', 'image')} ${it.c}`];
-      if (it.ra != null) parts.push(this.altText(it.ra, it.dec));
-      return parts.filter(Boolean).join(' · ');
-    }, 'photo');
-    if (it.more) sh.more = () => ({ h: tl('Daten', 'Data'), items: it.more });
-    return sh;
+    return this.kenBurns(img, rnd(36, 46), it.k, it.n, () => this.photoData(it), 'photo');
+  }
+  photoData(it) {
+    const parts = [it.dist, `${tl('Bild', 'image')} ${it.c}`];
+    if (it.ra != null) parts.push(this.altText(it.ra, it.dec));
+    return parts.filter(Boolean).join(' · ');
+  }
+  // Flug durch ein Teleskopbild mit Tiefe: die Kamera gleitet immer seitlich und dreht sich leicht; einmal fährt sie
+  // tief hinein (meist auf ein Objekt mit Hinweis zu) oder beginnt nah und zieht sich zurück
+  async deepShot(it, tok) {
+    const set = await DeepImage.fetch(new URL(it.f, PHOTO_DIR).href);
+    if (tok !== this.token) return null;
+    const D = this.deep, dur = rnd(36, 46), tags = it.tags || [];
+    const target = tags.length && Math.random() < 0.8 ? pick(tags) : null;
+    const order = target ? [target, ...tags.filter(g => g !== target)] : tags.slice();
+    let cam = null, P = null;
+    return {
+      type: 'photo', dur, kicker: it.k, title: it.n, data: () => this.photoData(it),
+      enter: async () => {
+        this.env.sky(null); this.env.blank();
+        this.imgBox.innerHTML = ''; this.imgBox.appendChild(D.canvas);
+        D.upload(set);
+        const k = D.cover(0.95), A = innerWidth / innerHeight;
+        // stärkste Annäherung: höchstens so weit, dass ein Bildpunkt nicht größer als knapp 2 Gerätepixel wird
+        const zMax = 1 - 1 / Math.max(1.2, Math.min(1.55, D.density / 0.6));
+        const zEv = zMax * rnd(0.75, 1), inward = Math.random() < 0.6;
+        const t0 = inward ? rnd(0.2, 0.45) : rnd(0.1, 0.35), len = rnd(0.25, 0.35);
+        const r0 = rnd(-1.6, 1.6) * D2R, r1 = r0 + rnd(1.2, 2.6) * D2R * sgn();
+        const ang = rnd(0, Math.PI * 2), drift = rnd(0.07, 0.12) * k * A;
+        const X0 = [rnd(-0.05, 0.05) * k * A, rnd(-0.05, 0.05) * k], X1 = [X0[0] + Math.cos(ang) * drift, X0[1] + Math.sin(ang) * drift * 0.6];
+        // Ziel im Bildschirm-System (vor der Drehung)
+        const Tx = target ? (target.x - 0.5) * D.W : rnd(-0.12, 0.12) * D.W, Ty = target ? (target.y - 0.5) * D.H : rnd(-0.12, 0.12) * D.H;
+        P = t => {
+          const e = smooth(clamp01((t - t0) / len)), ez = inward ? e : 1 - e;
+          const roll = lerp(r0, r1, smooth(t));
+          const c = Math.cos(roll), s = Math.sin(roll), z = 1 - 0.5 * DEPTH_HINT;
+          const tq = [(c * Tx + s * Ty) * z * 0.9, (-s * Tx + c * Ty) * z * 0.9];
+          const dx = lerp(X0[0], X1[0], t), dy = lerp(X0[1], X1[1], t);
+          return D.clampX({ k, roll, zc: 0.05 * t + zEv * ez, X: [lerp(dx, tq[0], ez), lerp(dy, tq[1], ez)] });
+        };
+        cam = P(0); D.draw(cam);
+        return true;
+      },
+      tick: t => { cam = P(t); D.draw(cam); },
+      tags: () => order.map((g, i) => ({ key: 'p' + i, h: g.h, t: g.t, pos: () => cam ? D.project(cam, g.x * D.W, g.y * D.H, D.zAt(g.x, g.y)) : null })),
+      leave: () => { D.free(); this.imgBox.innerHTML = ''; },
+    };
   }
   // Langsames Zoomen und Verschieben über ein Standbild, leicht gedreht. Gezoomt wird nur so weit, wie das Bild
   // Bildpunkte hat (keine Vergrößerung über die Auflösung hinaus); ab und zu fährt die Kamera tief hinein.
@@ -731,80 +877,104 @@ export class Saver {
   }
   title(t) { this.cap.querySelector('.svTitle').textContent = t; }
 
-  // ---------- Was ist gerade im Bild? ----------
-  // Kosmos: benannte Objekte im Bildausschnitt, die groß genug erscheinen; wichtige und große zuerst
-  cosMore(v, o, ex = []) {
+  // ---------- Was ist gerade im Bild? (Hinweise am Objekt) ----------
+  // Kosmos: das Ziel der Einstellung und benannte Objekte im Bildausschnitt, die groß genug erscheinen
+  cosTags(v, o, ex = []) {
     if (!v) return null;
-    const cam = v.camera, cp = cam.position, skip = new Set([o, ...ex].filter(Boolean).map(x => x.id)), out = [];
+    const cam = v.camera, cp = cam.position, el = v.renderer.domElement, out = [];
+    const sunD = q => Math.hypot(q.pos[0] + 8.275, q.pos[1], q.pos[2] - 0.0208);
+    const item = (q, prio) => ({ key: q.id, prio, h: KIND[q.kind] ? tl(...KIND[q.kind]) : '', t: q.name,
+      s: sunD(q) > 0.05 ? tl(`${this.env.lyText(sunD(q))} von der Sonne`, `${this.env.lyText(sunD(q))} from the Sun`) : '',
+      pos: () => toScreen(cam, el, TMP2.set(q.pos[0], q.pos[1], q.pos[2])) });
+    const main = [o, ...ex].filter(q => q && q.name && q.kind !== 'univ');
+    main.forEach(q => out.push(item(q, 1e9)));
+    const skip = new Set(main.map(q => q.id));
     for (const q of v.objs) {
       if (skip.has(q.id) || !q.name || !COS_KINDS.has(q.kind) || CODE_NAME.test(q.name)) continue;
       const P = TMP.set(q.pos[0], q.pos[1], q.pos[2]), d = P.distanceTo(cp);
       if (d < q.r * 1.6) continue;                       // Kamera steckt darin
       const ang = q.r / d;
       if (ang > 0.8 || (ang < 0.004 && (q.prio || 0) < 95)) continue;
-      if (!inView(cam, P)) continue;
-      out.push({ n: q.name, s: (q.prio || 0) + 14 * Math.log10(ang + 1e-9) });
+      if (!inView(cam, P, 0.75)) continue;
+      out.push(item(q, (q.prio || 0) + 14 * Math.log10(ang + 1e-9)));
     }
-    return { h: tl('Im Bild', 'In view'), items: [...new Set(out.sort((a, b) => b.s - a.s).map(x => x.n))].slice(0, 5) };
+    return out.sort((a, b) => b.prio - a.prio).slice(0, 8);
   }
-  // Planet: sichtbare Monde (nicht hinter dem Planeten), im Mond-Modus auch der Planet
-  orMore(o, moon, planetName) {
-    const sys = o.sys, cam = o.view.camera, cp = cam.position, out = [];
-    if (moon && inView(cam, TMP.set(0, 0, 0))) out.push({ n: planetName, r: Infinity });
+  // Planet: der Planet selbst (Punkt am Rand der Kugel) und die sichtbaren Monde
+  orTags(o, moon, id) {
+    const sys = o.sys, view = o.view, cam = view.camera, cp = cam.position, el = view.renderer.domElement, out = [];
+    const planetName = this.env.bodyName(id), km = x => Math.round(x).toLocaleString(LOC) + ' km';
+    const rim = () => {
+      const r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      return toScreen(cam, el, TMP2.copy(r).multiplyScalar(-0.55).addScaledVector(u, 0.45));
+    };
+    const pl = { key: 'planet', h: id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon') : 'Planet', t: planetName, s: sys.def && sys.def.r ? tl(`Durchmesser ${km(sys.def.r * 2)}`, `${km(sys.def.r * 2)} across`) : '', pos: moon ? () => toScreen(cam, el, TMP2.set(0, 0, 0)) : rim };
+    if (!moon) out.push(pl);
     for (const m of sys.moonList || []) {
-      if (moon && m.name === moon.name) continue;
-      if (!inView(cam, m.p) || behindSphere(cp, m.p, 1)) continue;
-      out.push({ n: moonName(m.name), r: m.r });
+      const isMain = moon && m.name === moon.name;
+      if (!isMain && (!inView(cam, m.p, 0.8) || behindSphere(cp, m.p, 1))) continue;
+      const dist = m.v ? Math.hypot(...m.v) : 0;
+      out.push({ key: 'm:' + m.name, r: isMain ? 1e9 : m.r, h: tl(`Mond des ${planetName}`, `Moon of ${planetName}`), t: moonName(m.name),
+        s: [m.r > 5 ? tl(`Durchmesser ${km(m.r * 2)}`, `${km(m.r * 2)} across`) : '', dist ? tl(`${km(dist)} vom ${planetName}`, `${km(dist)} from ${planetName}`) : ''].filter(Boolean).join(' · '),
+        pos: () => { const q = sys.moonList.find(x => x.name === m.name); return q && !behindSphere(cam.position, q.p, 1) ? toScreen(cam, el, q.p) : null; } });
     }
-    out.sort((a, b) => b.r - a.r);
-    const items = out.slice(0, 5).map(x => x.n);
-    // im Mond-Modus ohne Nachbarn: Daten zum Mond
-    if (moon && !items.length) {
-      const m = (sys.moonList || []).find(x => x.name === moon.name);
-      const km = m && m.v ? Math.hypot(...m.v) : 0;
-      return { h: moonName(moon.name), items: [`${tl('Durchmesser', 'Diameter')} ${Math.round(moon.r * 2).toLocaleString(LOC)} km`, km && tl(`Abstand zum ${planetName} ${Math.round(km).toLocaleString(LOC)} km`, `Distance from ${planetName} ${Math.round(km).toLocaleString(LOC)} km`)] };
-    }
-    if (out.length > 6) items.push(tl(`und ${out.length - 5} weitere Monde`, `and ${out.length - 5} more moons`));
-    else if (out.length === 6) items.push(out[5].n);
-    return { h: tl('Im Bild', 'In view'), items };
+    if (moon) out.push(pl);
+    return out.sort((a, b) => (b.r || 0) - (a.r || 0));
   }
-  // Sonnensystem: Planeten, Zwergplaneten und nahe Monde im Bildausschnitt
-  solMore(v) {
-    const cam = v.camera, cp = cam.position, O = v.origin || [0, 0, 0], out = [];
+  // Sonnensystem: Planeten und Zwergplaneten im Bildausschnitt mit ihrem Abstand zur Sonne
+  solTags(v) {
+    const cam = v.camera, el = v.renderer.domElement, O = v.origin || [0, 0, 0], out = [];
     for (const q of v.objs) {
-      if (q.id === v.focusId) continue;
-      const ok = q.kind === 'planet' || q.kind === 'dwarf' || q.kind === 'sun' || (q.kind === 'minor' && q.cat === 'dwarf') || q.kind === 'moon';
+      const ok = q.kind === 'planet' || q.kind === 'dwarf' || (q.kind === 'minor' && q.cat === 'dwarf');
       if (!ok) continue;
-      const P = TMP.set(q.pos[0] - O[0], q.pos[1] - O[1], q.pos[2] - O[2]);
-      if (q.kind === 'moon' && P.distanceTo(cp) > 0.03) continue;
-      if (!inView(cam, P)) continue;
-      out.push(q);
+      const P = new THREE.Vector3(q.pos[0] - O[0], q.pos[1] - O[1], q.pos[2] - O[2]);
+      if (!inView(cam, P, 0.8)) continue;
+      const au = Math.hypot(...q.pos);
+      out.push({ key: q.id, prio: q.prio || 0, h: q.kind === 'planet' ? 'Planet' : tl('Zwergplanet', 'Dwarf planet'), t: q.name,
+        s: tl(`${de(au, au < 10 ? 2 : 1)} AE von der Sonne · Licht braucht ${lightTime(au * AU)}`, `${de(au, au < 10 ? 2 : 1)} AU from the Sun · light takes ${lightTime(au * AU)}`),
+        pos: () => { const O2 = v.origin || [0, 0, 0]; return toScreen(cam, el, TMP2.set(q.pos[0] - O2[0], q.pos[1] - O2[1], q.pos[2] - O2[2])); } });
     }
-    return { h: tl('Im Bild', 'In view'), items: out.sort((a, b) => (b.prio || 0) - (a.prio || 0)).slice(0, 6).map(q => q.name) };
+    return out.sort((a, b) => b.prio - a.prio);
   }
   // Himmel: Mond und Planeten über dem Horizont, dazu die hellsten Sterne im Bild
-  skyMore(state) {
-    if (!this.env.skyProj) return null;
-    const loc = this.env.loc(), f = new Frame(state.time, loc.lat, loc.lon), out = [];
-    for (const b of f.bodies()) if (b.id !== 'Sun' && b.alt > 0 && this.env.skyProj(b.v)) out.push(b.de);
+  skyTags(state) {
+    if (!this.env.skyXY) return null;
+    const loc = this.env.loc(), out = [];
+    const f = new Frame(state.time, loc.lat, loc.lon);
+    for (const b of f.bodies()) {
+      if (b.id === 'Sun' || b.alt <= 0) continue;
+      const id = b.id;
+      out.push({ key: id, m: b.mag ?? 0, h: id === 'Moon' ? tl('Mond', 'Moon') : 'Planet', t: b.de,
+        s: id === 'Moon' ? tl('384 000 km entfernt', '384,000 km away') : tl('sieht aus wie ein Stern, leuchtet aber im Sonnenlicht', 'looks like a star but shines by reflected sunlight'),
+        pos: () => { const g = new Frame(state.time, loc.lat, loc.lon).bodies().find(x => x.id === id); return g && g.alt > 0 ? this.env.skyXY(g.v) : null; } });
+    }
     const cat = this.env.catalog && this.env.catalog();
     if (cat && cat.stars) {
-      const st = [];
       for (const x of cat.stars) {
-        if (x[2] > 1.6 || !x[4]) continue;
-        const v = f.eqjToEnu(raDecToVec(x[0], x[1])); if (v[2] <= 0.02) continue;
-        if (this.env.skyProj(v)) st.push(x);
+        if (x[2] > 1.6 || !(x[4] || x[7])) continue;
+        out.push({ key: 's:' + (x[7] || x[4]), m: x[2], h: tl('Stern', 'Star'), t: EN ? (x[7] || x[4]) : x[4],
+          s: x[2] < 1 ? tl('einer der hellsten Sterne am Himmel', 'one of the brightest stars in the sky') : tl('ein heller Stern', 'a bright star'),
+          pos: () => { const g = new Frame(state.time, loc.lat, loc.lon), e = g.eqjToEnu(raDecToVec(x[0], x[1])); return e[2] > 0.05 ? this.env.skyXY(e) : null; } });
       }
-      st.sort((a, b) => a[2] - b[2]).slice(0, Math.max(0, 6 - out.length)).forEach(x => out.push(x[4]));
     }
-    return { h: tl('Im Bild', 'In view'), items: out };
+    return out.sort((a, b) => a.m - b.m);
   }
 }
 
 // Katalog-Kürzel wie „dw1120p1337“ nicht anzeigen
 const CODE_NAME = /^dw\d|^[a-z]*\d{3,}[pm+-]\d{2,}/i;
 const COS_KINDS = new Set(['gal', 'group', 'cluster', 'scl', 'arm', 'mw', 'sun', 'bh', 'gc']);
-const TMP = new THREE.Vector3(), VS = new THREE.Vector3();
+const TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3(), VS = new THREE.Vector3();
+// Art der Objekte im Kosmos für die Hinweise
+const KIND = { gal: ['Galaxie', 'Galaxy'], group: ['Galaxiengruppe', 'Galaxy group'], cluster: ['Galaxienhaufen', 'Galaxy cluster'], scl: ['Superhaufen', 'Supercluster'],
+  arm: ['Spiralarm', 'Spiral arm'], mw: ['Unsere Galaxie', 'Our galaxy'], sun: ['Unser Stern', 'Our star'], bh: ['Schwarzes Loch', 'Black hole'], gc: ['Kugelsternhaufen', 'Globular cluster'], exo: ['Exoplaneten', 'Exoplanets'] };
+// Weltpunkt → Bildschirm (CSS-Pixel), null hinter der Kamera
+function toScreen(cam, el, P) {
+  VS.copy(P).applyMatrix4(cam.matrixWorldInverse); if (VS.z >= 0) return null;
+  VS.applyMatrix4(cam.projectionMatrix);
+  const r = el.getBoundingClientRect();
+  return [r.left + (VS.x + 1) / 2 * r.width, r.top + (1 - VS.y) / 2 * r.height];
+}
 // liegt der Punkt im Bildausschnitt (mit etwas Rand) und vor der Kamera?
 function inView(cam, P, m = 0.88) {
   VS.copy(P).applyMatrix4(cam.matrixWorldInverse); if (VS.z >= 0) return false;

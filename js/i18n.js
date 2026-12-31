@@ -78,6 +78,7 @@ const HTML_EN = {
   'Himmelsdurchmusterung': 'Sky survey',
   'Ich-Perspektive': 'First person', 'Standort im Scan setzen': 'Set location in scan', 'Zur Himmelskarte': 'To sky map',
   'Berühren oder Taste drücken beendet die Reise': 'Touch or press a key to end the journey',
+  'Reise wird vorbereitet': 'Preparing the journey',
   'Sprache · Language': 'Language · Sprache', 'Automatisch (Gerätesprache)': 'Automatic (device language)',
 };
 export function translateDom(root = document.body) {

@@ -4,6 +4,7 @@
 Lädt je Bild die Originaldatei (~orig) von images.nasa.gov, wandelt nach sRGB und verkleinert nur so weit,
 dass das Bild höchstens das Doppelte von 1920 × 1080 abdeckt (genug Reserve für langsames Hineinzoomen).
 Aufgenommen werden nur Bilder, die 1920 × 1080 mindestens 1,5-fach abdecken.
+Danach: python3 tools/parallax.py (Ebenen für die räumliche Darstellung).
 Aufruf: python3 tools/photos.py
 """
 import io, os, urllib.request
