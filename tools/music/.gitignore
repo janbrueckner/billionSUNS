@@ -1,4 +1,7 @@
 __pycache__/
 mac/aurender
 mac/zust/
+mac/zust_si/
 mac/wav/
+mac/*.m4a
+out/
