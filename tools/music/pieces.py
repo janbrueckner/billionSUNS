@@ -35,9 +35,11 @@ piece(
     ),
     form=[
         dict(role='intro', prog='I', reps=2, e=(.1, .2)),
-        dict(role='a', prog='A', theme='E', lead=[('vla_l', -12), ('vc_l', -12)], e=(.25, .35)),
-        dict(role='a', prog='A', theme='E', lead=[('vln1_l', 0), ('vla_l', -12)], e=(.42, .55)),
-        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 0), ('vc_l', -12)], e=(.55, .66)),
+        # Rückmeldung: ab dem Absturz (1:32) „hochwertig, unbedingt erhalten“ – davor zu billig (tiefe Melodie in
+        # Bratschen/Celli). Deshalb führen jetzt auch vorn hohe Violinen über Harfe, wie im Absturz.
+        dict(role='a', prog='A', theme='E', lead=[('vln1_l', 0)], e=(.25, .35), harp=True),
+        dict(role='a', prog='A', theme='E', lead=[('vln1_l', 12), ('vln2_l', 0)], e=(.4, .52), harp=True),
+        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 12), ('vla_l', 0)], e=(.52, .64)),
         dict(role='drop', prog='D', theme='D', lead=[('vln1_l', 12), ('fl_l', 12)], e=(.3, .34), harp=True),
         dict(role='pre', prog='P', e=(.36, .74)),
         dict(role='release', prog='R', theme=('E', 2), lead=[('vln1_l', 12), ('vla_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.86, .93)),
