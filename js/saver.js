@@ -304,6 +304,8 @@ export class Saver {
   stop() {
     if (!this.active) return;
     this.active = false; this.token++;
+    if (this.gls) { for (const [r, g] of this.gls) if (g.k !== 1) r.setPixelRatio(g.base); this.gls = null; this.gl = null; }
+    this.lastF = 0;
     removeEventListener('keydown', this.onKey, true);
     this.el.removeEventListener('pointermove', this.onMove);
     this.el.removeEventListener('pointerdown', this.onDown, true);
@@ -352,8 +354,10 @@ export class Saver {
       if (tok !== this.token) return;
       if (!ok) { shot = await this.nextShot(tok, shot.type); continue; }
       this.cur = shot; shot.t0 = performance.now(); this.frame();
-      // Bild erst nach zwei gezeichneten Bildern aufblenden
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      // Erst aufblenden, wenn die Einstellung flüssig läuft: Shader übersetzen und Texturen hochladen geschieht noch im
+      // Schwarzen (sonst steht das Bild beim Aufblenden bis zu 1,5 s still). Die Uhr der Einstellung startet danach neu.
+      await this.settle(tok); if (tok !== this.token) return;
+      shot.t0 = performance.now(); this.frame();
       this.loadEl.classList.remove('on');
       this.fade(false); this.showCap(shot, first); first = false; this.tagReset();
       const nextP = this.nextShot(tok, shot.type);
@@ -396,7 +400,39 @@ export class Saver {
     }
     return null;
   }
+  // Wartet, bis drei Bilder hintereinander unter 30 ms kamen (höchstens 2,5 s)
+  settle(tok) {
+    return new Promise(res => {
+      const t0 = performance.now(); let last = t0, ok = 0;
+      const f = t => {
+        if (tok !== this.token) return res();
+        ok = t - last < 30 ? ok + 1 : 0; last = t;
+        if (ok >= 3 || t - t0 > 2500) res(); else requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+  }
+  // Auflösung der aktiven 3D-Ansicht an die Grafikleistung anpassen: lieber etwas weicher als ruckelnd
+  useGL(r) {
+    if (!r) return;
+    if (!this.gls) this.gls = new Map();
+    if (!this.gls.has(r)) this.gls.set(r, { base: r.getPixelRatio(), k: 1 });
+    this.gl = r; this.glAcc = 0; this.glN = 0; this.glT = performance.now() + 1500;
+  }
+  adapt(dt) {
+    const r = this.gl, g = r && this.gls.get(r); if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return;
+    if (dt > 250) return;   // Hänger (z. B. Tab im Hintergrund) nicht mitzählen
+    this.glAcc += dt; this.glN++;
+    const t = performance.now(); if (t < this.glT || this.glN < 30) return;
+    const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 1500;
+    const min = Math.min(g.base, Math.max(0.6, g.base * 0.5));
+    let k = g.k;
+    if (avg > 21 && g.base * k > min + 1e-3) k = Math.max(min / g.base, k * 0.82);
+    else if (avg < 17.5 && k < 1) k = Math.min(1, k * 1.08);
+    if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); }
+  }
   frame() {
+    const now = performance.now(); if (this.lastF) this.adapt(now - this.lastF); this.lastF = now;
     const s = this.cur; if (!s || !s.tick) return;
     const el = (performance.now() - s.t0) / 1000;
     try { s.tick(clamp01(el / s.dur), el); } catch (e) { if (!this.tickErr) { this.tickErr = true; console.error(e); } }
@@ -508,7 +544,7 @@ export class Saver {
     const sh = {
       type: 'cosmos', dur, kicker: D.k, title: D.t || '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.byId.has(D.id)) return false;
+        v = await this.env.cosmos(); if (!v || !v.byId.has(D.id)) return false; this.useGL(v.renderer);
         o = v.byId.get(D.id); if (!D.t) sh.title = o.name;
         v.focus(D.id, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
         const base = v.fitDist(o.view);
@@ -529,7 +565,7 @@ export class Saver {
     const sh = {
       type: 'galaxy', dur, kicker: '', title: '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.models || !v.models.length) return false;
+        v = await this.env.cosmos(); if (!v || !v.models || !v.models.length) return false; this.useGL(v.renderer);
         if (!this.bags.galaxy) this.bags.galaxy = new Bag(v.models.map(m => m.id));
         o = v.byId.get(this.bags.galaxy.next()); if (!o || !o.model) return false;
         sh.title = o.name; sh.kicker = o.id === 'lmc' || o.id === 'smc' ? tl('Begleitgalaxie der Milchstraße', 'Satellite galaxy of the Milky Way') : tl('Galaxie · 3D-Modell', 'Galaxy · 3D model');
@@ -556,7 +592,7 @@ export class Saver {
     const sh = {
       type: 'cosmosTrip', dur, kicker: tl('Reise durch die Größenordnungen', 'Journey through the scales'), title: '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.byId.has(a) || !v.byId.has(b)) return false;
+        v = await this.env.cosmos(); if (!v || !v.byId.has(a) || !v.byId.has(b)) return false; this.useGL(v.renderer);
         A = v.byId.get(a); B = v.byId.get(b);
         sh.title = `${A.name} → ${B.name}`; this.title(sh.title);
         v.focus(a, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
@@ -608,7 +644,7 @@ export class Saver {
       type: 'planet', dur, kicker: '', title: '',
       enter: async () => {
         o = await this.env.orrery(id); if (!o) return false;
-        const sys = o.sys, view = o.view;
+        const sys = o.sys, view = o.view; this.useGL(view.renderer);
         t0 = this.env.now().getTime();
         o.prep(new Date(t0));
         view.fly = null; view.follow = null; view.controls.minDistance = 1e-4; view.userMoved = true;
@@ -668,7 +704,7 @@ export class Saver {
     const sh = {
       type: 'solar', dur, kicker: tl('Sonnensystem', 'Solar System'), title: '',
       enter: async () => {
-        v = await this.env.solar(); if (!v) return false;
+        v = await this.env.solar(); if (!v) return false; this.useGL(v.renderer);
         t0 = this.env.now().getTime(); v.setTime(new Date(t0));
         v.controls.minDistance = 1e-9; v.overview = kind !== 'earthMoon';
         if (kind === 'inner') {

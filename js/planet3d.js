@@ -176,6 +176,11 @@ export class SystemScene {
   // (breite Linien, da WebGL-Linien auf Retina-Displays nur 1 Gerätepixel dünn wären)
   buildOrbits() {
     const g = this.orbitGroup;
+    // Bahnen ändern sich innerhalb eines Tages kaum: nur bei neuer Auswahl oder nach mehr als einem Tag Simulationszeit neu
+    // berechnen (sonst rechnet z. B. Jupiter in jedem Bild 800 Mondpositionen und übersetzt den Linien-Shader neu)
+    const key = this.showOrbits && this.moonList ? this.moonList.map(m => m.name).join('|') + '#' + this.focus : '';
+    if (key && key === this._orbKey && this.time && Math.abs(this.time.tt - this._orbT) < 1) return;
+    this._orbKey = key; this._orbT = this.time ? this.time.tt : 0;
     g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); g.clear();
     this.orbitExt = null;
     if (!this.showOrbits || !this.moonList) return;
