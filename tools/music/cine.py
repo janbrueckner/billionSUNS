@@ -354,6 +354,25 @@ def make_ir(rt, pre=.02, dark=1.0, seed=7):
 
 
 # ---------------- Mischpult ----------------
+def eq(x, kind, f, db, q=.7):
+    """RBJ-Biquad: Kuhschwanz oben/unten oder Glocke."""
+    A, w = 10 ** (db / 40), 2 * np.pi * f / SR
+    cs, sn = np.cos(w), np.sin(w)
+    al = sn / (2 * q)
+    if kind == 'peak':
+        b = [1 + al * A, -2 * cs, 1 - al * A]
+        a = [1 + al / A, -2 * cs, 1 - al / A]
+    else:
+        s2 = 2 * np.sqrt(A) * al
+        if kind == 'shelf_hi':
+            b = [A * ((A + 1) + (A - 1) * cs + s2), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - s2)]
+            a = [(A + 1) - (A - 1) * cs + s2, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - s2]
+        else:
+            b = [A * ((A + 1) - (A - 1) * cs + s2), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - s2)]
+            a = [(A + 1) + (A - 1) * cs + s2, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - s2]
+    return lfilter(np.array(b) / a[0], np.array(a) / a[0], x, axis=0).astype(np.float32)
+
+
 def loud(x):
     A, w = 10 ** (4 / 40), 2 * np.pi * 1681 / SR
     cs, al = np.cos(w), np.sin(w) / 2 * np.sqrt(2)
@@ -371,9 +390,11 @@ def loud(x):
 
 
 class Mix:
-    def __init__(self, dur):
+    def __init__(self, dur, warm=False):
         self.n = S(dur)
         self.st, self.cfg = {}, {}
+        self.duck = []
+        self.warm = warm   # warme, dunkle Abmischung (ab v1.24): mehr Fülle 60–500 Hz, weniger Schärfe 2–5 kHz
 
     def stem(self, name, level, pan=0., width=1., hall=.2, space=0., lo=None, hi=None, echo=None):
         self.cfg[name] = dict(level=level, pan=pan, width=width, hall=hall, space=space, lo=lo, hi=hi, echo=echo)
@@ -405,7 +426,7 @@ class Mix:
             lv = loud(x)
             info[name] = round(lv, 1)
             x = x * np.float32(10 ** ((c['level'] - 23 - lv) / 20))
-            c['width'] = min(c['width'], 1.12)
+            c['width'] = min(c['width'], 1.4 if self.warm else 1.12)
             if c['width'] != 1:
                 m, s = (x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2 * c['width']
                 x = np.stack([m + s, m - s], 1)
@@ -422,10 +443,19 @@ class Mix:
         for send, ir, g in ((hall, make_ir(2.6, .025, .85, 3), .8), (space, make_ir(7.5, .045, 1.1, 5), .75)):
             if np.abs(send).max() > 0:
                 w = np.stack([oaconvolve(hp(send, 120)[:, ch], ir[:, ch])[:self.n] for ch in (0, 1)], 1)
+                if self.duck:   # Atemzug: Hall kurz zurücknehmen, damit es wirklich still wird
+                    pts = [(0, 1)]
+                    for a, b in self.duck:
+                        pts += [(a - .6, 1), (a, .12), (b, .12), (b + .02, 1)]
+                    w = w * curve(len(w), pts)[:, None]
                 out += w.astype(np.float32) * g
         out = hp(out, 28)
         # Höhen etwas öffnen (Luft), Tiefbass zügeln
-        out = out + .33 * hp(out, 6000) - .2 * lp(out, 90)
+        if self.warm:
+            for kind, f, db, q in (('shelf_hi', 2400, -6.5, .7), ('peak', 320, 3.0, .8), ('peak', 4200, -2.5, 1.0), ('shelf_lo', 55, -4.0, .7)):
+                out = eq(out, kind, f, db, q)
+        else:
+            out = out + .33 * hp(out, 6000) - .2 * lp(out, 90)
         # sanfte Bus-Kompression (verbindet die Schichten)
         k = np.exp(-1 / (.5 * SR))   # Pegelmesser nur rückwärtsblickend (kein Vorab-Ducking), träge – kein Pumpen
         p = lfilter([1 - k], [1, -k], (out ** 2).mean(axis=1))
@@ -948,66 +978,164 @@ def sternwarte():
     return 'sternwarte', 'Sternwarte', m
 
 
-P9_LH = ['b2 f#3 d4', 'g2 d3 b3', 'd3 a3 f#4', 'c#3 a3 e4', 'e2 b2 g3', 'd3 b3 f#4', 'c3 g3 e4', 'f#2 c#3 a#3']
-P9_PAD = [dict(vc='b2 f#3', vla='d4'), dict(vc='g2 d3', vla='b3'), dict(vc='d3 a3', vla='f#4'), dict(vc='c#3 a3', vla='e4'),
-          dict(vc='e2 b2', vla='g3'), dict(vc='d3 b3', vla='f#4'), dict(vc='c3 g3', vla='e4'), dict(vc='f#2 c#3', vla='a#3')]
-P9_BASS = ['b1', 'g1', 'd2', 'c#2', 'e2', 'd2', 'c2', 'f#1']
-P9_A = 'f#5:3 e5:1 | d5:4 | a4:2 d5:2 | e5:4 | g5:3 f#5:1 | f#5:2 d5:2 | e5:2 g5:2 | f#5:4'
-P9_B = 'b4:2 d5:2 | b4:4 | a4:3 f#4:1 | e4:4 | e4:2 g4:2 | f#4:2 b4:2 | c5:3 b4:1 | a#4:4'
+def stagger(chords, offs, bpc, w=None):
+    """Stimmführung mit versetzten Wechseln: jede Stimme wechselt zur neuen Harmonie um ihren eigenen Versatz
+    (in Schlägen) später – so entstehen Vorhalte und Überlappungen statt gleichzeitig umspringender Akkorde.
+    chords: Liste von Akkorden (je Stimme ein Ton, tief → hoch, 'r' = Pause); w: Stärke je Akkord.
+    → Liste von Notentexten je Stimme."""
+    nv = len(chords[0].split())
+    out = []
+    for v in range(nv):
+        ev = []   # (Startschlag, Ton, Stärke)
+        for i, c in enumerate(chords):
+            k = c.split()[v]
+            st = 0 if i == 0 else i * bpc + offs[v]
+            if ev and ev[-1][1] == k:
+                continue
+            ev.append((st, k, (w[i] if w else 1)))
+        end = len(chords) * bpc + offs[v] * 0
+        toks = []
+        for j, (st, k, g) in enumerate(ev):
+            d = (ev[j + 1][0] if j + 1 < len(ev) else end) - st
+            toks.append(f'{k}:{d:g}' if k == 'r' else f'{k}:{d:g}:{g:.2f}')
+        out.append(' '.join(toks))
+    return out
+
+
+# Weißer Zwerg (ab v1.24): fünf gehaltene Stimmen, versetzt geführt. Langer Bogen in h-Moll, dann zieht sich die Tiefe
+# zurück, die Harmonie hellt sich auf, ein Atemzug Stille – und die Befreiung nach D-Dur mit vollem Fundament.
+P9_A = ['b1 b2 d4 f#4 b4', 'g1 g2 d4 f#4 b4', 'd2 a2 d4 f#4 a4', 'a1 a2 d4 e4 a4',
+        'a1 a2 c#4 e4 a4', 'e2 g2 b3 f#4 g4', 'd2 f#2 b3 d4 f#4', 'g1 g2 b3 d4 g4', 'f#1 f#2 b3 c#4 f#4', 'f#1 f#2 a#3 c#4 f#4']
+P9_B = ['b1 b2 f#4 b4 d5', 'g1 b2 g4 b4 d5', 'e2 b2 g4 b4 e5', 'c2 g2 e4 g4 e5',
+        'g1 d3 d4 g4 d5', 'd2 a2 f#4 a4 d5', 'e2 b2 e4 g4 b4', 'f#1 a#2 c#4 f#4 c#5']
+P9_PRE = ['r b3 e4 g4 b4', 'r b3 e4 g#4 b4', 'r b3 d4 g4 b4', 'r d4 e4 g#4 b4', 'r a3 d4 e4 a4', 'r a3 c#4 e4 a4']
+P9_REL = ['d2 a2 f#4 a4 d5', 'c#2 a2 e4 a4 c#5', 'b1 b2 d4 f#4 b4', 'g1 b2 d4 g4 b4',
+          'f#1 a2 d4 a4 d5', 'e2 b2 e4 g4 b4', 'g1 d3 d4 g4 b4', 'a1 c#3 e4 a4 c#5']
+P9_CELLO = 'r:3 f#4:2 e4:1 | d4:3 | e4:2 f#4:1 | c#4:3 | e4:3 | d4:2 b3:1 | d4:2 c#4:1 | b3:3 | c#4:3 | c#4:3'
+P9_TOP = 'r:3 d5:2 c#5:1 | b4:3 | g4:2 a4:1 | e5:3 | d5:2 c#5:1 | d5:2 b4:1 | b4:3 | a#4:3'
+P9_MEL = 'f#5:3 | e5:2 c#5:1 | d5:3 | b4:2 d5:1 | a5:3 | g5:2 e5:1 | d5:2 e5:1 | c#5:3'
 
 
 def zwerg():
-    """h-Moll, langsam: Klavier mit Pedal, Solo-Cello, Chor, Hörner; ferne Pauken."""
-    spb, bar = 60 / 50, 4 * 60 / 50
-    cyc = 8 * bar
-    t0 = 8
-    T = t0 + 4 * cyc + 24
-    m = Mix(T + 12)
-    rng = np.random.default_rng(9)
-    m.stem('drone', -13, width=1.4, hall=.1, space=.45)
-    m.stem('low', -16, space=.15, lo=170)
-    m.stem('arp', -9, width=1.3, hall=.25, space=.55, lo=5000, echo=(1.5 * spb, .42, .3))
-    m.stem('lead', -1, hall=.3, space=.45)
-    m.stem('hp', -8, pan=-.3, hall=.3, space=.5)
-    m.stem('str', -6, width=1.3, hall=.3, space=.4)
-    m.stem('choir', -9, width=1.5, hall=.2, space=.55)
-    m.stem('solo', -1, pan=.1, hall=.35, space=.4)
-    m.stem('brass', -8, pan=-.15, hall=.35, space=.45)
-    m.stem('pulse', -13, hall=.3, space=.35, lo=600)
-    m.stem('fx', -12, width=1.5, hall=.2, space=.55)
-    m.add('drone', 0, drone('b1 f#2', T, [(0, 150), (t0 + cyc, 280), (t0 + 2.5 * cyc, 1100), (t0 + 3.3 * cyc, 400), (T, 140)], 9,
-                            amp=[(0, 0), (10, 1), (T - 10, 1), (T, 0)]))
-    m.add('fx', 0, gong('p', -8), .8)
-    LH = [[0, 0, 4], [1, 1, 3, .8], [2, 2, 2, .8], [3, 1, 1, .6]]
-    for L in range(4):
-        t = t0 + L * cyc
-        for k, c in enumerate(P9_LH):
-            syn_arp(m, 'arp', t + k * bar, c, LH if L in (1, 2) else LH[:3], spb, vel=.36, bright=.55, rng=rng, dur=4.5)
-            if L >= 1:
-                m.add('low', t + k * bar - .3, sub(P9_BASS[k], bar + .6, [(0, 0), (.3, .6), (bar + .3, .6), (bar + .6, 0)]))
-        if True:
-            pads(m, 'str', P9_PAD, t, bar, dyn=[.18, .24, .36, .26][L], over=3, seed=70 + L * 9,
-                 ch=[v['vla'] for v in P9_PAD] if L >= 2 else None, ch_dyn=.3)
-        if L == 1:
-            ens(m, 'lead', P9_A, t, spb, dyn=.38)
-            for k in range(4):
-                m.add('pulse', t + k * 2 * bar, timp_hit('b1', .3))
-        if L == 2:
-            m.lines('solo', line('vcs', P9_A, t, spb, dyn=.52, vib=6, tr=-12, glide=.1))
-            for k in range(8):
-                m.add('pulse', t + k * bar, timp_hit('b1', .34 if k % 2 == 0 else .26))
-            m.add('fx', t + cyc - 12, swell_cymbal(12, 7))
-            m.add('pulse', t + cyc - 9, timp_roll(2, 9, -3), 1.1)
-        if L == 3:
-            m.add('fx', t, gong('f', -6), .5)
-            for k, v in enumerate(['d4 f#4', 'b3 d4', 'a3 d4', 'a3 c#4', 'g3 b3', 'f#3 b3', 'e3 g3', 'f#3 a#3']):
-                m.add('brass', t + k * bar - 1.5, pad(dict(hn=v), bar + 3, .38, 80 + k, fade=2))
-            m.lines('lead', line('ch', P9_B, t, spb, dyn=.48, vib=0, glide=.09, swell=.25, attack=.45))
-    te = t0 + 4 * cyc
-    harp_roll(m, 'hp', te, 'b1 f#2 d3 f#3 c#4 d4', .5, .3)
-    m.add('str', te - 2, pad(dict(vc='b2 f#3', vla='d4'), 22, .24, 98, fade=7))
-    m.add('choir', te - 1, pad(dict(ch='f#4 b4'), 20, .22, 97, fade=7))
+    """h-Moll → D-Dur. Keine Anschläge: fünf Streicherstimmen wechseln versetzt (Vorhalte), Chor und warme Synth-Flächen
+    darunter. Langer Aufbau, Rückzug der Tiefe, ein Atemzug Stille, dann die Befreiung mit vollem Fundament und
+    weichem Achtelpuls; zum Schluss klingt es offen in D-Dur aus."""
+    spb, bpc = 1.0, 3
+    offs = [0, .5, 1, 1.5, 2.25]
+    parts = ['cb', 'vc', 'vla', 'vln2', 'vln1']
+    t1 = 10                              # A1: Stimmen kommen nacheinander dazu
+    t2 = t1 + 10 * bpc                   # A2: alle Stimmen, Chor
+    t3 = t2 + 10 * bpc                   # A3: Solo-Cello über den Stimmen
+    t4 = t3 + 10 * bpc                   # B: höher, Puls beginnt leise
+    t5 = t4 + 8 * bpc                    # Rückzug: ohne Bass, Harmonie hellt sich auf, steigt an
+    tb = t5 + len(P9_PRE) * 4            # Atemzug
+    tr = tb + 1.4                        # Befreiung (D-Dur), zwei Durchgänge
+    tc = tr + 2 * 8 * bpc                # Nachklang: dünner werdend
+    te = tc + 8 * bpc
+    T = te + 12
+    m = Mix(T + 10, warm=True)
+    m.stem('str', -4, width=1.35, hall=.35, space=.5)
+    m.stem('bass', -8, hall=.2, space=.25, lo=900)
+    m.stem('choir', -9, width=1.4, hall=.25, space=.6)
+    m.stem('solo', -2, pan=.08, hall=.35, space=.45)
+    m.stem('drone', -16, width=1.4, hall=.1, space=.45)
+    m.stem('low', -16, space=.1, lo=150)
+    m.stem('pulse', -10, width=1.3, hall=.25, space=.4, lo=3000)
+    m.stem('brass', -7, pan=-.12, hall=.35, space=.5)
+    m.stem('air', -12, width=1.4, space=.6)
+    m.stem('fx', -13, width=1.4, hall=.2, space=.55)
+    m.add('drone', 0, drone('b1 f#2', tb, [(0, 140), (t2, 300), (t4, 500), (t5, 380), (tb, 900)], 9,
+                            amp=[(0, 0), (6, .8), (t5, 1), (t5 + 4, .3), (tb - .3, .5), (tb, 0)]))
+    m.add('drone', tr, drone('d2 a2', T - tr, [(0, 1400), (tc - tr, 900), (T - tr, 200)], 19,
+                             amp=[(0, 1), (tc - tr, 1), (T - tr, 0)]))
+    m.add('fx', 0, sample('vsco', VS + 'gongscrape_mf.wav', -9, stretch=2.2, seed=3), .6)
+    m.add('air', 1, glass('f#5', 24, 1))
+
+    def voices(chords, t0, wts, enter=None, gain=1.0, dyn=.42, ps=parts, of=offs, b=bpc, rel=2.0):
+        txt = stagger(chords, of, b, wts)
+        for v, part in enumerate(ps):
+            e = (enter or [0] * 5)[v]
+            if e is None or part is None or txt[v].startswith('r:') and len(txt[v].split()) == 1:
+                continue
+            tt = from_beat(txt[v], e) if e else txt[v]
+            stem = 'bass' if part == 'cb' else 'str'
+            m.lines(stem, line(part, tt, t0, spb, dyn=dyn, vib=0, glide=.12, attack=.9, rel=rel, swell=.25), gain)
+
+    def lows(chords, t0, lvl, b=bpc, choir=None):
+        for i, c in enumerate(chords):
+            ks = c.split()
+            m.add('low', t0 + i * b - .5, sub(ks[0], b + 1, [(0, 0), (.5, lvl), (b + .5, lvl), (b + 1, 0)]))
+            if choir:
+                m.add('choir', t0 + i * b - 1.5, pad(dict(ch=f'{ks[2]} {ks[3]}'), b + 3, choir, 200 + i + int(t0), fade=1.6))
+
+    def pulse(chords, t0, lvl, b=bpc, horns=False):
+        for i, c in enumerate(chords):
+            ks = c.split()
+            # Achtelpuls: gehaltener Streicherakkord, im Achtel weich an- und abschwellend (keine harten Einsätze)
+            y = pad(dict(vla=ks[2], vln2=ks[3]), b + .4, .4, 400 + i + int(t0), fade=.2)
+            tt = np.arange(len(y)) / SR
+            ph = (tt % .5) / .5
+            env = np.where(ph < .14, np.sin(np.pi / 2 * ph / .14), np.exp(-(ph - .14) * 4.5)) ** 1.5
+            m.add('pulse', t0 + i * b, y * (env * lvl)[:, None].astype(np.float32))
+            yb = drone(ks[1], b + .2, [(0, 500 + 400 * lvl), (b, 500 + 400 * lvl)], 500 + i, voices=2, detune=6)
+            m.add('pulse', t0 + i * b, yb * (env[:len(yb)] * .7 * lvl)[:, None].astype(np.float32))
+            if horns:
+                m.add('brass', t0 + i * b - 1, pad(dict(hn=f'{ks[1]} {ks[2]}' if key_num(ks[1]) > 45 else ks[2]), b + 2.5, .5, 500 + i, fade=1.2))
+
+    # A1–A3: h-Moll, wachsend
+    voices(P9_A, t1, [.6 + .03 * i for i in range(10)], enter=[0, 3, 6, 9, 12], dyn=.36)
+    lows(P9_A, t1, .45)
+    voices(P9_A, t2, [.72 + .025 * i for i in range(10)], dyn=.42)
+    lows(P9_A, t2, .6, choir=.32)
+    voices(P9_A, t3, [.7] * 10, dyn=.38, gain=.8)
+    lows(P9_A, t3, .6)
+    m.lines('solo', line('vcs', P9_CELLO, t3, spb, dyn=.5, vib=5, glide=.12, attack=.4))
+    m.add('fx', t4 - 9, swell_cymbal(9, 4), .8)
+    # B: höher, leiser Puls
+    voices(P9_B, t4, [.75 + .03 * i for i in range(8)], dyn=.46)
+    lows(P9_B, t4, .7, choir=.36)
+    pulse(P9_B, t4, .4)
+    m.lines('choir', line('ch', P9_TOP, t4, spb, dyn=.45, vib=0, glide=.1, swell=.25, attack=.6), .8)
+    # Rückzug: kein Bass, hell werdend (E-Dur-Farbe), Crescendo – dann abreißen, Atemzug
+    voices(P9_PRE, t5, [.4 + .1 * i for i in range(6)], dyn=.38, b=4, of=[0, 0, .75, 1.5, 2.25], rel=.5)
+    for i, c in enumerate(P9_PRE):
+        ks = c.split()
+        g = .5 + .1 * i
+        m.add('choir', t5 + i * 4 - 1.5, pad(dict(ch=f'{ks[2]} {ks[3]} {ks[4]}'), 4 + 1.5 if i < 5 else 4 + .9, .26 + .04 * i, 600 + i, fade=1.0 if i < 5 else .5), g * .7)
+    m.add('fx', tb - 12, swell_cymbal(12, 8), .9)
+    m.duck.append((tb - .1, tr - .05))
+    rg = reverse_gong(-2)
+    m.add('fx', tr - len(rg) / SR + .05, rg, .45)
+    # Befreiung: D-Dur, volles Fundament, Hörner, Chor, Achtelpuls; zweiter Durchgang mit Oberstimme
+    m.add('fx', tr, gong('f', -5), .7)
+    m.add('pulse', tr, timp_hit('d2', .7), 1.2)
+    for k in range(2):
+        t0 = tr + k * 8 * bpc
+        voices(P9_REL, t0, [1.0] * 8, dyn=.72)
+        lows(P9_REL, t0, 1.25, choir=.58)
+        pulse(P9_REL, t0, 1.2, horns=True)
+    m.lines('choir', line('ch', P9_MEL, tr + 8 * bpc, spb, dyn=.6, vib=0, glide=.1, swell=.25, attack=.5), 1.1)
+    m.lines('solo', line('vln1', P9_MEL, tr + 8 * bpc, spb, dyn=.5, vib=0, glide=.1, attack=.4), .6)
+    # Nachklang: dünner, ohne Puls, offen in D-Dur
+    voices(P9_REL, tc, [.75 - .05 * i for i in range(8)], dyn=.4)
+    lows(P9_REL, tc, .55)
+    m.add('str', te - 2, pad(dict(cb='d2', vc='a2 d3', vla='f#3 a3', vln2='e4', vln1='a4'), 16, .36, 990, fade=6))
+    m.add('choir', te - 2, pad(dict(ch='f#4 a4 e5'), 15, .3, 991, fade=6))
+    m.add('air', te - 1, glass('a5', 16, 9))
     return 'zwerg', 'Weißer Zwerg', m
+
+
+def from_beat(text, e):
+    """Notentext erst ab Schlag e erklingen lassen: davor Pause, der laufende Ton beginnt bei e."""
+    out, t = [f'r:{e:g}'], 0.0
+    for tok in text.split():
+        k, d, *w = tok.split(':')
+        d = float(d)
+        if t + d > e:
+            dd = t + d - max(t, e)
+            out.append(':'.join([k, f'{dd:g}'] + w))
+        t += d
+    return ' '.join(out)
 
 
 P10_LH = ['bb2 f3 d4', 'a2 f3 c4', 'g2 d3 bb3', 'eb3 bb3 g4', 'd3 bb3 f4', 'c3 g3 eb4', 'eb3 bb3 d4', 'f2 c3 a3']
