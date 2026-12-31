@@ -34,8 +34,9 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   **Galaxienhaufen**: alle 497 Röntgenhaufen des MCXC (Piffaretti et al. 2011) bis z = 0,08 mit Masse, Radius und Leuchtkraft;
   heißes Gas als β-Modell (Falschfarbe, abschaltbar); 2MRS-Mitglieder aus dem Rotverschiebungs- in den Ortsraum gesetzt (NFW-Tiefe);
   Virgo mit 1137 Mitgliedern des VCC (Binggeli et al. 1985), Fornax mit 564 Zwergen der Fornax Deep Survey (Venhola et al. 2018);
-  in den übrigen Haufen lichtschwache Mitglieder nach Lin et al. 2004 (Anzahl), Schechter-Funktion und Morphologie-Dichte-Beziehung
-  nachgebildet. Kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
+  in den übrigen Haufen lichtschwache Mitglieder bis M_K ≈ −18 (Handy ≈ −21) nach Lin et al. 2004 (Anzahl), Schechter-Funktion mit
+  steilerem Zwergen-Ende (Popesso et al. 2006) und Morphologie-Dichte-Beziehung nachgebildet; Intracluster-Licht als β-Modell
+  (Kern 0,1 r500, nachgebildet). Galaxien unter einem Pixel erscheinen als Punkt mit ihrem Gesamtlicht in ihrer Farbe. Kosmisches Netz aus dem 2MASS Redshift Survey (Huchra et al. 2012) im Rotverschiebungsraum (H0 = 70, Ωm = 0,3);
   Hintergrundstrahlung: Planck PR3. Daten erzeugen mit `tools/cosmos_lv.py`, `tools/cosmos_galx.py` und `tools/cosmos_lss.py`
   (Kataloge von VizieR: J/ApJS/199/26, J/AJ/145/101, VII/155, VII/233, J/A+A/534/A109, J/AJ/90/1681, J/A+A/620/A165).
 - **Sonnensystem – Gürtel und Heliosphäre**: rund 96.000 Kleinkörper mit echten Bahnelementen der NASA/JPL Small-Body Database

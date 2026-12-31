@@ -9,15 +9,25 @@ import * as THREE from 'three';
 
 const VS = `
 attribute vec3 iC, iU, iV; attribute vec4 iA, iB, iD, iE; attribute float iF;
-uniform float uKpx; uniform vec3 uGrp; uniform mat4 uInvVP;
-varying vec3 vW, vC, vU, vV; varying vec4 vA, vB, vD, vE; varying float vFade, vPx;
+uniform float uKpx; uniform vec3 uGrp, uVp; uniform vec2 uNear; uniform mat4 uInvVP;
+varying vec3 vW, vC, vU, vV, vPc; varying vec4 vA, vB, vD, vE; varying float vFade, vPx, vPt, vPs; varying vec2 vCs;
 void main(){
   float R = length(iU), dist = length(iC - cameraPosition), ext = iE.w * R;
   // iF = Überblendung + 2 × Gruppe (0 nahe Galaxien, 1 2MRS, 2 Haufenmitglieder); jede Gruppe hat eigene Deckkraft
-  float grp = floor(iF * 0.5 + 0.01), op = grp < 0.5 ? uGrp.x : grp < 1.5 ? uGrp.y : uGrp.z;
-  float pr = R / max(dist, 1e-9) * uKpx, fade = clamp((pr - 1.2) / 3.0, 0.0, 1.0) * (iF - 2.0 * grp) * op;
+  float grp = floor(iF * 0.5 + 0.01), op = grp < 0.5 ? uGrp.x : grp < 1.5 ? uGrp.y : uGrp.z, own = iF - 2.0 * grp;
+  float pr = R / max(dist, 1e-9) * uKpx, prv = pr * (iA.x < -4.5 ? 0.4 : 1.0), df = clamp(((grp > 0.5 ? prv : pr) - 1.2) / 3.0, 0.0, 1.0), fade = df * own * op;
   vC = iC; vU = iU; vV = iV; vA = iA; vB = iB; vD = iD; vE = iE; vFade = fade; vPx = 1.0 / max(pr, 1e-3);   // Pixel in Einheiten von R
-  if (fade < 0.003) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // Unter wenigen Pixeln: Punkt mit dem Licht der Galaxie (Fluss ∝ Fläche, leicht gestaucht), Farbe nach Sternentstehung
+  // (rote Sequenz der Elliptischen gelblich, Spiralen und Irreguläre bläulich). 2MRS-Galaxien übernehmen das erst in der Nähe
+  // von ihren Leuchtmarken (uNear), Haufenmitglieder haben keine eigenen Marken.
+  vPt = grp < 0.5 ? 0.0 : (1.0 - df) * own * op * iB.w * pow(min(1.0, prv / 1.5), 0.9) * (grp < 1.5 ? 1.0 - smoothstep(uNear.x, uNear.y, dist) : 1.0);
+  vPc = mix(vec3(1.0, 0.8, 0.56), vec3(0.64, 0.78, 1.0), clamp(iB.y / 1.1, 0.0, 1.0));
+  vPs = (0.65 + 0.3 * min(prv, 3.0)) * uVp.z;
+  vec4 cc = projectionMatrix * viewMatrix * vec4(iC, 1.0); vCs = (cc.xy / max(cc.w, 1e-9) * 0.5 + 0.5) * uVp.xy;
+  if (fade < 0.003) {
+    if (vPt < 0.003 || cc.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vFade = 0.0; gl_Position = cc; gl_Position.xy += position.xy * (3.2 * vPs) / uVp.xy * 2.0 * cc.w; return;
+  }
   if (dist < ext * 1.05) {
     // Kamera in der Galaxie: Vollbild-Rechteck, Strahlen aus der inversen Projektion
     gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -33,7 +43,8 @@ void main(){
 const FS = `
 precision highp float;
 uniform float uMaxN, uExpo;
-varying vec3 vW, vC, vU, vV; varying vec4 vA, vB, vD, vE; varying float vFade, vPx;
+varying vec3 vW, vC, vU, vV, vPc; varying vec4 vA, vB, vD, vE; varying float vFade, vPx, vPt, vPs; varying vec2 vCs;
+vec3 ptLight(){ if (vPt < 0.003) return vec3(0.0); vec2 q = (gl_FragCoord.xy - vCs) / vPs; return (1.0 - exp(-vPc * vPt * 2.1 * exp(-0.5 * dot(q, q)))); }
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
@@ -98,6 +109,7 @@ float bulge(vec3 o, vec3 d, float t1, float t2){
   return acc;
 }
 void main(){
+  if (vFade < 0.003) { gl_FragColor = vec4(ptLight(), 0.0); return; }
   float R = length(vU);
   vec3 eu = vU / R, ev = normalize(vV - eu * dot(vV, eu)), en = cross(eu, ev);
   vec3 O = (cameraPosition - vC) / R, D = normalize(vW - cameraPosition);
@@ -143,7 +155,7 @@ void main(){
   float bf = cr ? bulge(o, d, 0.0, tp) : bulge(o, d, 0.0, 1e4), bk = cr ? bulge(o, d, tp, 1e4) : 0.0;
   col = col * vB.w + C_BUL * lb * (bf + bk * T);
   col = pow(1.0 - exp(-col * uExpo), vec3(0.85));
-  gl_FragColor = vec4(col * vFade, (1.0 - T) * vFade);
+  gl_FragColor = vec4(col * vFade + ptLight(), (1.0 - T) * vFade);
 }`;
 
 export class GalaxyImpostors {
@@ -156,7 +168,7 @@ export class GalaxyImpostors {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); this.arr[k] = a; g.setAttribute(k, a);
     }
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uKpx: { value: 500 }, uGrp: { value: new THREE.Vector3(1, 1, 1) }, uInvVP: { value: new THREE.Matrix4() }, uMaxN: { value: small ? 16 : 40 }, uExpo: { value: 1.3 } },
+      uniforms: { uKpx: { value: 500 }, uGrp: { value: new THREE.Vector3(1, 1, 1) }, uVp: { value: new THREE.Vector3(1, 1, 1) }, uNear: { value: new THREE.Vector2(9000, 26000) }, uInvVP: { value: new THREE.Matrix4() }, uMaxN: { value: small ? 16 : 40 }, uExpo: { value: 1.3 } },
       vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -181,8 +193,9 @@ export class GalaxyImpostors {
     const a = this.arr.iF, v = Math.floor(a.array[i] * 0.5 + 0.005) * 2 + f; if (Math.abs(a.array[i] - v) < 1e-4) return;
     a.array[i] = v; const d = this.dirtyF || (this.dirtyF = [i, i]); d[0] = Math.min(d[0], i); d[1] = Math.max(d[1], i);
   }
-  update(cam, kPx, g0, g1, g2) {
-    const u = this.mat.uniforms; u.uKpx.value = kPx; u.uGrp.value.set(g0, g1, g2);
+  // vp: Zeichenfläche in Gerätepixeln und Pixelverhältnis
+  update(cam, kPx, g0, g1, g2, vp) {
+    const u = this.mat.uniforms; u.uKpx.value = kPx; u.uGrp.value.set(g0, g1, g2); if (vp) u.uVp.value.set(...vp);
     u.uInvVP.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
     this.mesh.visible = Math.max(g0, g1, g2) > 0.005;
     if (this.dirtyF) { const a = this.arr.iF, [i0, i1] = this.dirtyF; a.addUpdateRange(i0, i1 - i0 + 1); a.needsUpdate = true; this.dirtyF = null; }

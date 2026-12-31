@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.28.0';
+export const APP_VERSION = '1.28.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1198,10 +1198,10 @@ function renderCosInfo(o) {
   const wiki = o.wiki || (g && g.w) || (o.kind === 'gc' ? o.name : o.kind === 'arm' ? (o.id === 'arm:local' ? 'Orionarm' : 'Spiralarm') : o.kind === 'mw' ? 'Milchstraße' : o.kind === 'sun' ? 'Sonne' : o.kind === 'bh' ? 'Sagittarius A*' : o.kind === 'web' ? 'Filament (Kosmologie)' : g ? g.n : null);
   const dso = cosDso(o);
   const type = g ? galType(g) + (g.h === 'mw' ? ' · Begleiter der Milchstraße' : g.h === 'm_031' ? ' · Begleiter von Andromeda' : '') : COS_KIND[o.kind] || '';
-  const src = o.cl && o.cl.mcxc ? 'Haufen: Röntgenkatalog MCXC (Piffaretti et al. 2011): Lage, Masse, Radius, Leuchtkraft; das violette Leuchten zeigt das heiße Gas als β-Modell (Falschfarbe). Galaxien: 2MASS Redshift Survey (Huchra et al. 2012), die Mitglieder aus dem Rotverschiebungsraum in den Haufen zurückgesetzt (Tiefe nach NFW-Profil, nachgebildet). '
+  const src = o.cl && o.cl.mcxc ? 'Haufen: Röntgenkatalog MCXC (Piffaretti et al. 2011): Lage, Masse, Radius, Leuchtkraft; das violette Leuchten zeigt das heiße Gas als β-Modell (Falschfarbe), der goldene Schein das Intracluster-Licht, also Sterne, die frei zwischen den Galaxien treiben (Form nachgebildet, vgl. Zibetti et al. 2005). Galaxien: 2MASS Redshift Survey (Huchra et al. 2012), die Mitglieder aus dem Rotverschiebungsraum in den Haufen zurückgesetzt (Tiefe nach NFW-Profil, nachgebildet). '
       + (o.id === 'virgo' ? 'Dazu 1137 Mitglieder des Virgo Cluster Catalog (Binggeli et al. 1985) mit gemessenem Typ und Helligkeit; Entfernung 16,5 Mpc (Mei et al. 2007), Tiefe nachgebildet.'
         : o.id === 'fornax' ? 'Dazu 564 Zwerggalaxien der Fornax Deep Survey (Venhola et al. 2018) mit gemessener Form, Größe und Helligkeit; Entfernung 20,0 Mpc (Blakeslee et al. 2009), Tiefe nachgebildet.'
-        : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet: Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion, Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
+        : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet, bis M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion mit mehr Zwerggalaxien am schwachen Ende (Popesso et al. 2006), Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
     : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“). In den Röntgenhaufen (MCXC) sind die Mitglieder in den Ortsraum zurückgesetzt. Jede Galaxie ist eine 3D-Scheibe nach Typ, Größe (K-Band) und Achsenverhältnis; wo der Typ fehlt (41 %), ist er statistisch ergänzt.'
     : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'

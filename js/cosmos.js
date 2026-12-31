@@ -63,9 +63,9 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 // opt.imp: Punkt tritt zurück, sobald die 3D-Scheibe der Galaxie (Attribut arad = sichtbarer Radius in kpc) einige Pixel groß ist
 function glowMaterial(opt = {}) {
   return new THREE.ShaderMaterial({
-    defines: opt.imp ? { IMP: 1 } : {},
-    uniforms: { uScale: { value: 500 }, uMinPx: { value: opt.minPx ?? 1 }, uMaxPx: { value: opt.maxPx ?? 64 }, uGain: { value: opt.gain ?? 1 }, uFloor: { value: opt.floor ?? 0 }, uOpacity: { value: 1 }, uDpr: { value: 1 } },
-    vertexShader: `attribute float asize; attribute vec3 acol; uniform float uScale, uMinPx, uMaxPx, uFloor, uDpr; varying vec3 vC; varying float vA;
+    defines: Object.assign(opt.imp ? { IMP: 1 } : {}, opt.near ? { NEAR: 1 } : {}),
+    uniforms: { uNear: { value: new THREE.Vector2(...(opt.near || [0, 1])) }, uScale: { value: 500 }, uMinPx: { value: opt.minPx ?? 1 }, uMaxPx: { value: opt.maxPx ?? 64 }, uGain: { value: opt.gain ?? 1 }, uFloor: { value: opt.floor ?? 0 }, uOpacity: { value: 1 }, uDpr: { value: 1 } },
+    vertexShader: `attribute float asize; attribute vec3 acol; uniform float uScale, uMinPx, uMaxPx, uFloor, uDpr; uniform vec2 uNear; varying vec3 vC; varying float vA;
       #ifdef IMP
       attribute float arad;
       #endif
@@ -74,6 +74,9 @@ function glowMaterial(opt = {}) {
         vA = max(uFloor, min(1.0, px * px / (p * p))); gl_PointSize = min(p, uMaxPx * uDpr); vC = acol;
         #ifdef IMP
         vA *= 1.0 - 0.85 * clamp((arad * uScale / max(-mv.z, 1e-9) - 1.2) / 3.0, 0.0, 1.0);
+        #endif
+        #ifdef NEAR
+        vA *= smoothstep(uNear.x, uNear.y, -mv.z);   // aus der Nähe übernimmt der Punkt der 3D-Galaxie (echte Farbe)
         #endif
       }`,
     fragmentShader: `uniform float uGain, uOpacity; varying vec3 vC; varying float vA;
@@ -195,13 +198,13 @@ const CAT_CL = { 'J1230.7+1220': 1, 'J0338.4-3526': 1 };
 
 // Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien
 export const CLUSTERS = [
-  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 4500, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
-  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 2600, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
-  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 2000, view: 4500, parent: 'lan', wiki: null, cone: 2 },
-  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1800, view: 4000, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
+  { id: 'virgo', name: 'Virgo-Haufen', ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
+  { id: 'fornax', name: 'Fornax-Haufen', ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
+  { id: 'centaurus', name: 'Centaurus-Haufen', ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: null, cone: 2 },
+  { id: 'hydra', name: 'Hydra-Haufen', ra: 159.1784, dec: -27.5281, v: 3780, ring: 1500, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
   { id: 'norma', name: 'Norma-Haufen · Großer Attraktor', ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
-  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2500, view: 7000, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
-  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 3000, view: 7000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
+  { id: 'perseus', name: 'Perseus-Haufen', ra: 49.9507, dec: 41.5117, v: 5366, ring: 2200, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
+  { id: 'coma', name: 'Coma-Haufen', ra: 194.953, dec: 27.981, v: 6925, ring: 2600, view: 3000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
   { id: 'shapley', name: 'Shapley-Superhaufen', ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
 ];
 
@@ -488,7 +491,7 @@ export class CosmosView {
   // loadLss dazu, die Haufenmitglieder unter der 2MRS-Grenze werden hier nachgebildet bzw. aus VCC und FDS übernommen.
   buildImpostors(lv, gx, cl, lss) {
     const small = Math.min(innerWidth, innerHeight) < 600;
-    const synth = cl ? this.synthMembers(cl, small ? 12000 : 40000) : [];
+    const synth = cl ? this.synthMembers(cl, small ? 32000 : 90000) : [];
     this.imp = new GalaxyImpostors(this.scene, lv.gal.length + (lss ? lss.n : 0) + synth.length, small);
     const G = (gx && gx.g) || {}, arad = new Float32Array(lv.gal.length);
     for (const g of lv.gal) {
@@ -508,22 +511,28 @@ export class CosmosView {
   }
   // Haufenmitglieder unterhalb der 2MRS-Grenze (K = 11,75), nachgebildet: Anzahl nach Lin, Mohr & Stanford 2004
   // (N(M_K < −21, r < r500) ≈ 36 (M500/10¹⁴ M☉)^0,87, bis 1,2 r200 × 1,5), Leuchtkraftfunktion nach Schechter
-  // (M*_K = −24,0, α = −1,1; Lin et al. 2004) bis M_K = −19,5, räumlich NFW-verteilt (c = 3), Anteil früher Typen nach
-  // Abstand vom Zentrum (Morphologie-Dichte-Beziehung, Dressler 1980). Virgo und Fornax: katalogisierte Mitglieder (VCC, FDS).
+  // (M*_K = −24,0, α = −1,1; Lin et al. 2004) mit dem steileren Verlauf bei den Zwerggalaxien (unterhalb M_K ≈ −20,5
+  // α ≈ −1,4; vgl. Popesso et al. 2006), räumlich NFW-verteilt (c = 3), Anteil früher Typen nach Abstand vom Zentrum
+  // (Morphologie-Dichte-Beziehung, Dressler 1980). Die Grenzhelligkeit (höchstens M_K = −17) ist für alle Haufen gleich
+  // und so gewählt, dass das Budget reicht. Virgo und Fornax: katalogisierte Mitglieder (VCC, FDS).
   synthMembers(cl, cap) {
-    const out = [], Ms = -24.0, al = -1.1, Mmin = -19.5;
-    const phi = M => Math.pow(10, 0.4 * (al + 1) * (Ms - M)) * Math.exp(-Math.pow(10, 0.4 * (Ms - M)));
-    const integ = (a, b) => { let s = 0; for (let M = a; M < b; M += 0.05) s += phi(M + 0.025) * 0.05; return s; };
-    const ref = integ(-27, -21);
-    let budget = cap;
-    for (const c of cl.cl.slice().sort((a, b) => b.m5 - a.m5)) {
-      if (CAT_CL[c.id]) continue;
-      const lim = Math.max(c.mlim, -26); if (lim >= Mmin) continue;
-      const N = Math.min(1500, Math.round(36 * Math.pow(c.m5, 0.87) * 1.5 * integ(lim, Mmin) / ref)); if (N <= 0) continue;
-      const R = rng(seedOf(c.id)), r200 = 1.52 * c.r5, cdf = [];
-      let acc = 0; for (let M = lim; M < Mmin; M += 0.05) { acc += phi(M + 0.025); cdf.push([M + 0.025, acc]); }
-      for (let i = 0; i < N && budget > 0; i++, budget--) {
-        const x = R() * acc; let k = 0; while (k < cdf.length - 1 && cdf[k][1] < x) k++; const M = cdf[k][0] + (R() - 0.5) * 0.05;
+    const out = [], Ms = -24.0, al = -1.1, M0 = -27, dM = 0.05;
+    const phi = M => Math.pow(10, 0.4 * (al + 1) * (Ms - M)) * Math.exp(-Math.pow(10, 0.4 * (Ms - M))) * (M > -20.5 ? Math.pow(10, 0.12 * (M + 20.5)) : 1);
+    const cum = [0]; for (let k = 0; k < 200; k++) cum.push(cum[k] + phi(M0 + (k + 0.5) * dM) * dM);
+    const C = M => { const x = Math.max(0, Math.min(200, (M - M0) / dM)), k = Math.min(199, Math.floor(x)); return cum[k] + (cum[k + 1] - cum[k]) * (x - k); };
+    const ref = C(-21) - C(-27), list = cl.cl.filter(c => !CAT_CL[c.id]);
+    const nOf = (c, Mmin) => { const lim = Math.max(c.mlim, -26); return lim >= Mmin ? 0 : Math.round(36 * Math.pow(c.m5, 0.87) * 1.5 * (C(Mmin) - C(lim)) / ref); };
+    let lo = -22, hi = -17;
+    if (list.reduce((a, c) => a + nOf(c, hi), 0) <= cap) lo = hi;
+    else for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (list.reduce((a, c) => a + nOf(c, m), 0) > cap) hi = m; else lo = m; }
+    const Mmin = this.memberMlim = lo;
+    for (const c of list) {
+      const N = nOf(c, Mmin); if (N <= 0) continue;
+      const R = rng(seedOf(c.id)), r200 = 1.52 * c.r5, lim = Math.max(c.mlim, -26), c0 = C(lim), c1 = C(Mmin);
+      for (let i = 0; i < N; i++) {
+        // Helligkeit durch Umkehren der kumulierten Leuchtkraftfunktion
+        const x = c0 + R() * (c1 - c0); let k = Math.floor((lim - M0) / dM); while (k < 199 && cum[k + 1] < x) k++;
+        const M = Math.min(Mmin, M0 + (k + (x - cum[k]) / Math.max(1e-12, cum[k + 1] - cum[k])) * dM);
         // Radius aus der NFW-Dichte (Verwerfungsverfahren über r³-gleichverteilte Vorschläge), Richtung isotrop
         let r = 0.02; for (let t = 0; t < 200; t++) { r = Math.max(0.02, Math.pow(R(), 1 / 3) * 1.2); const y = 3 * r; if (R() < 1 / (y * (1 + y) * (1 + y)) * 0.06 / 0.0459) break; }
         const ct = R() * 2 - 1, st = Math.sqrt(1 - ct * ct), ph = R() * 2 * Math.PI, rr = r * r200;
@@ -567,40 +576,48 @@ export class CosmosView {
     q.R = Math.max(0.3, q.R);
     return galaxyParams(q, SUN, galVec, eqOf);
   }
-  // Heißes Haufengas (Röntgenlicht, Falschfarbe): β-Modell (β = 2/3, Kernradius 0,2 r500), Helligkeit nach L500 / r500² (MCXC)
-  buildIcm(cl) {
+  // Haufen-Halos, beide als β-Modell (Emission ∝ (1 + r²/rc²)^−2, projiziert ∝ (1 + x²)^−1,5), längs des Sehstrahls exakt integriert:
+  // heißes Haufengas (Röntgenlicht, Falschfarbe; Kernradius 0,2 r500, Helligkeit nach L500 / r500², MCXC) und
+  // Intracluster-Licht (frei zwischen den Galaxien treibende Sterne, echte Farbe; Kernradius 0,06 r500, fällt außen wie r^−3,
+  // vgl. Zibetti et al. 2005; Helligkeit wächst schwach mit der Masse)
+  haloMesh(cl, rc, amp, col, gain, ext, order, minPx = 0) {
     const n = cl.cl.length, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const C = new Float32Array(n * 3), P = new Float32Array(n * 2);
-    cl.cl.forEach((c, i) => { C.set(c.p, i * 3); P[i * 2] = c.r5 * 0.2; P[i * 2 + 1] = Math.min(2.2, 0.9 * Math.pow(c.l5 / (c.r5 * c.r5 / 1e6), 0.5)); });
+    cl.cl.forEach((c, i) => { C.set(c.p, i * 3); P[i * 2] = rc(c); P[i * 2 + 1] = amp(c); });
     g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 2)); g.instanceCount = n;
-    this.icmMat = new THREE.ShaderMaterial({
+    const mat = new THREE.ShaderMaterial({
       uniforms: { uOp: { value: 1 }, uInvVP: { value: new THREE.Matrix4() }, uKpx: { value: 500 } },
       vertexShader: `attribute vec3 iC; attribute vec2 iP; uniform mat4 uInvVP; uniform float uKpx; varying vec3 vW, vC; varying vec2 vP;
-        void main(){ vC = iC; float ext = iP.x * 9.0, dist = length(iC - cameraPosition);
-          // unter ~2 px Kernradius als Punkt zu schwach: ausblenden
-          vP = vec2(iP.x, iP.y * clamp((iP.x / dist * uKpx - 1.0) / 3.0, 0.0, 1.0));
+        void main(){ vC = iC; float ext = iP.x * ${ext.toFixed(1)}, dist = length(iC - cameraPosition);
+          // aus großer Ferne: Kern auf mindestens ${minPx.toFixed(2)} px vergrößert, Helligkeit dafür gesenkt (gestauchte Flusserhaltung),
+          // damit jeder Haufen als Leuchtpunkt sichtbar bleibt; ohne Mindestgröße unter ~2 px ausgeblendet
+          float rpx = iP.x / dist * uKpx, k = max(1.0, ${minPx.toFixed(2)} / max(rpx, 1e-6));
+          vP = vec2(iP.x * k, iP.y * ${minPx > 0 ? 'pow(1.0 / k, 0.6)' : 'clamp((rpx - 1.0) / 3.0, 0.0, 1.0)'}); ext *= k;
           if (vP.y < 1e-3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           if (dist < ext * 1.05) { gl_Position = vec4(position.xy, 0.0, 1.0); vec4 w = uInvVP * vec4(position.xy, 0.5, 1.0); vW = w.xyz / w.w; return; }
           vec3 f = (iC - cameraPosition) / dist, up = abs(f.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), rt = normalize(cross(f, up)), u2 = cross(rt, f);
           float s = ext * dist / sqrt(dist * dist - ext * ext); vW = iC + (rt * position.x + u2 * position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      // Emission ∝ n² ∝ (1 + r²/rc²)^−2, entlang des Sehstrahls exakt integriert, auf die zentrale Flächenhelligkeit normiert
       fragmentShader: `uniform float uOp; varying vec3 vW, vC; varying vec2 vP;
         float F(float x, float A){ return x / (2.0 * A * (A + x * x)) + atan(x / sqrt(A)) / (2.0 * A * sqrt(A)); }
         void main(){ vec3 o = (cameraPosition - vC) / vP.x, d = normalize(vW - cameraPosition);
           float t0 = dot(o, d), c2 = max(dot(o, o) - t0 * t0, 0.0), A = 1.0 + c2;
-          // von innen gesehen etwas zurückgenommen, damit das Gas die Galaxien nicht überdeckt
-          float inside = 0.55 + 0.45 * smoothstep(1.0, 3.0, length(o));
+          // von innen gesehen etwas zurückgenommen, damit der Halo die Galaxien nicht überdeckt
+          float inside = 0.3 + 0.7 * smoothstep(1.2, 7.0, length(o));
           float I = (F(1e4, A) - F(t0, A)) / 1.5707963 * vP.y * uOp * inside;
-          gl_FragColor = vec4(vec3(0.44, 0.4, 1.0) * (1.0 - exp(-I * 0.45)), 0.0); }`,
+          gl_FragColor = vec4(vec3(${col.map(x => x.toFixed(3)).join(', ')}) * (1.0 - exp(-I * ${gain.toFixed(3)})), 0.0); }`,
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
-    this.icm = new THREE.Mesh(g, this.icmMat); this.icm.frustumCulled = false; this.icm.renderOrder = -1; this.scene.add(this.icm);
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = order; this.scene.add(m); return m;
+  }
+  buildIcm(cl) {
+    this.icm = this.haloMesh(cl, c => c.r5 * 0.2, c => Math.min(2.4, 0.95 * Math.pow(c.l5 / (c.r5 * c.r5 / 1e6), 0.5)), [0.56, 0.38, 1.0], 0.68, 9, -1, 1.4); this.icmMat = this.icm.material;
+    this.icl = this.haloMesh(cl, c => c.r5 * 0.1, c => 1.4 * Math.pow(c.m5 / 4, 0.33), [1.0, 0.76, 0.48], 0.6, 12, -1);
     // Alle Röntgenhaufen als wählbare Objekte; die bekannten stehen schon in CLUSTERS
     for (const c of cl.cl) {
       const k = CAT_ID[c.id]; if (k) continue;
       const nm = /^A\d/.test(c.n) ? 'Abell ' + c.n.slice(1).replace(/^0+/, '') : /^RXC/.test(c.n) || !c.n ? 'RXC ' + c.id : c.n;
-      const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 5, parent: 'web', color: COL.cluster,
+      const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 2.4, parent: 'web', color: COL.cluster,
         labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: c.z * 299792.458, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
       o.wiki = /^A\d/.test(c.n) ? o.name : null;
     }
@@ -707,7 +724,7 @@ export class CosmosView {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('asize', new THREE.BufferAttribute(size, 1)); g.setAttribute('acol', new THREE.BufferAttribute(col, 3));
       g.setAttribute('arad', new THREE.BufferAttribute(arad, 1));
-      this.lssMat = glowMaterial({ minPx: 1.4, maxPx: 10, gain: 1, floor: 0.55, imp: true }); this.mats.push(this.lssMat);
+      this.lssMat = glowMaterial({ minPx: 1.4, maxPx: 10, gain: 1, floor: 0.55, imp: true, near: this.imp ? [9000, 26000] : null }); this.mats.push(this.lssMat);
       this.lssPts = new THREE.Points(g, this.lssMat); this.lssPts.frustumCulled = false; this.scene.add(this.lssPts);
     } catch (e) { console.warn('2MRS nicht geladen', e); }
   }
@@ -821,8 +838,10 @@ export class CosmosView {
       if (this.updateDwarfs(cam, kPx, gA, ca)) dirty = true;
       if (dirty) ca.needsUpdate = true;
     }
-    if (this.imp) this.imp.update(cam, kPx, this.opts.galaxies ? gA : 0, this.opts.web ? 1 : 0, this.opts.web ? 1 : 0);
-    if (this.icm) { this.icm.visible = this.opts.xray; this.icmMat.uniforms.uKpx.value = kPx; this.icmMat.uniforms.uInvVP.value.copy(this.imp ? this.imp.mat.uniforms.uInvVP.value : cam.matrixWorld.clone().multiply(cam.projectionMatrixInverse)); }
+    if (this.imp) { const db = this.renderer.getDrawingBufferSize(this._vp || (this._vp = new THREE.Vector2())); this.imp.update(cam, kPx, this.opts.galaxies ? gA : 0, this.opts.web ? 1 : 0, this.opts.web ? 1 : 0, [db.x, db.y, dpr]); }
+    const ivp = this.imp ? this.imp.mat.uniforms.uInvVP.value : cam.matrixWorld.clone().multiply(cam.projectionMatrixInverse);
+    if (this.icm) { this.icm.visible = this.opts.xray; this.icmMat.uniforms.uKpx.value = kPx; this.icmMat.uniforms.uInvVP.value.copy(ivp); }
+    if (this.icl) { this.icl.visible = this.opts.web; this.icl.material.uniforms.uKpx.value = kPx; this.icl.material.uniforms.uInvVP.value.copy(ivp); }
     this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;
