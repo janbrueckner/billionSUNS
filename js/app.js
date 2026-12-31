@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.30.0';
+export const APP_VERSION = '1.30.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1007,15 +1007,29 @@ const solDays = v => Math.sign(v) * Math.pow(Math.abs(v) / 1000, 3) * 3650;   //
 const solSlider = d => Math.sign(d) * Math.cbrt(Math.min(1, Math.abs(d) / 3650)) * 1000;
 const solDate = () => new Date(now().getTime() + solOffset * 86400000);
 let solLoading = null;
+// Ladeanzeige mittig in der Ansicht: f = Anteil 0…1 (nur vorwärts), null blendet aus
+let solLoadF = 0;
+function solLoadUi(f, txt) {
+  const el = $('solLoad'); if (!el) return;
+  if (f == null) { el.classList.add('done'); setTimeout(() => { if (el.classList.contains('done')) el.hidden = true; }, 450); solLoadF = 0; return; }
+  if (el.hidden) { el.hidden = false; el.querySelector('.lbTitle').textContent = tl('Sonnensystem', 'Solar System'); }
+  el.classList.remove('done');
+  solLoadF = Math.max(solLoadF, Math.min(1, f)); const p = Math.round(solLoadF * 100);
+  el.querySelector('.lbBar i').style.width = p + '%'; el.querySelector('.lbPct').textContent = p + ' %'; el.setAttribute('aria-valuenow', p);
+  if (txt) el.querySelector('.lbStep').textContent = txt;
+}
 function loadSolar() {
   if (!solLoading) solLoading = (async () => {
-    await ensure3D(); const m = solMod || (solMod = await import('./solar.js'));
+    solLoadUi(0.03, tl('Grafik-Engine', 'Graphics engine'));
+    await ensure3D(); solLoadUi(0.22, tl('Sonnensystem-Modul', 'Solar System module'));
+    const m = solMod || (solMod = await import('./solar.js'));
     const v = new m.SolarView($('solHost'), $('solLabels'), minorList, catalog);
     v.onFocus = o => { renderSolInfo(o); document.querySelectorAll('#solChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === o.id && !(o.id === 'Sun' && v.overview))); };
     v.onEmptyDouble = () => solOverview();
     v.onFrame = solTick;
     buildSolChips();
-    try { await v.init(solDate()); } catch (e) { v.renderer.domElement.remove(); $('solLabels').innerHTML = ''; throw e; }
+    try { await v.init(solDate(), solLoadUi); } catch (e) { v.renderer.domElement.remove(); $('solLabels').innerHTML = ''; solLoadUi(null); throw e; }
+    solLoadUi(null);
     solar = v; return v;
   })().catch(e => { solLoading = null; throw e; });
   return solLoading;

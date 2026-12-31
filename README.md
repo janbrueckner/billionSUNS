@@ -51,7 +51,8 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
 - **Monde und Kleinkörper**: Karten von Mimas, Tethys, Dione, Rhea, Iapetus (Cassini), Miranda, Ariel, Umbriel, Titania, Oberon,
   Triton (Voyager 2) und Charon (New Horizons), gemeinfrei über CDS-HiPS; nie fotografierte Gebiete ergänzt (`tools/moon_maps.py`).
   Phobos, Deimos, Amalthea, Hyperion, Proteus, Haumea, Arrokoth, ʻOumuamua u. a. als nachgebildete Körper mit gemessenen Achsen,
-  Kratern und Farben (`js/bodies.js`).
+  Kratern und Farben (`js/bodies.js`); ihre Oberflächen liegen vorab berechnet in `data/tex/proc/` (`node tools/bake_bodies.cjs`).
+  Das Sonnensystem zeigt beim Öffnen mittig eine Ladeanzeige; Shader und Texturen werden dabei schon vorbereitet, damit es beim Fliegen nicht hakt.
 - **Ton und Musik**: Lautsprecher oben rechts schaltet den ganzen Ton an/aus. Solange er an ist, läuft immer leise ein tiefes
   Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) zehn eigene ruhige Stücke als filmische
   Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.

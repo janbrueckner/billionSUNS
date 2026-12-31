@@ -53,6 +53,16 @@ export class SolarView {
     const c = this.controls = new OrbitControls(this.camera, r.domElement);
     Object.assign(c, { enableDamping: true, dampingFactor: 0.085, rotateSpeed: 0.7, zoomSpeed: 1.25, enablePan: false, minDistance: 0.01, maxDistance: 2500 });
     setOrbitUp(c, ECL_N);
+    // Mausrad und Trackpad: Zoom weich nachführen statt in Sprüngen (gleicher Gesamtweg wie bei OrbitControls)
+    this.zoomV = 0;
+    host.addEventListener('wheel', e => {
+      if (!c.enabled || !c.enableZoom) return;
+      e.preventDefault(); e.stopPropagation();
+      if (this.fly) return;
+      let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      if (e.ctrlKey) dy *= 10;   // Zwei-Finger-Zoom auf dem Trackpad
+      this.zoomV = Math.max(-3, Math.min(3, this.zoomV + dy * 0.01 * c.zoomSpeed * 0.0513));
+    }, { capture: true, passive: false });
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
@@ -61,17 +71,49 @@ export class SolarView {
     this.catalog = catalog;
     this.running = false;
   }
-  async init(date) {
-    await loadMoons();
-    let pr = null; try { pr = await fetch('data/probes.json').then(r => r.ok ? r.json() : null); } catch { pr = null; }
+  // prog(Anteil 0…1, Text): Fortschritt für die Ladeanzeige. Zwischen den Schritten bekommt der Browser ein Bild,
+  // damit die Anzeige sich bewegt. Am Ende liegen alle Texturen und Shader schon auf der Grafikkarte, damit es beim
+  // ersten Hinfliegen zu einem Körper nicht hakt.
+  async init(date, prog = () => {}) {
+    const step = async (f, txt) => { prog(f, txt); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
+    await step(0.3, tl('Monde und Raumsonden', 'Moons and spacecraft'));
+    let pr = null;
+    await Promise.all([loadMoons(), fetch('data/probes.json').then(r => r.ok ? r.json() : null).then(x => { pr = x; }).catch(() => { pr = null; })]);
     this.probeData = pr;
-    this.build(date);
+    await this.build(date, step);
     this.setTime(date);
     this.resize();
     // Startansicht: innere Planeten schräg von oben
     this.camera.position.copy(ECL_N.clone().multiplyScalar(Math.sin(0.6)).add(new THREE.Vector3(1, 0, 0).multiplyScalar(Math.cos(0.6))).normalize().multiplyScalar(3.4));
     this.focus('Sun', { instant: true });
+    const mb = x => (x / 1048576).toLocaleString(tl('de-DE', 'en-GB'), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    await step(0.56, tl('Kleinkörper: 96.000 Bahnen', 'Small bodies: 96,000 orbits'));
+    await this.loadBelts((f, got, exp) => prog(0.56 + 0.26 * f, tl(`Kleinkörper: 96.000 Bahnen · ${mb(got)} von ${mb(exp)} MB`, `Small bodies: 96,000 orbits · ${mb(got)} of ${mb(exp)} MB`)));
+    await this.waitTextures((n, N) => prog(0.82 + 0.1 * n / Math.max(1, N), tl(`Oberflächen ${n} von ${N}`, `Surfaces ${n} of ${N}`)));
+    await step(0.92, tl('Grafik vorbereiten', 'Preparing graphics'));
+    await this.warmup();
+    prog(1, tl('Fertig', 'Done'));
     this.ready = true;
+  }
+  textures() {
+    const set = new Set();
+    this.scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) { if (m.map) set.add(m.map); if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) set.add(v); } } });
+    return [...set];
+  }
+  // auf alle Bilder warten (höchstens 20 s, danach geht es ohne die fehlenden weiter)
+  async waitTextures(cb) {
+    const T = this.textures(), t0 = performance.now(), ok = t => t.isCanvasTexture || t.isDataTexture || !!t.image;
+    for (;;) { const n = T.filter(ok).length; cb(n, T.length); if (n >= T.length || performance.now() - t0 > 20000) return; await new Promise(r => setTimeout(r, 80)); }
+  }
+  // Shader übersetzen und Texturen hochladen, bevor das erste Bild gezeigt wird; Mondbahnen schon anlegen
+  async warmup() {
+    const r = this.renderer;
+    for (const p of ['Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) if (this.moonsOf(p).length) this.moonOrbits(p);
+    const hid = []; this.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    try { if (r.compileAsync) await r.compileAsync(this.scene, this.camera); else r.compile(this.scene, this.camera); } catch (e) { console.warn(e); }
+    for (const o of hid) o.visible = false;
+    for (const t of this.textures()) if (t.image) { try { r.initTexture(t); } catch (e) { /* weiter */ } }
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
@@ -82,7 +124,7 @@ export class SolarView {
   add(o) {
     o.rA = o.r / AU; o.pos = [0, 0, 0];
     const el = document.createElement('div'); el.className = 'olabel slabel ' + o.kind; el.style.setProperty('--c', o.color);
-    el.innerHTML = `<i></i><span>${o.name}</span>`; this.labelsEl.appendChild(el); o.el = el;
+    el.innerHTML = `<i></i><span>${o.name}</span>`; el.hidden = true; o._hid = true; this.labelsEl.appendChild(el); o.el = el;   // erst nach dem ersten Bild zeigen
     this.objs.push(o); this.byId.set(o.id, o); return o;
   }
   bodyNode(def, segs) {
@@ -98,8 +140,9 @@ export class SolarView {
       : new THREE.Mesh(new THREE.SphereGeometry(1, segs, Math.round(segs * 0.65)), new THREE.MeshLambertMaterial(typeof color === 'string' ? { color } : { map: color }));
     mesh.matrixAutoUpdate = false; g.add(mesh); g.userData.mesh = mesh; g.scale.setScalar(scaleKm / AU); this.scene.add(g); return g;
   }
-  build(date) {
+  async build(date, step = async () => {}) {
     const t = A.MakeTime(date);
+    await step(0.36, tl('Sonne und Planeten', 'Sun and planets'));
     // Sterne als Hintergrund (in Unendlich, wandern mit der Kamera)
     if (this.catalog) {
       const pos = [], col = [], cc = new THREE.Color();
@@ -125,6 +168,7 @@ export class SolarView {
       const o = this.add({ id, name: def.de, wde: def.wde, kind: id === 'Pluto' ? 'dwarf' : 'planet', cat: id === 'Pluto' ? 'dwarf' : 'planet', r: def.r, def, color: id === 'Pluto' ? COL.dwarf : COL.planet, prio: id === 'Pluto' ? 50 : 60 + def.r / 10000 });
       o.node = this.bodyNode(def, 64);
     }
+    await step(0.42, tl('Monde', 'Moons'));
     // Erdmond
     const md = BODIES.Moon;
     const mo = this.add({ id: 'Moon', name: tl('Mond', 'Moon'), wde: 'Mond', kind: 'moon', parent: 'Earth', r: md.r, def: md, color: COL.moon, prio: 40 + md.r / 1000, period: 27.321661 });
@@ -137,6 +181,7 @@ export class SolarView {
         o.node = this.plainNode(tex ? mapTex(tex) : (MOON_COLOR[m.name] || '#a8a39a'), 48, m.r, tex ? null : m.name);
       }
     }
+    await step(0.48, tl('Zwergplaneten und Kleinkörper', 'Dwarf planets and small bodies'));
     // Zwergplaneten, Kuipergürtel, interstellare Besucher
     for (const el of this.minorList) {
       const id = 'minor:' + el.id, r = MINOR_R[el.id] ?? 100;
@@ -146,9 +191,12 @@ export class SolarView {
     }
     this.buildRegions();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
+    // Breite der Beschriftungen messen (kurz unsichtbar eingeblendet)
+    const L = this.labelsEl.style; L.visibility = 'hidden'; for (const o of this.objs) o.el.hidden = false;
     for (const o of this.objs) o.lw = o.el.querySelector('span').offsetWidth + 24;
+    for (const o of this.objs) o.el.hidden = true; L.visibility = '';
+    await step(0.54, tl('Bahnen', 'Orbits'));
     this.buildOrbits(t);
-    this.loadBelts();
   }
   // Gürtel, Heliosphäre, Raumsonden: als Ziele mit Namen; Gürtel und Heliosphäre um die Sonne zentriert
   buildRegions() {
@@ -173,9 +221,17 @@ export class SolarView {
       o.line = fatLine(p.p, 0xd4f3f6, 1, 0.28); this.probeLines.add(o.line); this.probes.push(o);
     }
   }
-  async loadBelts() {
+  // prog(Anteil 0…1, geladene Bytes, erwartete Bytes) während des Herunterladens
+  async loadBelts(prog) {
     try {
-      const meta = await fetch('data/belts.json').then(r => r.json()), buf = await fetch('data/belts.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      const meta = await fetch('data/belts.json').then(r => r.json()), exp = meta.n * 14, r = await fetch('data/belts.bin');
+      if (!r.ok) throw new Error(r.status);
+      let buf;
+      if (prog && r.body && r.body.getReader) {
+        const rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / exp), got, exp); }
+        const u = new Uint8Array(got); let o = 0; for (const x of parts) { u.set(x, o); o += x.length; } buf = u.buffer;
+      } else buf = await r.arrayBuffer();
       this.belts = new Belts(this.scene, buf, meta, Math.min(innerWidth, innerHeight) < 600);
     } catch (e) { console.warn('Kleinkörpergürtel nicht geladen', e); }
   }
@@ -309,6 +365,14 @@ export class SolarView {
   frame() {
     if (!this.ready) return;   // erst nach init() zeichnen
     const cam = this.camera, c = this.controls, f = this.fly, fo = this.byId.get(this.focusId);
+    // Dämpfung nach Zeit statt nach Bildern: gleiches Gefühl wie bei 60 Bildern/s, aber gleichmäßig bei 120 Hz oder schwankender Bildrate
+    const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (this.lastT || now - 16.7)) / 1000)); this.lastT = now;
+    c.dampingFactor = 1 - Math.pow(1 - 0.085, dt * 60);
+    if (this.zoomV && !f) {
+      const st = Math.abs(this.zoomV) < 1e-4 ? this.zoomV : this.zoomV * (1 - Math.exp(-dt * 13)), d0 = cam.position.length();
+      const d1 = Math.min(c.maxDistance, Math.max(c.minDistance, d0 * Math.exp(st)));
+      cam.position.setLength(d1); this.zoomV = d1 === d0 * Math.exp(st) ? this.zoomV - st : 0;
+    } else if (f) this.zoomV = 0;
     if (f) {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);
       this.origin = lerp3(f.from, fo.center || fo.pos, e);
@@ -335,11 +399,12 @@ export class SolarView {
     for (const o of this.objs) if (o.orbit) o.orbit.visible = (!o.minorOrbit || this.opts.minor) && !(close && o === fo);
     // Bildschirmlage, Ringgröße, Sichtbarkeit
     const w = this.w || 1, h = this.h || 1, kPx = h / 2 / Math.tan(cam.fov * D2R / 2), placed = [], camPos = cam.position;
-    const proj = new THREE.Vector3();
+    // Bildschirmlage je Objekt; die Objekte für scr werden wiederverwendet (weniger Speicherbereinigung beim Bewegen)
+    const proj = this._proj || (this._proj = new THREE.Vector3());
     for (const o of this.objs) {
-      const p = o.node.position, depth = p.distanceTo(camPos);
+      const p = o.node.position, depth = p.distanceTo(camPos), s = o.scr || (o.scr = {});
       proj.copy(p).project(cam);
-      o.scr = { x: (proj.x + 1) / 2 * w, y: (1 - proj.y) / 2 * h, pr: o.rA / depth * kPx, vis: proj.z < 1 && Math.abs(proj.x) < 1.02 && Math.abs(proj.y) < 1.02, depth };
+      s.x = (proj.x + 1) / 2 * w; s.y = (1 - proj.y) / 2 * h; s.pr = o.rA / depth * kPx; s.vis = proj.z < 1 && Math.abs(proj.x) < 1.02 && Math.abs(proj.y) < 1.02; s.depth = depth;
     }
     // Monde nur zeigen, wenn sie sichtbar vom Planeten getrennt sind
     const activeMoonSys = new Set();
@@ -366,18 +431,20 @@ export class SolarView {
       if (this.moonOrb.get(pid).focus !== this.focusId) { this.moonOrb.get(pid).focus = this.focusId; this.highlight(); }
     }
     this.renderer.render(this.scene, cam);
-    // Beschriftungen (gewähltes Objekt zuerst, dann nach Bedeutung)
+    // Beschriftungen (gewähltes Objekt zuerst, dann nach Bedeutung); ins DOM wird nur geschrieben, was sich geändert hat
     for (const o of this.order) {
       const s = o.scr, el = o.el;
-      if (!s.vis || (o.kind !== 'sun' && s.pr > Math.min(w, h) * 0.42)) { el.hidden = true; continue; }
-      el.hidden = false;
-      const ring = Math.min(260, Math.max(o.kind === 'moon' ? 10 : 12, 2 * s.pr + 12));
-      el.style.setProperty('--d', ring.toFixed(1) + 'px');
-      const r = [s.x - ring / 2, s.y - 9, s.x + ring / 2 + o.lw - 14, s.y + 9];
-      const crowd = !this.opts.labels || placed.some(q => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]);
-      el.classList.toggle('crowd', crowd);
-      if (!crowd) placed.push(r);
-      el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`;
+      if (!s.vis || (o.kind !== 'sun' && s.pr > Math.min(w, h) * 0.42)) { if (!o._hid) { o._hid = true; el.hidden = true; } continue; }
+      if (o._hid !== false) { o._hid = false; el.hidden = false; }
+      const ring = Math.min(260, Math.max(o.kind === 'moon' ? 10 : 12, 2 * s.pr + 12)), rd = ring.toFixed(1);
+      if (o._d !== rd) { o._d = rd; el.style.setProperty('--d', rd + 'px'); }
+      const r0 = s.x - ring / 2, r1 = s.y - 9, r2 = s.x + ring / 2 + o.lw - 14, r3 = s.y + 9;
+      let crowd = !this.opts.labels;
+      if (!crowd) for (const q of placed) if (r0 < q[2] && q[0] < r2 && r1 < q[3] && q[1] < r3) { crowd = true; break; }
+      if (o._crowd !== crowd) { o._crowd = crowd; el.classList.toggle('crowd', crowd); }
+      if (!crowd) placed.push([r0, r1, r2, r3]);
+      const tr = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`;
+      if (o._tr !== tr) { o._tr = tr; el.style.transform = tr; }
     }
     this.onFrame && this.onFrame(dist, fo);
   }

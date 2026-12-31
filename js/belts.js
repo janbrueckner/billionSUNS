@@ -121,12 +121,13 @@ void main(){
   #include <logdepthbuf_fragment>
   vec3 v = normalize(uCam - vW), n = normalize(vN);
   float f = 1.0 - abs(dot(n, v)), rim = pow(f, 2.6);
+  // Schweif läuft aus; nahe Flächenstücke durchsichtig, damit man in der Nähe nicht im Nebel steht
+  float fade = (1.0 - smoothstep(uFar * 0.45, uFar, vR)) * smoothstep(4.0, 70.0, length(uCam - vW)), base = (0.05 + rim * 0.95) * fade * uOp;
+  if (base < 0.002) discard;   // unsichtbare Teile ohne Rauschen (spart Rechenzeit, wenn man in der Heliosphäre ist)
   // Strömung: Muster wandert von der Nase zum Schweif
   vec3 q = vW * 0.035 - uNose * uTime * 0.15;
   float s = 0.65 + 0.7 * (n3(q) * 0.6 + n3(q * 2.3) * 0.4);
-  // Schweif läuft aus; nahe Flächenstücke durchsichtig, damit man in der Nähe nicht im Nebel steht
-  float fade = (1.0 - smoothstep(uFar * 0.45, uFar, vR)) * smoothstep(4.0, 70.0, length(uCam - vW));
-  gl_FragColor = vec4(uCol * (0.05 + rim * 0.95) * s * fade * uOp, 0.0);
+  gl_FragColor = vec4(uCol * base * s, 0.0);
 }`;
 function shellGeo(H, which, nT, nP) {
   const N = new THREE.Vector3(...H.nose), B = new THREE.Vector3(...H.b), C = new THREE.Vector3().crossVectors(N, B).normalize();

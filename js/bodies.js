@@ -87,8 +87,10 @@ function model(key) {
   return { S, craters, radius, rm, seed };
 }
 
-// Farbtextur (equirektangular) aus Rauschen, Kratern (frische hell mit Strahlen) und ggf. Fleck
-function texture(M, w = 512) {
+// Farbtextur (equirektangular) aus Rauschen, Kratern (frische hell mit Strahlen) und ggf. Fleck.
+// Die Rechnung dauert je Körper rund 0,1–0,3 s; tools/bake_bodies.cjs legt das Ergebnis deshalb vorab als Bild in
+// data/tex/proc/ ab, das hier nur geladen wird. Fehlt ein Bild, wird es wie bisher berechnet.
+function texCanvas(M, w = 512) {
   const h = w / 2, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), img = g.createImageData(w, h), S = M.S, mott = S.mottle ?? 0.22;
   for (let j = 0; j < h; j++) {
@@ -112,8 +114,15 @@ function texture(M, w = 512) {
       img.data[o + 3] = 255;
     }
   }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  g.putImageData(img, 0, 0); return c;
+}
+export const procTexFile = key => 'data/tex/proc/' + key.replace(/[^A-Za-z0-9]/g, '_') + '.jpg';
+export const procTexCanvas = (key, w = 512) => SHAPES[key] ? texCanvas(model(key), w) : null;
+const texLoader = new THREE.TextureLoader(), texCache = new Map();
+function texture(key, M) {
+  if (texCache.has(key)) return texCache.get(key);
+  const t = texLoader.load(procTexFile(key), undefined, undefined, () => { t.image = texCanvas(M, 512); t.needsUpdate = true; });
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t); return t;
 }
 
 // Geometrie: Kugelnetz, Ecken radial verschoben; Normalen aus der Radiusfunktion (keine Naht)
@@ -139,6 +148,6 @@ const cache = new Map();
 export function procBody(key, seg = 96) {
   if (!SHAPES[key]) return null;
   const ck = key + ':' + seg;
-  if (!cache.has(ck)) { const M = model(key); cache.set(ck, { geo: geometry(M, seg), map: texture(M, 512), src: M.S.src }); }
+  if (!cache.has(ck)) { const M = model(key); cache.set(ck, { geo: geometry(M, seg), map: texture(key, M), src: M.S.src }); }
   return cache.get(ck);
 }
