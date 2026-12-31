@@ -27,7 +27,7 @@ GAIN = dict(vln1_l=0, vln2_l=-1, vla_l=-1, vc_l=0, cb_l=-1, vc_s=-3, cb_s=-4, vl
 # Synth-Schichten: Lautheit relativ zum Orchester (LU), Hall-Anteil
 SYN = dict(pad=(-11, .35), arp=(-15, .25), bass=(-10, .05), thump=(-17, .05), riser=(-19, .3))
 # hybrid (wie die Vorbilder): elektronisches Fundament gleichberechtigt
-SYN_H = dict(pad=(-8, .4), arp=(-11, .3), bass=(-5, .04), thump=(-12, .05), riser=(-16, .35))
+SYN_H = dict(pad=(-8, .4), arp=(-11, .3), bass=(-5, .04), thump=(-12, .05), riser=(-16, .35), elec=(-4.5, .25))
 
 PREVIEW = dict(vln1_l='vln1', vln2_l='vln2', vla_l='vla', vc_l='vc', cb_l='cb', fl_l='fl', ob_l='ob', cl_l='cl', hn_l='hn',
                harp='hp', timp='timp', tbn_l='tbn', vc_s='vcst', cb_s='cbst',
@@ -149,6 +149,11 @@ def synth(sc, n):
 def main():
     a = sys.argv[1:]
     prev = None
+    elec = None
+    if '--elec' in a:   # Synth-Schichten vom Mac (Splice INSTRUMENT: Fläche, Bass, Arpeggio) statt der eigenen
+        i = a.index('--elec')
+        elec = a[i + 1]
+        del a[i:i + 2]
     if '--preview' in a:
         i = a.index('--preview')
         prev = a[i + 1]
@@ -190,14 +195,22 @@ def main():
         orch = eq(orch, 'peak', 380, -2.5, .9)
     lo = loud(orch)
     bus = synth(sc, n)
+    if elec:
+        import subprocess
+        raw = subprocess.run(['ffmpeg', '-v', 'quiet', '-i', elec, '-ar', str(SR), '-ac', '2', '-f', 'f32le', '-'],
+                             capture_output=True, check=True).stdout
+        x = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        e = np.zeros((n, 2), np.float32)
+        e[:min(n, len(x))] = x[:n]
+        bus = {'elec': e, 'thump': bus['thump'], 'riser': bus['riser']}
     mix = orch.copy()
     hall = orch * (.28 if hyb else .12)
     space = orch * (.14 if hyb else 0)
     for k, y in bus.items():
         if np.abs(y).max() == 0:
             continue
-        if k == 'pad':
-            y = eq(y, 'shelf_hi', 2500, -6, .7)
+        if k in ('pad', 'elec'):
+            y = eq(y, 'shelf_hi', 2500, -6 if k == 'pad' else -3, .7)
         y = y * np.float32(10 ** ((lo + syn_lv[k][0] - loud(y)) / 20))
         mix += y
         hall += y * syn_lv[k][1]
