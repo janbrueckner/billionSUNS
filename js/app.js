@@ -12,7 +12,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.24.0';
+export const APP_VERSION = '1.25.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -749,6 +749,8 @@ async function startSaver() {
     stream: STREAM, now, loc: () => ({ lat: S.lat, lon: S.lon }), sources: SOURCES, hipsUrl,
     bodyName: id => (p3d && p3d.BODIES[id] ? p3d.BODIES[id].de : id),
     distUnit: x => cosMod.distUnit(x), lyText: x => cosMod.lyText(x),
+    // Himmel der Reise: liegt eine Richtung (ENU) im Bild?
+    skyProj: v => { const p = sky.b && sky.proj(v); return !!p && p[2] > -0.2 && sky.onScreen(p, -70); }, catalog: () => catalog,
   });
   saver.start();
 }

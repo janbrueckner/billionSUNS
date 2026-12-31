@@ -1,8 +1,8 @@
 # billionSUNS – Dauersendung auf YouTube
 
 `index.html?stream` startet die Reise sofort und ohne Ende: keine Bedienelemente, Senderkennung oben rechts,
-Ton an. Als Teleskopbilder zeigt die Sendung nur ausgewählte Webb- und Hubble-Pressebilder aus dem NASA-Bildarchiv
-(images.nasa.gov, gemeinfrei). Die lagerichtigen Himmelsaufnahmen (DSS2, Mellinger, CDS-Mosaike) bleiben in der App,
+Ton an. Als Teleskopbilder zeigt die Sendung nur ausgewählte, hochauflösende Pressebilder von Hubble, Spitzer, WISE
+und Chandra aus dem NASA-Bildarchiv (images.nasa.gov, gemeinfrei), als Kopie in `data/photos` (`tools/photos.py`). Die lagerichtigen Himmelsaufnahmen (DSS2, Mellinger, CDS-Mosaike) bleiben in der App,
 weil ihre Rechte eine öffentliche Sendung nicht sicher abdecken.
 
 ## Weg A: eigener Rechner mit OBS Studio (Windows, Mac) – empfohlen

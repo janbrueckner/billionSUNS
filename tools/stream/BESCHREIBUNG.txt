@@ -4,7 +4,7 @@ billionSUNS LIVE – eine ruhige Reise durchs Universum
 BESCHREIBUNG
 Eine endlose Reise durch Sonnensystem, Milchstraße und kosmisches Netz. Computersimulation mit berechneten Positionen, teils im Zeitraffer.
 
-Bilder: NASA, ESA, CSA, STScI (Webb, Hubble); Planck: ESA; Planetenkarten: NASA, über CDS Straßburg.
+Bilder: NASA, ESA, STScI (Hubble); NASA, JPL-Caltech (Spitzer, WISE); NASA, CXC (Chandra); Planck: ESA; Planetenkarten: NASA, über CDS Straßburg.
 Musik: eigene Kompositionen mit Klängen von Sonatina Symphonic Orchestra (Mattias Westlund, CC Sampling Plus 1.0) und Salamander Grand Piano (Alexander Holm, CC BY 3.0, creativecommons.org/licenses/by/3.0).
 
 Privates Projekt ohne Verbindung zu NASA, ESA oder anderen genannten Einrichtungen.

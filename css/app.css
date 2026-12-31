@@ -436,6 +436,20 @@ body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope
 .svTitle{font:500 24px/1.15 var(--cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
 .svData{font:400 11px/1.5 var(--mono);color:var(--muted)}
 .svKick:empty,.svTitle:empty,.svData:empty{display:none}
+/* Zusatzangaben: erscheinen einige Sekunden nach dem Titel, leuchtend rot wie eine Warnanzeige im Cockpit */
+.svMore{--neon:#ff3b4d;display:flex;flex-direction:column;gap:5px;margin-top:9px;padding-top:9px;position:relative;
+  opacity:0;transform:translateY(4px);transition:opacity 2.2s ease,transform 2.2s ease}
+.svMore::before{content:"";position:absolute;top:0;left:0;width:54px;height:1px;background:var(--neon);box-shadow:0 0 6px rgba(255,59,77,.9),0 0 14px rgba(255,59,77,.45)}
+.svCap[data-pos=br] .svMore::before{left:auto;right:0}
+.svMore.on{opacity:1;transform:none}
+.svMoreH{font:500 10px var(--cond);letter-spacing:.32em;text-transform:uppercase;color:var(--neon);
+  text-shadow:0 0 4px rgba(255,59,77,.85),0 0 12px rgba(255,40,60,.5),0 1px 3px #000}
+.svMoreL{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font:400 12px/1.45 var(--mono);letter-spacing:.06em;text-transform:uppercase;
+  color:#ff8a94;text-shadow:0 0 5px rgba(255,59,77,.75),0 0 14px rgba(255,40,60,.35),0 1px 3px #000}
+.svMoreL li::before{content:"▸ ";color:var(--neon);opacity:.8}
+.svCap[data-pos=br] .svMoreL li::before{content:""}
+.svCap[data-pos=br] .svMoreL li::after{content:" ◂";color:var(--neon);opacity:.8}
+.svMoreH:empty,.svMoreL:empty{display:none}
 .svHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);text-align:center;font:500 12px var(--cond);
   letter-spacing:.22em;text-transform:uppercase;color:var(--muted);opacity:0;transition:opacity 1.2s;pointer-events:none}
 .svHint.on{opacity:.9}
