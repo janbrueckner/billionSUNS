@@ -139,6 +139,31 @@ python3 messen.py mix erde_5.mp3
   - „Amplified Cello Quartet“ ist verzerrt und passt nicht.
 - **Quellenangabe** für „Drift“ und „Erde“: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio).
 
+## Neukomposition der älteren Stücke (ab 31.12.2026)
+
+**Auftrag von Jan:** „alle gründlich überarbeiten, keine billigen MIDI-Klänge mehr, gern verlängern, jedes Stück eigenständig und unterscheidbar.“ Fassung 1 der ersten fünf wartet auf Rückmeldung.
+
+| Stück | Datei | Eigener Kern | Was darin bewusst fehlt |
+|---|---|---|---|
+| Ferne Station | `station.py` | Funksignal in unregelmäßigen Abständen, Cello, am Ende Antwort in G-Dur | Puls |
+| Heliopause | `heliopause.py` | 24-Sekunden-Wellen aus Rauschen und tiefen Streichern, Abriss bei 5:36, danach Es-Dur | Muster, Klavier |
+| Dämmerung auf Europa | `europa.py` | ein Sonnenaufgang: Obertonreihe aus Geigen-Flageoletts, Eisknacken, Harfe wird dichter | Klavier, Schlagpuls |
+| Erdlicht | `erdlicht.py` | Lied für Filzklavier nah, Gitarre und Cello, freies Tempo | Dauerton, großer Hall |
+| Weißer Zwerg | `zwerg.py` | Passacaglia im Dreiertakt, dieselbe Basslinie zehnmal | Synthesizer-Muster, Klavier |
+
+```
+python3 misch.py <render> <stück> auftraege > auftrag.txt    # schreibt MIDI und die Liste „spur zustand“
+<render>/mac/alle.sh <stück> auftrag.txt                     # alle Spuren, fünf gleichzeitig
+python3 misch.py <render> <stück> cello                      # Cello-Töne gegen die Akkorde prüfen
+python3 misch.py <render> <stück> <stück>_1.mp3
+python3 vergleich.py <stück>_1.wav erde_7a.wav               # Klangbalance, Dynamik, Einsätze
+```
+
+- **Cello-Phrasen** liegen in `<render>/mac/wav/phrasen`, die gespielten Töne in `phrasen.json` (`phrasen.py`). Weiße Tasten halten einen Ton. Schwarze Tasten spielen kleine Melodien in Fis-Dur-Pentatonik: −1 Halbton passt zu d-Moll, +1 zu G-Dur, −3 zu c-Moll und Es-Dur. Phrasen möglichst nicht in mehreren Stücken verwenden.
+- **Neue Zustände:** `gitarre` (ab A2), `hviolin` (Geigen-Flageoletts ab Cis5, halten), `bird` (kurze Rufe ab Cis5), `upclose` (Filzklavier nah, klingt schnell ab, deshalb mit `felt` mischen), `pizz`.
+- **„Subscribe“-Hinweis im Plugin:** Nichts abschließen. Er erscheint nach einer Anmeldung, solange links die Einträge „Spitfire Audio, Splice, LABS“ fehlen. Etwa 45 Sekunden warten, dann ist das Abzeichen grün und der Klang lädt.
+- **Stromsparmodus:** Im Akkubetrieb rechnet der Mac um ein Vielfaches langsamer. Netzteil anschließen.
+
 **Nach jeder Komposition:** Übersicht aller Stücke aktualisieren und zeigen (Jans Wunsch). Eintrag in `uebersicht.py` ändern, dann:
 
 ```
