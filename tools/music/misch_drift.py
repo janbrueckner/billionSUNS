@@ -114,7 +114,7 @@ def main(rd, aus):
     # Einschnitte: das Trockene bricht ab, nur der Hall steht noch
     bruch = curve(N, [(0, 1), (T(BRUCH - 2), 1), (T(BRUCH - 2) + .05, 0), (T(BRUCH) - .02, 0), (T(BRUCH), 1)])
     y = schlag(N)
-    for b, g, f in ((BRUCH, .30, 1), (LICHT, .22, 1), (STILLE, .16, 1)):
+    for b, g, f in ((BRUCH, .17, 1), (LICHT, .20, 1), (STILLE, .14, 1)):
         i = S(T(b))
         mix[i:i + len(y)] += y * g
         h1[i:i + len(y)] += y * g * .15
@@ -125,6 +125,8 @@ def main(rd, aus):
     out = hp(mix + (w1 + .8 * w2) * np.float32(.8), 26)
     mitte, seite = out.mean(1, keepdims=True), (out[:, :1] - out[:, 1:]) / 2
     out = np.concatenate([mitte + (s := hp(seite, 120) * np.float32(.85)), mitte - s], 1)
+    ende = np.nonzero(np.abs(out).max(1) > np.abs(out).max() * 1e-3)[0][-1]      # Stille am Schluss weg
+    out = out[:min(N, ende + 2 * SR)]
     f = S(9)
     out[-f:] *= np.cos(np.linspace(0, np.pi / 2, f, dtype=np.float32))[:, None]
     out = meister(out)
