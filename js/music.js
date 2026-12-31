@@ -1,25 +1,25 @@
 // billionSUNS – ruhige Hintergrundmusik
-// Zwölf eigene Stücke: „Drift“ (20 Minuten Ambient, tools/music/drift.py), „Erde“ (tools/music/erde6.py, cello.py) und zehn filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
+// Zwölf eigene Stücke: „Drift“ (20 Minuten Ambient, tools/music/drift.py), „Erde“ (erde6.py, cello.py), fünf Stücke aus misch.py (station, heliopause, europa, erdlicht, zwerg) und fünf ältere filmische Klanglandschaften aus bearbeiteten Aufnahmen echter Instrumente
 // (Orchester, Chor, Flügel, Gong, Becken; offline gerendert mit tools/music/cine.py) – als MP3 gestreamt, nicht vorab geladen.
 // Darunter läuft, solange der Ton an ist, immer leise ein tiefes Schiffsbrummen (live mit Web Audio erzeugt);
 // zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist.
 
 import { tl, EN } from './i18n.js';
 // Englische Titel für die englische Fassung der App
-const TITLE_EN = { drift: 'Drift', erde: 'Earth', lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dusk on Europa',
+const TITLE_EN = { drift: 'Drift', erde: 'Earth', lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dawn on Europa',
   erdlicht: 'Earthshine', sternwarte: 'Observatory', zwerg: 'White Dwarf', leuchtfeuer: 'Beacon' };
 export const PIECES = [
   { id: 'drift', title: 'Drift', dur: 1201 },
   { id: 'erde', title: 'Erde', dur: 267 },
+  { id: 'station', title: 'Ferne Station', dur: 508 },
+  { id: 'heliopause', title: 'Heliopause', dur: 551 },
+  { id: 'europa', title: 'Dämmerung auf Europa', dur: 523 },
+  { id: 'erdlicht', title: 'Erdlicht', dur: 422 },
+  { id: 'zwerg', title: 'Weißer Zwerg', dur: 447 },
   { id: 'lichtminuten', title: 'Lichtminuten', dur: 162 },
-  { id: 'station', title: 'Ferne Station', dur: 181 },
   { id: 'orbit', title: 'Langsamer Orbit', dur: 153 },
-  { id: 'heliopause', title: 'Heliopause', dur: 198 },
   { id: 'welt', title: 'Kleine Welt', dur: 136 },
-  { id: 'europa', title: 'Dämmerung auf Europa', dur: 164 },
-  { id: 'erdlicht', title: 'Erdlicht', dur: 174 },
   { id: 'sternwarte', title: 'Sternwarte', dur: 162 },
-  { id: 'zwerg', title: 'Weißer Zwerg', dur: 188 },
   { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 157 },
 ].map(p => ({ ...p, title: (EN && TITLE_EN[p.id]) || p.title, src: `music/${p.id}.mp3` }));
 

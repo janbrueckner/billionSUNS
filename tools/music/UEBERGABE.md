@@ -137,11 +137,11 @@ python3 messen.py mix erde_5.mp3
   - **A, „Cello Moods“** (LABS, kostenlos): echte Phrasen der Cellistin Alice Allen. Jede Taste löst eine 8–12 Sekunden lange Phrase aus, immer dieselbe. Viele wandern in fremde Töne, deshalb nur gemessene Phrasen verwenden, die auf einem Ton bleiben. Zustände `vc_awe`, `vc_mel`, `vc_wist` (Tonart Fis, passt zu A-Dur).
   - **B, „Frozen Strings – Cello“** (LABS, kostenlos): weich gestrichene Einzeltöne, Tasten 36–76, hält beliebig lange. Zustand `vc_frozen`. Noch leiser und rauschiger: `vc_tasto`.
   - „Amplified Cello Quartet“ ist verzerrt und passt nicht.
-- **Quellenangabe** für „Drift“ und „Erde“: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio).
+- **Quellenangabe** für „Drift“, „Erde“ und die fünf neu komponierten Stücke: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio).
 
 ## Neukomposition der älteren Stücke (ab 31.12.2026)
 
-**Auftrag von Jan:** „alle gründlich überarbeiten, keine billigen MIDI-Klänge mehr, gern verlängern, jedes Stück eigenständig und unterscheidbar.“ Fassung 1 der ersten fünf wartet auf Rückmeldung.
+**Auftrag von Jan:** „alle gründlich überarbeiten, keine billigen MIDI-Klänge mehr, gern verlängern, jedes Stück eigenständig und unterscheidbar.“ Fassung 1 der ersten fünf ist seit v1.34.0 in der App, Rückmeldung steht noch aus.
 
 | Stück | Datei | Eigener Kern | Was darin bewusst fehlt |
 |---|---|---|---|
@@ -200,7 +200,7 @@ python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <o
 
 ## Stand der App
 
-Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben, dazu noch die alten zehn Stücke aus v1.23. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
+Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben. Seit v1.34.0 auch die fünf neu komponierten Stücke (Fassung 1). Jan wollte sie gleich in der App haben und hört sie später durch, Änderungswünsche können also noch kommen. Dazu fünf alte Stücke: Lichtminuten, Langsamer Orbit, Kleine Welt, Sternwarte, Leuchtfeuer. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
 - MP3 nach `music/<id>.mp3`
 - Dauer in PIECES eintragen
 - neue Stücke in PIECES ergänzen
