@@ -26,6 +26,8 @@ GAIN = dict(vln1_l=0, vln2_l=-1, vla_l=-1, vc_l=0, cb_l=-1, vc_s=-3, cb_s=-4, vl
             bsn_l=-5, hn_l=-4, tbn_l=-6, tpt_l=-8, tba_l=-7, harp=-4, timp=-5)
 # Synth-Schichten: Lautheit relativ zum Orchester (LU), Hall-Anteil
 SYN = dict(pad=(-11, .35), arp=(-15, .25), bass=(-10, .05), thump=(-17, .05), riser=(-19, .3))
+# hybrid (wie die Vorbilder): elektronisches Fundament gleichberechtigt
+SYN_H = dict(pad=(-8, .4), arp=(-11, .3), bass=(-5, .04), thump=(-12, .05), riser=(-16, .35))
 
 PREVIEW = dict(vln1_l='vln1', vln2_l='vln2', vla_l='vla', vc_l='vc', cb_l='cb', fl_l='fl', ob_l='ob', cl_l='cl', hn_l='hn',
                harp='hp', timp='timp', tbn_l='tbn', vc_s='vcst', cb_s='cbst',
@@ -158,7 +160,15 @@ def main():
     n = S(sc['length_s'] + 10)
     orch = np.zeros((n, 2), np.float32)
     used = []
-    for name in sorted(sc['tracks']):
+    whole = os.path.isfile(wdir)
+    if whole:   # schon gemischte Orchesterfassung vom Mac (aurender mix)
+        import subprocess
+        raw = subprocess.run(['ffmpeg', '-v', 'quiet', '-i', wdir, '-ar', str(SR), '-ac', '2', '-f', 'f32le', '-'],
+                             capture_output=True, check=True).stdout
+        x = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        orch[:min(n, len(x))] = x[:n]
+        used.append(os.path.basename(wdir))
+    for name in ([] if whole else sorted(sc['tracks'])):
         w = os.path.join(wdir, name + '.wav')
         if os.path.exists(w):
             x = read_wav(w, n)
@@ -172,20 +182,31 @@ def main():
             continue
         orch += x * np.float32(10 ** (GAIN.get(name, -4) / 20))
         used.append(name)
+    hyb = sc.get('style') == 'hybrid'
+    syn_lv = SYN_H if hyb else SYN
+    if hyb:
+        # Orchester nach hinten und dunkler (wie in den Vorbildern): Präsenz weg, Mittenbrei weg, mehr Raum
+        orch = eq(orch, 'shelf_hi', 2800, -5.0, .7)
+        orch = eq(orch, 'peak', 380, -2.5, .9)
     lo = loud(orch)
     bus = synth(sc, n)
     mix = orch.copy()
-    hall = orch * .12
+    hall = orch * (.28 if hyb else .12)
+    space = orch * (.14 if hyb else 0)
     for k, y in bus.items():
         if np.abs(y).max() == 0:
             continue
         if k == 'pad':
             y = eq(y, 'shelf_hi', 2500, -6, .7)
-        y = y * np.float32(10 ** ((lo + SYN[k][0] - loud(y)) / 20))
+        y = y * np.float32(10 ** ((lo + syn_lv[k][0] - loud(y)) / 20))
         mix += y
-        hall += y * SYN[k][1]
+        hall += y * syn_lv[k][1]
+        space += y * syn_lv[k][1] * .5
     ir = make_ir(2.8, .03, .9, 3)
     w = np.stack([oaconvolve(hp(hall, 150)[:, c], ir[:, c])[:n] for c in (0, 1)], 1).astype(np.float32)
+    if np.abs(space).max() > 0:
+        ir2 = make_ir(7.0, .05, 1.1, 5)
+        w += .7 * np.stack([oaconvolve(hp(space, 200)[:, c], ir2[:, c])[:n] for c in (0, 1)], 1).astype(np.float32)
     if sc['duck']:
         pts = [(0, 1)]
         for b0, b1 in sc['duck']:

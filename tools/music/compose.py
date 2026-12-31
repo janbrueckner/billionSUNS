@@ -49,6 +49,7 @@ ARP = {
 
 def arrange(sp):
     sc = Score(sp['id'], sp['title'], sp['bpm'], sp.get('meter', 4))
+    sc.style = sp.get('style')
     meter = sc.meter
     bps = sp['bpm'] / 60
     t = 0.0
@@ -87,14 +88,28 @@ def arrange(sp):
                 sc.tr(name, 'long').add(t + b, k, d, vel)
 
         vel_l = .45 + .4 * em
-        # --- Streicher, gehalten (Stimmführung) ---
-        if 'vla_l' not in lead_names:
+        hyb = sp.get('style') == 'hybrid'
+        if hyb:
+            # Offene Lage wie in den Vorbildern: tiefe Grundtöne (Celli + Bässe in Oktaven), hohe Streicher als Schimmer,
+            # die Mitte (200–500 Hz) bleibt frei für die Synth-Fläche – kein Brei.
+            hi = [k + 12 if k + 12 <= 88 else k for _, k, _ in lines[3]]
+            if 'vc_l' not in lead_names and has_bass:
+                for b, k, d in bl:
+                    sc.tr('vc_l', 'long').add(t + b, k + 12 if k + 12 <= 55 else k, d, vel_l)
+                dyn('vc_l', -.05)
+            if 'vln2_l' not in lead_names and (em >= .3 or role in ('drop', 'pre')):
+                put_line('vln2_l', [(b, k2, d) for (b, k, d), k2 in zip(lines[3], hi)], vel_l)
+                dyn('vln2_l', -.22)
+            if 'vla_l' not in lead_names and em >= .5:
+                put_line('vla_l', lines[2], vel_l)
+                dyn('vla_l', -.2)
+        if not hyb and 'vla_l' not in lead_names:
             put_line('vla_l', lines[1], vel_l)
             dyn('vla_l', -.03)
-        if 'vc_l' not in lead_names:
+        if not hyb and 'vc_l' not in lead_names:
             put_line('vc_l', lines[0], vel_l)
             dyn('vc_l')
-        if em >= .25 or role in ('drop', 'pre'):
+        if not hyb and (em >= .25 or role in ('drop', 'pre')):
             if 'vln2_l' not in lead_names:
                 put_line('vln2_l', lines[2], vel_l)
                 dyn('vln2_l', -.04)
@@ -119,7 +134,7 @@ def arrange(sp):
                         sc.tr('vc_s', 'short').add(t + b + s * step, k + 12 if k < 43 else k, step, min(1, (.35 + .55 * em) * a))
                         if em >= .55:
                             sc.tr('cb_s', 'short').add(t + b + s * step, k, step, min(1, (.3 + .5 * em) * a))
-        if em >= .62 and not sec.get('noost'):
+        if em >= .62 and not sec.get('noost') and not hyb:
             # Violinen-Ostinato auf Akkordtönen (Sop/Top-Lage), Achtel
             for i, (vo, d) in enumerate(zip(voc, durs)):
                 b0 = sum(durs[:i])
@@ -132,7 +147,7 @@ def arrange(sp):
         if em >= .6 and 'hn_l' not in lead_names:
             put_line('hn_l', lines[1], .5)
             put_line('hn_l', lines[2], .5)
-            dyn('hn_l', -.25)
+            dyn('hn_l', -.25 if not hyb else -.35)
         if em >= .82 and has_bass and 'tbn_l' not in lead_names:
             put_line('tbn_l', lines[0], .55)
             dyn('tbn_l', -.3)
@@ -177,12 +192,20 @@ def arrange(sp):
             if em >= .2 or role == 'intro':
                 ks = [vo[1] + 12, vo[2] + 12, vo[3] + 12, vo[2] + 24] if role == 'drop' else [vo[1], vo[2], vo[3], vo[2] + 12]
                 pat = ARP[sp.get('arp', 'wave')]
-                steps = int(d * 2)
+                rate = sp.get('arp_rate', .5)
+                steps = int(round(d / rate))
                 for s in range(steps):
-                    sc.synth.append(dict(type='arp', beat=b0 + s * .5, key=ks[pat[s % len(pat)] % 4],
+                    sc.synth.append(dict(type='arp', beat=b0 + s * rate, key=ks[pat[s % len(pat)] % 4],
                                          vel=round((.35 + .35 * em) * (1 if s % 4 == 0 else .7), 2),
                                          fc=round(350 + 2200 * em, 0)))
-        if has_bass:
+        if has_bass and hyb and em >= .25:
+            # pulsierender Synth-Bass in Achteln (das Fundament der Vorbilder)
+            for b, k, d in bl:
+                for s8 in range(int(round(d * 2))):
+                    acc = 1.0 if s8 % 2 == 0 else .72
+                    sc.synth.append(dict(type='bass', beat=t + b + s8 * .5, key=k, dur=.42, fc=round(160 + 420 * em * acc, 0),
+                                         lvl=round((.55 + .45 * em) * acc, 2)))
+        elif has_bass:
             for b, k, d in bl:
                 sc.synth.append(dict(type='bass', beat=t + b, key=k, dur=d, fc=round(140 + 300 * em, 0), lvl=round(.5 + .5 * em, 2)))
             if em >= .55:
@@ -239,3 +262,4 @@ if __name__ == '__main__':
     r = build(SPECS, out, set(sys.argv[2:]) or None)
     with open(os.path.join(out, 'index.json'), 'w') as f:
         json.dump(r, f, ensure_ascii=False, indent=1)
+

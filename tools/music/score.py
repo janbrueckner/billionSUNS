@@ -315,7 +315,7 @@ class Score:
                               range=[min(n[1] for n in t.notes), max(n[1] for n in t.notes)] if t.notes else None)
         full.save(os.path.join(path, f'{self.pid}.mid'))
         with open(os.path.join(path, 'score.json'), 'w') as f:
-            json.dump(dict(id=self.pid, title=self.title, bpm=self.bpm, meter=self.meter, length_beats=self.length,
+            json.dump(dict(id=self.pid, title=self.title, bpm=self.bpm, style=getattr(self, 'style', None), meter=self.meter, length_beats=self.length,
                            length_s=round(self.length * 60 / self.bpm, 1), tracks=info, synth=self.synth,
                            duck=self.duck, markers=self.markers), f, ensure_ascii=False, indent=1)
         return info

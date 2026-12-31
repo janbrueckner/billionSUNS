@@ -15,35 +15,35 @@ def piece(**kw):
     return kw
 
 
-# ---------------------------------------------------------------- Erde (e-Moll → G-Dur)
+# ---------------------------------------------------------------- Erde (G-Dur, hybrid; Befreiung nach A-Dur)
+ERDE = 'g4:1 d5:1.5 c5:.5 | b4:3 a4:1 | g4:2 b4:2 | e5:4 | d5:1 g5:1.5 f#5:.5 | e5:2 c5:1 e5:1 | e5:3 f#5:1 | f#5:4'
 piece(
-    id='erde', title='Erde', bpm=60, ost='run', arp='wave', end='Emadd9',
+    id='erde', title='Erde', bpm=84, style='hybrid', ost='run', arp='up', arp_rate=.25, end='Aadd9',
     prog=dict(
-        I=('E minor', ['Em', 'Cmaj7', 'Em', 'Cmaj7'], None),
-        A=('E minor', ['Em', 'Cmaj7', 'G', 'D/F#', 'Em', 'Am7', 'Cmaj7', 'B'], None),
-        B=('C major', ['C', 'G/B', 'Am', 'Em/G', 'F', 'C/E', 'Dm7', 'G'], None),
-        D=('C minor', ['Abmaj7', 'Fm9', 'Cm', 'Gsus4', 'Abmaj7', 'Fm9', 'Cm', 'G'], None),
-        P=('G major', ['Am7', 'Cmaj7', 'Dsus4', 'D'], None),
-        R=('G major', ['G', 'D/F#', 'Em', 'C', 'G/B', 'Am7', 'C', 'D'], None),
-        C=('E minor', ['Em', 'Cmaj7', 'Em', 'Cmaj7', 'Am7', 'Cmaj7', 'Bm7', 'Em'], None),
+        I=('G major', ['G', 'Cmaj7', 'G', 'Cmaj7'], None),
+        A=('G major', ['G', 'D/F#', 'Em7', 'C', 'G/B', 'Am7', 'C', 'D'], None),
+        B=('E minor', ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am7', 'D'], None),
+        D=('F major', ['Bbmaj7', 'C/Bb', 'Bbmaj7', 'C/Bb'], [8, 8, 8, 8]),
+        P=('G major', ['Am7', 'Cmaj7', 'Dsus4', 'D', 'Am7', 'Cmaj7', 'Esus4', 'E'], None),
+        R=('A major', ['A', 'E/G#', 'F#m7', 'D', 'A/C#', 'Bm7', 'D', 'E'], None),
+        C=('A major', ['A', 'Dmaj7', 'A', 'Dmaj7'], [8, 8, 8, 8]),
     ),
     theme=dict(
-        A='e4:1 b4:1.5 a4:.5 | g4:3 f#4:1 | d4:2 e4:2 | f#4:4 | e4:1 b4:1.5 a4:.5 | g4:2 e4:1 g4:1 | a4:3 b4:1 | b4:4',
-        B='c4:1 g4:1.5 f4:.5 | e4:3 d4:1 | a4:2 c5:2 | b4:4 | c5:1 f5:1.5 e5:.5 | e5:2 c5:1 e5:1 | f5:3 e5:1 | d5:4',
-        D='ab4:1 eb5:1.5 db5:.5 | c5:4 | c5:1 g5:1.5 f5:.5 | d5:4 | ab4:1 eb5:1.5 db5:.5 | c5:4 | eb5:2 c5:2 | b4:4',
-        R='g4:1 d5:1.5 c5:.5 | b4:3 a4:1 | g4:2 b4:2 | e5:4 | d5:1 g5:1.5 f#5:.5 | e5:2 c5:1 e5:1 | e5:3 f#5:1 | f#5:4',
+        E=ERDE,
+        B='b4:2 g4:1 e4:1 | e5:4 | d5:2 b4:1 g4:1 | a4:4 | b4:2 g4:1 e4:1 | g5:4 | e5:2 c5:1 a4:1 | f#4:4',
+        D='d5:8 | e5:8 | f5:4 d5:4 | e5:8',
     ),
     form=[
-        dict(role='intro', prog='I', e=(.08, .15)),
-        dict(role='a', prog='A', theme='A', lead=[('vla_l', 0), ('vc_l', -12)], e=(.2, .3)),
-        dict(role='a', prog='A', theme='A', lead=[('vln1_l', 12), ('vla_l', 0), ('hn_l', -12)], e=(.38, .52)),
-        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 0), ('vln2_l', -12)], e=(.5, .64)),
-        dict(role='drop', prog='D', theme='D', lead=[('vln1_l', 0), ('fl_l', 12)], e=(.3, .35)),
-        dict(role='pre', prog='P', e=(.3, .62)),
-        dict(role='release', prog='R', theme='R', lead=[('vln1_l', 12), ('vla_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.85, .92)),
-        dict(role='release', prog='R', theme='R', lead=[('vln1_l', 12), ('vln2_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.92, 1.0)),
-        dict(role='a', prog='A', theme='A', lead=[('vln1_l', 0), ('vc_l', -12)], e=(.5, .36)),
-        dict(role='coda', prog='C', theme='A', lead=[('vc_l', -12)], e=(.28, .08)),
+        dict(role='intro', prog='I', reps=2, e=(.1, .2)),
+        dict(role='a', prog='A', theme='E', lead=[('vla_l', -12), ('vc_l', -12)], e=(.25, .35)),
+        dict(role='a', prog='A', theme='E', lead=[('vln1_l', 0), ('vla_l', -12)], e=(.42, .55)),
+        dict(role='b', prog='B', theme='B', lead=[('vln1_l', 0), ('vc_l', -12)], e=(.55, .66)),
+        dict(role='drop', prog='D', theme='D', lead=[('vln1_l', 12), ('fl_l', 12)], e=(.3, .34), harp=True),
+        dict(role='pre', prog='P', e=(.36, .74)),
+        dict(role='release', prog='R', theme=('E', 2), lead=[('vln1_l', 12), ('vla_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.86, .93)),
+        dict(role='release', prog='R', theme=('E', 2), lead=[('vln1_l', 12), ('vln2_l', 0), ('vc_l', -12), ('hn_l', 0)], e=(.93, 1.0)),
+        dict(role='a', prog='R', theme=('E', 2), lead=[('vln1_l', 0), ('vc_l', -12)], e=(.55, .4)),
+        dict(role='coda', prog='C', theme=('E', 2 - 12), lead=[('vc_l', 0)], e=(.28, .08)),
     ],
 )
 
