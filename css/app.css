@@ -424,6 +424,13 @@ body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope
 #saver .svImg{position:absolute;inset:0;overflow:hidden}
 #saver .svImg:not(:empty){background:#000}
 #saver .svImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform;transform-origin:50% 50%}
+#saver .svSnap{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transform-origin:50% 50%;will-change:opacity,transform}
+#saver .svSweep{position:absolute;left:0;right:0;top:0;height:2px;opacity:0;pointer-events:none;will-change:transform,opacity;
+  background:linear-gradient(90deg,transparent,rgba(70,214,230,.5) 18%,#aef6ff 50%,rgba(70,214,230,.5) 82%,transparent);
+  box-shadow:0 0 12px rgba(70,214,230,.9),0 0 40px rgba(70,214,230,.45)}
+#saver .svSweep::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:90px;background:linear-gradient(0deg,rgba(70,214,230,.10),transparent)}
+#saver .svSweep.go{animation:svSweep 2.4s cubic-bezier(.55,0,.35,1) both}
+@keyframes svSweep{0%{transform:translateY(-100px);opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translateY(calc(100vh + 20px));opacity:0}}
 #saver .svFade{position:absolute;inset:0;background:#000;opacity:1}
 .svCap{position:absolute;max-width:min(620px,calc(100% - 48px));padding:6px 0 6px 14px;border-left:1px solid var(--accent);display:flex;flex-direction:column;gap:3px;
   opacity:0;transition:opacity 2.4s ease;pointer-events:none;text-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.6)}
@@ -547,19 +554,32 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .svTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .svTag{position:absolute;left:0;top:0;--neon:#ff3b4d;will-change:transform}
 .svTagG{position:absolute;left:0;top:0;overflow:visible;filter:drop-shadow(0 0 3px rgba(255,59,77,.9)) drop-shadow(0 0 10px rgba(255,59,77,.45))}
-.svTagG circle{fill:none;stroke:var(--neon);stroke-width:1.2;opacity:0;transform:scale(2.2);transition:opacity .5s,transform .7s cubic-bezier(.2,.8,.2,1)}
-.svTagG circle.c{fill:var(--neon);stroke:none}
-.svTagG .tk{stroke:var(--neon);stroke-width:1.2;opacity:0;transition:opacity .5s .3s}
-.svTagG .ln{fill:none;stroke:var(--neon);stroke-width:1.1;transition:stroke-dashoffset .9s .45s cubic-bezier(.5,0,.3,1)}
-.svTag.on .svTagG circle,.svTag.on .svTagG .tk{opacity:1;transform:none}
+.svTagG path,.svTagG circle{fill:none;stroke:var(--neon);stroke-width:1.2}
+.svTagG .br{opacity:0;transform:scale(2.6) rotate(45deg);transition:transform .6s cubic-bezier(.16,.9,.24,1),opacity .15s}
+.svTagG .br path{stroke-width:1.6;stroke-linecap:square}
+.svTagG .ring{stroke-dasharray:2.5 4.5;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.3);transition:opacity .4s .45s,transform .5s .45s cubic-bezier(.2,.8,.2,1)}
+.svTagG circle.c{fill:var(--neon);stroke:none;opacity:0;transition:opacity .2s .5s}
+.svTagG .tk{opacity:0;transition:opacity .3s .6s}
+.svTagG .ln{stroke-width:1.1;transition:stroke-dashoffset .8s .75s cubic-bezier(.5,0,.3,1)}
+.svTag.on .svTagG{animation:svFlick .55s steps(1) both}
+.svTag.on .svTagG .br{opacity:1;transform:none}
+.svTag.on .svTagG .ring{opacity:.85;transform:none;animation:svSpin 9s linear .95s infinite}
+.svTag.on .svTagG circle.c,.svTag.on .svTagG .tk{opacity:1}
 .svTag.on .svTagG .ln{stroke-dashoffset:0 !important}
-.svTagL{position:absolute;display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(460px,60vw);opacity:0;transform:translateY(4px);
-  transition:opacity .6s 1.1s,transform .8s 1.1s;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8)}
-.svTag.on .svTagL{opacity:1;transform:none}
-.svTag.off{opacity:0;transition:opacity .8s}
+@keyframes svFlick{0%{opacity:0}12%{opacity:1}22%{opacity:.15}34%{opacity:1}46%{opacity:.4}58%,100%{opacity:1}}
+@keyframes svSpin{to{transform:rotate(360deg)}}
+.svTagL{position:absolute;display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(460px,60vw);opacity:0;transition:opacity .15s 1s;overflow:hidden}
+.svTagL::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(255,59,77,.32) 70%,rgba(255,120,130,.75) 96%,transparent);mix-blend-mode:screen}
+.svTag.on .svTagL{opacity:1}
+.svTag.on .svTagL::after{animation:svScan 1.1s cubic-bezier(.5,0,.4,1) 1s both}
+@keyframes svScan{0%{transform:translateX(-100%);opacity:1}85%{opacity:1}100%{transform:translateX(280%);opacity:0}}
+.svTag.off{animation:svOut .7s steps(1) forwards}
+.svTag.off .svTagG .br{transform:scale(1.7);opacity:0;transition:transform .5s cubic-bezier(.4,0,1,1),opacity .5s}
+@keyframes svOut{0%{opacity:1}15%{opacity:.2}28%{opacity:.9}42%{opacity:.1}56%{opacity:.6}70%,100%{opacity:0}}
 .svTagL .h{font:500 11px var(--mono);letter-spacing:.3em;text-transform:uppercase;color:var(--neon);text-shadow:0 0 8px rgba(255,59,77,.7),0 1px 3px #000}
-.svTagL b{font:500 19px/1.2 var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:normal}
-.svTagL .s{font:400 12px/1.4 var(--mono);letter-spacing:.04em;color:#ffb3ba;white-space:normal}
+.svTagL b{font:500 19px/1.2 var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:normal;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85)}
+.svTagL .s{font:400 12px/1.4 var(--mono);letter-spacing:.04em;color:#ffb3ba;white-space:normal;text-shadow:0 1px 2px #000,0 0 10px rgba(0,0,0,.9)}
 #saver.stream .svTagL{max-width:min(720px,50vw)}
 #saver.stream .svTagL .h{font-size:clamp(11px,1.6vh,18px)}
 #saver.stream .svTagL b{font-size:clamp(19px,3vh,34px)}

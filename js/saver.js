@@ -8,7 +8,8 @@ import { tl, EN, LOC, moonName } from './i18n.js';
 import { DeepImage, DEPTH as DEPTH_HINT } from './deepimage.js';
 
 const D2R = Math.PI / 180, AU = 149597870.7, LY_KPC = 3261.56;
-const FADE = 2600;                     // Überblendung über Schwarz (ms)
+const FADE = 2600;                     // Überblendung über Schwarz (ms), nur am Anfang und wenn kein Standbild möglich ist
+const XFADE = 2800;                    // Überblendung vom Standbild der letzten Einstellung (ms)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const sgn = () => (Math.random() < 0.5 ? -1 : 1);
@@ -116,73 +117,55 @@ const IMAGES = [
 // x, y: Lage im Bild (Anteil von Breite und Höhe), h: Überschrift, t: Text
 const HST = 'NASA, ESA, STScI (Hubble)';
 const T = (x, y, hde, hen, tde, ten) => ({ x, y, h: tl(hde, hen), t: tl(tde, ten) });
-const FG = (x, y) => T(x, y, 'Vordergrundstern', 'Foreground star', 'Ein Stern unserer Milchstraße, viel näher als der Nebel', 'A star in our Milky Way, much closer than the nebula');
+// Nur Hinweise mit exakten, belegten Angaben (Quelle: die Bildbeschreibungen der NASA im Bildarchiv bzw. die Pressemitteilungen
+// zum Bild); Bilder ohne solche Angaben zeigen keine Hinweise.
 const PHOTOS = [
   { f: 'hst-e000842', n: 'Säulen der Schöpfung im Infrarot · M16', k: 'Sternentstehung · Hubble', c: HST, ra: 274.7125, dec: -13.8333, dist: 'rund 7000 Lichtjahre',
-    tags: [T(.37, .40, 'Säule aus Gas und Staub', 'Pillar of gas and dust', 'Rund 4 Lichtjahre hoch', 'About 4 light-years tall'),
-      T(.60, .42, 'Infrarot', 'Infrared', 'Hubble blickt durch den Staub auf die Sterne dahinter', 'Hubble sees through the dust to the stars behind'), FG(.10, .30)] },
+    // NASA 2015: „The towering pillars are about 5 light-years tall“
+    tags: [T(.37, .40, 'Säule aus Gas und Staub', 'Pillar of gas and dust', 'Rund 5 Lichtjahre hoch', 'About 5 light-years tall')] },
   { f: 'hst-e002076', n: 'Mystic Mountain im Carinanebel', k: 'Sternentstehung · Hubble', c: HST, ra: 161.0, dec: -59.9, dist: 'rund 7500 Lichtjahre',
-    tags: [T(.56, .12, 'Jet', 'Jet', 'Gas, das ein neugeborener Stern ausstößt', 'Gas shot out by a newborn star'),
-      T(.45, .33, 'Säule', 'Pillar', 'Rund 3 Lichtjahre hoch, aus kaltem Gas und Staub', 'About 3 light-years tall, made of cold gas and dust'),
-      T(.72, .62, 'Leuchtendes Gas', 'Glowing gas', 'Heiße junge Sterne bringen das Gas zum Leuchten', 'Hot young stars make the gas glow')] },
+    tags: [T(.56, .12, 'Jet HH 902', 'Jet HH 902', 'Ein neugeborener Stern stößt Gas mit Hunderten Kilometern pro Sekunde aus', 'A newborn star ejects gas at hundreds of miles per second'),
+      T(.45, .33, 'Säule', 'Pillar', 'Rund 3 Lichtjahre hoch, aus kaltem Gas und Staub', 'About 3 light-years tall, made of cold gas and dust')] },
   { f: 'hst-e001955', n: 'Im Herzen des Lagunennebels · M8', k: 'Sternentstehung · Hubble', c: HST, ra: 270.925, dec: -24.38,
-    tags: [T(.63, .44, 'Stern', 'Star', 'Ein junger, heißer Stern', 'A young, hot star'),
-      T(.67, .66, 'Gasgrate', 'Gas ridges', 'Geformt vom Licht und Wind der Sterne', 'Shaped by the light and winds of stars'),
-      T(.25, .45, 'Kinderstube der Sterne', 'Star nursery', 'Hier entstehen neue Sterne', 'New stars are forming here')] },
+    tags: [T(.25, .45, 'Lagunennebel · M8', 'Lagoon Nebula · M8', 'Sternentstehungsgebiet, über 100 Lichtjahre groß, 4000 bis 5000 Lichtjahre entfernt', 'A star-forming region over 100 light-years across, 4,000 to 5,000 light-years away')] },
   { f: 'pia14415', n: 'Tarantelnebel', k: 'Große Magellansche Wolke · Hubble, Chandra, Spitzer', c: 'NASA, ESA, CXC, JPL-Caltech, STScI', ra: 84.6766, dec: -69.1009, dist: 'rund 160 000 Lichtjahre',
-    tags: [T(.335, .215, 'Sternhaufen', 'Star cluster', 'Junge, heiße Sterne', 'Young, hot stars'),
-      T(.45, .83, 'Röntgenlicht · Chandra', 'X-rays · Chandra', 'Blau: Gas mit Millionen Grad, aufgeheizt von Sternwinden und Supernovae', 'Blue: gas at millions of degrees, heated by stellar winds and supernovae'),
-      T(.28, .44, 'Tarantelnebel', 'Tarantula Nebula', 'Das aktivste Sternentstehungsgebiet in unserer Nachbarschaft', 'The most active star-forming region near us')] },
+    tags: [T(.28, .44, '30 Doradus', '30 Doradus', 'Eines der größten Sternentstehungsgebiete nahe der Milchstraße', 'One of the largest star-forming regions close to the Milky Way'),
+      T(.45, .83, 'Röntgenlicht · Chandra', 'X-rays · Chandra', 'Blau: Gas mit Millionen Grad, aufgeheizt von Sternwinden und Supernovae', 'Blue: gas at millions of degrees, heated by stellar winds and supernovae')] },
   { f: 'hst-e002039', n: 'Blasen und junge Sterne · N11', k: 'Große Magellansche Wolke · Hubble', c: HST, ra: 74.2, dec: -66.4, dist: 'rund 160 000 Lichtjahre',
-    tags: [T(.53, .28, 'Sternhaufen', 'Star cluster', 'Junge Sterne blasen das Gas zu Blasen auf', 'Young stars blow the gas into bubbles'),
-      T(.69, .84, 'Sternhaufen', 'Star cluster', 'Heiße, blaue Sterne', 'Hot blue stars'),
-      T(.30, .12, 'Wasserstoff', 'Hydrogen', 'Rosa leuchtendes Gas, angeregt von jungen Sternen', 'Pink glowing gas, lit up by young stars')] },
+    tags: [T(.53, .28, 'N11', 'N11', 'Über 1000 Lichtjahre groß, das zweitgrößte Sternentstehungsgebiet der Großen Magellanschen Wolke', 'Over 1,000 light-years across, the second-largest star-forming region in the Large Magellanic Cloud'),
+      T(.69, .84, 'Drei Generationen', 'Three generations', 'Drei Sterngenerationen nacheinander, jede weiter außen, haben die Gasschalen geformt', 'Three successive generations of stars, each farther out, blew these shells of gas')] },
   { f: 'hst-e002154', n: 'Balkenspiralgalaxie NGC 1300', k: 'Galaxie · Hubble', c: HST, ra: 49.9208, dec: -19.4111,
-    tags: [T(.49, .46, 'Kern', 'Core', 'Darin eine eigene kleine Spirale, rund 3300 Lichtjahre groß', 'Inside: its own small spiral, about 3,300 light-years across'),
-      T(.33, .42, 'Balken', 'Bar', 'Ein Band aus Sternen quer durch die Mitte', 'A band of stars across the middle'),
-      T(.73, .58, 'Spiralarm', 'Spiral arm', 'Blau: junge Sternhaufen · Braun: Staub', 'Blue: young star clusters · brown: dust')] },
-  { f: 'pia25433', n: 'Adlernebel im Infrarot · M16', k: 'Sternentstehung · WISE', c: 'NASA, JPL-Caltech (WISE)', ra: 274.70, dec: -13.80, dist: 'rund 5700 Lichtjahre',
-    tags: [T(.50, .50, 'Adlernebel', 'Eagle Nebula', 'Junge Sterne heizen den Staub auf, er leuchtet im Infrarot', 'Young stars heat the dust, which glows in infrared'),
-      T(.13, .77, 'Dunkelwolke', 'Dark cloud', 'Kalter Staub verschluckt das Licht dahinter', 'Cold dust blocks the light behind it')] },
-  { f: 'hst-e000117', n: 'Spiralgalaxie NGC 1448', k: 'Galaxie · Hubble', c: HST, ra: 56.133, dec: -44.644, dist: 'rund 50 Mio. Lichtjahre',
-    tags: [T(.80, .70, 'Zentrum', 'Center', 'Staubbänder vor dem hellen Kern', 'Dust lanes in front of the bright core'),
-      T(.83, .45, 'Sternhaufen', 'Star clusters', 'Junge Sterne leuchten blau', 'Young stars glowing blue'),
-      T(.633, .163, 'Hintergrund', 'Background', 'Eine andere Galaxie, viel weiter weg', 'Another galaxy, much farther away')] },
+    tags: [T(.49, .46, 'Kern', 'Core', 'Darin eine eigene Spirale, rund 3300 Lichtjahre groß', 'Inside: its own spiral, about 3,300 light-years across')] },
+  { f: 'pia25433', n: 'Adlernebel im Infrarot · M16', k: 'Sternentstehung · WISE', c: 'NASA, JPL-Caltech (WISE)', ra: 274.70, dec: -13.80, dist: 'rund 5700 Lichtjahre' },
+  { f: 'hst-e000117', n: 'Spiralgalaxie NGC 1448', k: 'Galaxie · Hubble', c: HST, ra: 56.133, dec: -44.644, dist: 'rund 50 Mio. Lichtjahre' },
   { f: 'pia15226', n: 'Sombrerogalaxie · M104', k: 'Galaxie · Hubble', c: 'NASA, STScI, AURA (Hubble)', ra: 189.9976, dec: -11.6231,
-    tags: [T(.29, .52, 'Staubring', 'Dust ring', 'Fast genau von der Kante gesehen', 'Seen almost exactly edge-on'),
-      T(.50, .47, 'Zentrum', 'Core', 'Ein Schwarzes Loch von rund einer Milliarde Sonnenmassen', 'A black hole of about a billion suns'),
-      T(.845, .825, 'Vordergrundstern', 'Foreground star', 'Ein Stern unserer Milchstraße', 'A star in our own Milky Way')] },
+    tags: [T(.29, .52, 'Staubring', 'Dust ring', 'Wir sehen ihn nur 6° über seiner Ebene', 'We see it from just 6° above its plane'),
+      T(.50, .47, 'Zentrum', 'Core', 'Ein Schwarzes Loch von rund einer Milliarde Sonnenmassen', 'A black hole of about a billion solar masses')] },
   { f: 'pia03606', n: 'Krebsnebel · M1', k: 'Supernova-Überrest · Hubble', c: 'NASA, ESA, JPL, Arizona State Univ. (Hubble)', ra: 83.6331, dec: 22.0145, dist: 'rund 6500 Lichtjahre',
     tags: [T(.50, .50, 'Pulsar', 'Pulsar', 'Ein Neutronenstern, der sich 30-mal pro Sekunde dreht', 'A neutron star spinning 30 times a second'),
-      T(.18, .68, 'Fäden', 'Filaments', 'Gas, das die Sternexplosion von 1054 weggeschleudert hat', 'Gas blasted out by the star explosion of 1054'),
-      T(.62, .36, 'Blaues Leuchten', 'Blue glow', 'Elektronen, die durch ein Magnetfeld rasen', 'Electrons racing through a magnetic field')] },
+      T(.18, .68, 'Fäden', 'Filaments', 'Gas der Sternexplosion, die im Jahr 1054 am Himmel erschien', 'Gas from the star explosion seen in the sky in 1054'),
+      T(.62, .36, 'Blaues Leuchten', 'Blue glow', 'Elektronen, fast lichtschnell, auf Spiralbahnen um Magnetfeldlinien', 'Electrons at nearly the speed of light, spiraling around magnetic field lines')] },
   { f: 'hst-e000158', n: 'Spiralgalaxie NGC 3274', k: 'Galaxie · Hubble', c: HST, ra: 158.07, dec: 27.67, dist: 'über 20 Mio. Lichtjahre',
-    tags: [T(.50, .47, 'Galaxie', 'Galaxy', 'Eine kleine Spiralgalaxie im Sternbild Löwe', 'A small spiral galaxy in the constellation Leo'),
-      T(.37, .64, 'Blaue Knoten', 'Blue knots', 'Hier entstehen gerade neue Sterne', 'New stars are forming here'),
-      T(.905, .085, 'Hintergrund', 'Background', 'Eine Galaxie weit dahinter', 'A galaxy far behind')] },
+    tags: [T(.50, .47, 'NGC 3274', 'NGC 3274', 'Entdeckt 1783 von Wilhelm Herschel', 'Discovered by William Herschel in 1783'),
+      T(.905, .085, 'PGC 213714', 'PGC 213714', 'Eine Galaxie, viel weiter entfernt als NGC 3274', 'A galaxy much farther away than NGC 3274')] },
   { f: 'hst-e000097', n: 'NGC 4302 und NGC 4298', k: 'Spiralgalaxien · Hubble', c: HST, ra: 185.43, dec: 14.60,
-    tags: [T(.25, .50, 'NGC 4302', 'NGC 4302', 'Eine Spiralgalaxie, genau von der Kante gesehen', 'A spiral galaxy seen exactly edge-on'),
-      T(.75, .36, 'NGC 4298', 'NGC 4298', 'Eine Spiralgalaxie, um 70° geneigt', 'A spiral galaxy tilted by 70°'), FG(.255, .115)] },
+    tags: [T(.25, .50, 'NGC 4302', 'NGC 4302', 'Neigung 90°: genau von der Kante gesehen', 'Inclination 90°: seen exactly edge-on'),
+      T(.75, .36, 'NGC 4298', 'NGC 4298', 'Neigung 70°', 'Inclination 70°')] },
   { f: 'hst-e001033', n: 'Galaxienhaufen SDSS J1531+3414', k: 'Gravitationslinse · Hubble', c: HST, ra: 232.79, dec: 34.24,
     tags: [T(.585, .30, 'Gravitationslinse', 'Gravitational lens', 'Blaue Bögen: Licht ferner Galaxien, von der Schwerkraft verbogen', 'Blue arcs: light from distant galaxies, bent by gravity'),
-      T(.51, .37, 'Perlenkette', 'Beads on a string', 'Junge Sternhaufen zwischen zwei Riesengalaxien', 'Young star clusters between two giant galaxies'),
-      T(.04, .76, 'Galaxien', 'Galaxies', 'Fast jeder Lichtfleck hier ist eine ganze Galaxie', 'Almost every smudge here is a whole galaxy')] },
+      T(.51, .37, 'Perlenkette', 'String of pearls', '100 000 Lichtjahre lang, junge Sternhaufen im Abstand von je 3000 Lichtjahren', '100,000 light-years long, young star clusters spaced 3,000 light-years apart')] },
   { f: 'pia01322', n: 'Im Herzen des Orionnebels', k: 'Sternentstehung · Spitzer und Hubble', c: 'NASA, JPL-Caltech, STScI', ra: 83.8221, dec: -5.3911, dist: 'rund 1500 Lichtjahre',
-    tags: [T(.43, .44, 'Trapez', 'Trapezium', 'Vier junge Sterne bringen den Nebel zum Leuchten', 'Four young stars light up the nebula'),
-      T(.80, .50, 'Infrarot und Licht', 'Infrared and light', 'Spitzer zeigt warmen Staub, Hubble das leuchtende Gas', 'Spitzer shows warm dust, Hubble the glowing gas'),
-      T(.30, .22, 'Sternentstehung', 'Star nursery', 'Das nächstgelegene große Sternentstehungsgebiet', 'The nearest big star-forming region to Earth')] },
+    tags: [T(.43, .44, 'Trapez · θ¹ Orionis', 'Trapezium · θ¹ Orionis', 'Vier junge, massereiche Sterne bringen den Nebel zum Leuchten', 'Four young, massive stars light up the nebula')] },
   { f: 'hst-e002063', n: 'Sternentstehungsgebiet NGC 2467', k: 'Sternentstehung · Hubble', c: HST, ra: 118.17, dec: -26.40,
-    tags: [T(.432, .277, 'Stern', 'Star', 'Ein heißer, massereicher junger Stern', 'A hot, massive young star'),
-      T(.78, .14, 'Dunkelwolke', 'Dark cloud', 'Dichter Staub verschluckt das Licht dahinter', 'Dense dust swallows the light behind it'),
-      T(.12, .80, 'Leuchtendes Gas', 'Glowing gas', 'Vom Licht junger Sterne angeregt', 'Lit up by young stars')] },
-  { f: 'pia13448', n: 'Flammennebel und Pferdekopf', k: 'Orion-Molekülwolke · WISE', c: 'NASA, JPL-Caltech, UCLA (WISE)', ra: 85.30, dec: -2.20,
-    tags: [T(.50, .44, 'Flammennebel', 'Flame Nebula', 'NGC 2024, eine Brutstätte junger Sterne', 'NGC 2024, a nursery of young stars'),
-      T(.535, .665, 'NGC 2023', 'NGC 2023', 'Staub, der das Licht eines jungen Sterns zurückwirft', 'Dust reflecting the light of a young star'),
-      T(.49, .865, 'Pferdekopfnebel', 'Horsehead Nebula', 'Eine dunkle Staubwolke vor leuchtendem Gas', 'A dark dust cloud against glowing gas')] },
-  { f: 'pia18905', n: 'Pferdekopfnebel im Infrarot', k: 'Dunkelwolke · Spitzer', c: 'NASA, JPL-Caltech (Spitzer)', ra: 85.2458, dec: -2.4583, dist: 'rund 1400 Lichtjahre',
-    tags: [T(.50, .46, 'Infrarot', 'Infrared', 'Spitzer sieht warmen Staub, der für das Auge unsichtbar ist', 'Spitzer sees warm dust that is invisible to the eye'),
-      T(.745, .44, 'Junge Sterne', 'Young stars', 'Eingebettet in die Molekülwolke', 'Embedded in the molecular cloud')] },
+    tags: [T(.432, .277, 'Stern', 'Star', 'Von diesem einen Stern stammt der größte Teil der Strahlung, die den Nebel leuchten lässt', 'Most of the radiation lighting up the nebula comes from this single star')] },
+  { f: 'pia13448', n: 'Flammennebel und Pferdekopf', k: 'Orion-Molekülwolke · WISE', c: 'NASA, JPL-Caltech, UCLA (WISE)', ra: 85.30, dec: -2.20 },
+  { f: 'pia18905', n: 'Pferdekopfnebel im Infrarot', k: 'Dunkelwolke · Spitzer', c: 'NASA, JPL-Caltech (Spitzer)', ra: 85.2458, dec: -2.4583, dist: 'rund 1400 Lichtjahre' },
 ];
+// Parallaxen der hellsten Sterne (mas, Fehler): Hipparcos-Neubearbeitung (van Leeuwen 2007, VizieR I/311), Alpha Centauri
+// A und B nach Kervella et al. 2016. Sterne mit mehr als 10 % Fehler (Beteigeuze, Antares, Deneb) fehlen.
+const PLX = { 32349: [379.21, 1.58], 30438: [10.55, .56], 69673: [88.83, .54], 71683: [747.17, .61], 71681: [747.17, .61], 91262: [130.23, .36], 24608: [76.20, .46],
+  24436: [3.78, .34], 37279: [284.56, 1.26], 7588: [23.39, .57], 68702: [8.32, .50], 97649: [194.95, .57], 60718: [10.13, .50], 21421: [48.94, .77], 65474: [13.06, .70],
+  37826: [96.54, .27], 113368: [129.81, .47], 62434: [11.71, .98], 49669: [41.13, .35], 33579: [8.05, .14], 36850: [64.12, 3.75], 61084: [36.83, .18] };
 
 // Englische Fassung der Bildtexte (Titel n, Art k, Zusatzangaben more); Entfernungen werden umgerechnet
 const SV_EN = {
@@ -247,6 +230,10 @@ export class Saver {
     this.hint = this.el.querySelector('.svHint');
     this.tagsEl = this.el.querySelector('.svTags');
     this.loadEl = this.el.querySelector('.svLoad');
+    // Überblendung: das letzte Bild einer Einstellung bleibt als Standbild stehen, treibt langsam weiter und löst sich dann
+    // über der nächsten auf; dazu läuft eine türkise Abtastlinie über den Schirm
+    this.snap = document.createElement('canvas'); this.snap.className = 'svSnap'; this.imgBox.after(this.snap);
+    this.sweep = document.createElement('div'); this.sweep.className = 'svSweep'; this.snap.after(this.sweep);
     // In der Sendung nur Pressebilder (photo), in der App zusätzlich lagerichtige Himmelsaufnahmen (image)
     // Nur frei verwendbare, hochauflösende Bilder (NASA, ESA): in App und Sendung dieselben Teleskopbilder
     this.types = new Bag(['photo', 'cosmos', 'planet', 'photo', 'galaxy', 'solar', 'photo', 'cosmosTrip', 'planet', 'photo', 'galaxy', 'sky']);
@@ -324,6 +311,7 @@ export class Saver {
     this.env.sky(null);
     if (this.wl) { this.wl.release().catch(() => {}); this.wl = null; }
     this.fullscreen(false);
+    this.snap.style.transition = 'none'; this.snap.style.opacity = 0; this.sweep.classList.remove('go');
     this.el.hidden = true; this.imgBox.innerHTML = ''; this.tagEnd(true); this.loadEl.classList.remove('on');
     if (this.deep) this.deep.free();
     document.body.classList.remove('saver');
@@ -378,10 +366,34 @@ export class Saver {
     this.fadeEl.style.opacity = black ? 1 : 0;
   }
 
+  // Standbild des aktuellen Bildes auf die Überblend-Fläche; false, wenn das nicht geht (dann über Schwarz)
+  grab(s) {
+    try {
+      const k = Math.min(1.5, devicePixelRatio || 1), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = this.snap;
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      const put = el => { const r = el && el.getBoundingClientRect(); if (!r || !r.width) return false; g.drawImage(el, r.left * k, r.top * k, r.width * k, r.height * k); return true; };
+      let ok = false;
+      // WebGL-Flächen behalten ihr Bild nicht: unmittelbar vor dem Abgreifen neu zeichnen
+      if (s.type === 'sky') ok = put(document.getElementById('sky'));
+      else if (s.type === 'photo' && this.deep && this.imgBox.contains(this.deep.canvas)) { const el = (performance.now() - s.t0) / 1000; s.tick(clamp01(el / s.dur), el); ok = put(this.deep.canvas); }
+      else if (this.glView && this.glView.renderer) { const v = this.glView; v.renderer.render(v.sys ? v.sys.scene : v.scene, v.camera); ok = put(v.renderer.domElement); }
+      if (!ok) return false;
+      c.style.transition = 'none'; c.style.opacity = 1; c.style.transform = 'none'; void c.offsetWidth;
+      c.style.transition = 'transform 14s linear'; c.style.transform = 'scale(1.06)';
+      return true;
+    } catch (e) { console.warn('Reise:', e); return false; }
+  }
+  reveal() {
+    const c = this.snap, e = 'cubic-bezier(.45,0,.2,1)';
+    c.style.transition = `opacity ${XFADE}ms ${e}, transform ${XFADE}ms ${e}`; c.style.opacity = 0; c.style.transform = 'scale(1.18)';
+    this.sweep.classList.remove('go'); void this.sweep.offsetWidth; this.sweep.classList.add('go');
+  }
+
   // ---------- Ablauf ----------
   async cycle(tok) {
     // Immer mit einem Teleskopbild beginnen: liegt bei der App, ist schnell geladen und sofort prächtig
-    let shot = await Promise.resolve().then(() => this.make('photo', tok)).catch(() => null) || await this.nextShot(tok), first = true;
+    let shot = await Promise.resolve().then(() => this.make('photo', tok)).catch(() => null) || await this.nextShot(tok), first = true, snapped = false;
     while (tok === this.token) {
       let ok = false;
       try { ok = await shot.enter(); } catch (e) { console.error(e); ok = false; }
@@ -393,17 +405,19 @@ export class Saver {
       await this.settle(tok); if (tok !== this.token) return;
       shot.t0 = performance.now(); this.frame();
       this.loadEl.classList.remove('on');
-      this.fade(false); this.showCap(shot, first); first = false; this.tagReset();
+      if (snapped) this.reveal(); else this.fade(false);
+      this.showCap(shot, first); first = false; this.tagReset();
       const nextP = this.nextShot(tok, shot.type);
-      await this.wait(shot.dur * 1000 - FADE - 600, tok);
+      await this.wait(shot.dur * 1000 - XFADE - 600, tok);
       if (tok !== this.token) return;
       this.tagEnd(); this.tagStop = true; this.cap.classList.remove('on');
       await this.wait(600, tok);
-      this.fade(true);
-      await this.wait(FADE + 100, tok);
+      if (tok !== this.token) return;
+      snapped = this.grab(shot);
+      if (!snapped) { this.fade(true); await this.wait(FADE + 100, tok); }
       if (tok !== this.token) return;
       if (shot.leave) shot.leave();
-      this.cur = null;
+      this.cur = null; this.glView = null;
       shot = await nextP;
     }
   }
@@ -447,8 +461,9 @@ export class Saver {
     });
   }
   // Auflösung der aktiven 3D-Ansicht an die Grafikleistung anpassen: lieber etwas weicher als ruckelnd
-  useGL(r) {
+  useGL(r, view) {
     if (!r) return;
+    this.glView = view || null;
     if (!this.gls) this.gls = new Map();
     if (!this.gls.has(r)) this.gls.set(r, { base: r.getPixelRatio(), k: 1 });
     this.gl = r; this.glAcc = 0; this.glN = 0; this.glT = performance.now() + 1500;
@@ -504,7 +519,7 @@ export class Saver {
     this.tagAt = now + 700;
     let list = []; try { list = s.tags() || []; } catch (e) { list = []; }
     for (const it of list) {
-      if (!it || this.tagSeen.has(it.key)) continue;
+      if (!it || this.tagSeen.has(it.key) || !(it.s || (it.t && it.h && s.type === 'photo'))) continue;
       const p = it.pos(); if (!p || !this.tagFree(p, 0.12)) continue;
       this.tagSeen.add(it.key); this.tagShow(it, p); return;
     }
@@ -513,7 +528,7 @@ export class Saver {
   tagFree([x, y], m) {
     const W = innerWidth, H = innerHeight;
     if (!(x > W * m && x < W * (1 - m) && y > H * m && y < H * (1 - m))) return false;
-    for (const el of [this.cap, this.el.querySelector('.svBrand')]) {
+    for (const el of [this.cap, this.el.querySelector('.svBrand'), this.ctl]) {
       const r = el && el.getBoundingClientRect(); if (!r || !r.width) continue;
       if (x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 30) return false;
     }
@@ -526,7 +541,9 @@ export class Saver {
     let dx = p[0] < W / 2 ? 1 : -1; const dy = p[1] > H * 0.45 ? -1 : 1;
     const L1 = Math.round(rnd(46, 70) * sc), gap = 8 * sc, edge = 14;
     const room = d => d > 0 ? W - (p[0] + L1 + gap) - edge : p[0] - L1 - gap - edge;
-    el.innerHTML = `<svg class="svTagG" width="1" height="1"><circle r="${11 * sc}"/><path class="tk" d="M${-17 * sc} 0H${-13 * sc}M${13 * sc} 0H${17 * sc}M0 ${-17 * sc}V${-13 * sc}M0 ${13 * sc}V${17 * sc}"/><circle class="c" r="${1.8 * sc}"/><path class="ln"/></svg>
+    // Zielerfassung: vier Winkel fahren gedreht von außen zusammen, ein Strichring dreht sich langsam, Mittelpunkt
+    const B = 15 * sc, L = 6 * sc, br = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => `M${a * B} ${b * (B - L)}V${b * B}H${a * (B - L)}`).join('');
+    el.innerHTML = `<svg class="svTagG" width="1" height="1"><g class="br"><path d="${br}"/></g><circle class="ring" r="${10 * sc}"/><path class="tk" d="M${-22 * sc} 0H${-18 * sc}M${18 * sc} 0H${22 * sc}M0 ${-22 * sc}V${-18 * sc}M0 ${18 * sc}V${22 * sc}"/><circle class="c" r="${1.8 * sc}"/><path class="ln"/></svg>
       <div class="svTagL"><span class="h">${esc(it.h || '')}</span><b>${esc(it.t || '')}</b>${it.s ? `<span class="s">${esc(it.s)}</span>` : ''}</div>`;
     this.tagsEl.appendChild(el);
     const lab = el.querySelector('.svTagL');
@@ -545,6 +562,9 @@ export class Saver {
     ln.style.strokeDasharray = len; ln.style.strokeDashoffset = len;
     const lw = lab.offsetWidth;
     lab.style.left = (dx > 0 ? ex + gap : ex - gap - lw) + 'px'; lab.style.top = (ey - h - 5 * sc) + 'px';
+    lab.style.width = lw + 'px'; lab.style.height = h + 'px';
+    // Text wird nach der Linie „entschlüsselt“: Zeichen rauschen durch, bis sie von links nach rechts einrasten
+    [...lab.children].forEach((ch, i) => scramble(ch, ch.textContent, 1050 + i * 260, i === 2 ? 900 : 560));
     const T = this.tagCur = { it, el, until: performance.now() + rnd(8500, 10000) };
     this.tagPlace(T, p);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
@@ -553,7 +573,7 @@ export class Saver {
   tagEnd(now) {
     const T = this.tagCur; this.tagCur = null;
     if (now) { if (this.tagsEl) this.tagsEl.innerHTML = ''; return; }
-    if (T) { T.el.classList.remove('on'); T.el.classList.add('off'); setTimeout(() => T.el.remove(), 900); }
+    if (T) { T.el.classList.add('off'); setTimeout(() => T.el.remove(), 900); }
   }
 
   // ---------- Kosmos ----------
@@ -580,7 +600,7 @@ export class Saver {
     const sh = {
       type: 'cosmos', dur, kicker: D.k, title: D.t || '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.byId.has(D.id)) return false; this.useGL(v.renderer);
+        v = await this.env.cosmos(); if (!v || !v.byId.has(D.id)) return false; this.useGL(v.renderer, v);
         o = v.byId.get(D.id); if (!D.t) sh.title = o.name;
         v.focus(D.id, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
         const base = v.fitDist(o.view);
@@ -601,7 +621,7 @@ export class Saver {
     const sh = {
       type: 'galaxy', dur, kicker: '', title: '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.models || !v.models.length) return false; this.useGL(v.renderer);
+        v = await this.env.cosmos(); if (!v || !v.models || !v.models.length) return false; this.useGL(v.renderer, v);
         if (!this.bags.galaxy) this.bags.galaxy = new Bag(v.models.map(m => m.id));
         o = v.byId.get(this.bags.galaxy.next()); if (!o || !o.model) return false;
         sh.title = o.name; sh.kicker = o.id === 'lmc' || o.id === 'smc' ? tl('Begleitgalaxie der Milchstraße', 'Satellite galaxy of the Milky Way') : tl('Galaxie · 3D-Modell', 'Galaxy · 3D model');
@@ -628,7 +648,7 @@ export class Saver {
     const sh = {
       type: 'cosmosTrip', dur, kicker: tl('Reise durch die Größenordnungen', 'Journey through the scales'), title: '',
       enter: async () => {
-        v = await this.env.cosmos(); if (!v || !v.byId.has(a) || !v.byId.has(b)) return false; this.useGL(v.renderer);
+        v = await this.env.cosmos(); if (!v || !v.byId.has(a) || !v.byId.has(b)) return false; this.useGL(v.renderer, v);
         A = v.byId.get(a); B = v.byId.get(b);
         sh.title = `${A.name} → ${B.name}`; this.title(sh.title);
         v.focus(a, { instant: true }); v.fly = null; v.controls.minDistance = 1e-6;
@@ -680,7 +700,7 @@ export class Saver {
       type: 'planet', dur, kicker: '', title: '',
       enter: async () => {
         o = await this.env.orrery(id); if (!o) return false;
-        const sys = o.sys, view = o.view; this.useGL(view.renderer);
+        const sys = o.sys, view = o.view; this.useGL(view.renderer, view);
         t0 = this.env.now().getTime();
         o.prep(new Date(t0));
         view.fly = null; view.follow = null; view.controls.minDistance = 1e-4; view.userMoved = true;
@@ -740,7 +760,7 @@ export class Saver {
     const sh = {
       type: 'solar', dur, kicker: tl('Sonnensystem', 'Solar System'), title: '',
       enter: async () => {
-        v = await this.env.solar(); if (!v) return false; this.useGL(v.renderer);
+        v = await this.env.solar(); if (!v) return false; this.useGL(v.renderer, v);
         t0 = this.env.now().getTime(); v.setTime(new Date(t0));
         v.controls.minDistance = 1e-9; v.overview = kind !== 'earthMoon';
         if (kind === 'inner') {
@@ -1013,19 +1033,27 @@ export class Saver {
     if (!this.env.skyXY) return null;
     const loc = this.env.loc(), out = [];
     const f = new Frame(state.time, loc.lat, loc.lon);
+    const yr = state.time.getFullYear();
     for (const b of f.bodies()) {
       if (b.id === 'Sun' || b.alt <= 0) continue;
-      const id = b.id;
+      const id = b.id, km = b.dist * AU;
+      // Abstand von der Erde zu diesem Zeitpunkt (Astronomy Engine) und die Laufzeit des Lichts
       out.push({ key: id, m: b.mag ?? 0, h: id === 'Moon' ? tl('Mond', 'Moon') : 'Planet', t: b.de,
-        s: id === 'Moon' ? tl('384 000 km entfernt', '384,000 km away') : tl('sieht aus wie ein Stern, leuchtet aber im Sonnenlicht', 'looks like a star but shines by reflected sunlight'),
+        s: id === 'Moon' ? tl(`${Math.round(km).toLocaleString(LOC)} km von der Erde · Licht braucht ${lightTime(km)}`, `${Math.round(km).toLocaleString(LOC)} km from Earth · light takes ${lightTime(km)}`)
+          : tl(`${de(b.dist, 2)} AE von der Erde · sein Licht braucht ${lightTime(km)}`, `${de(b.dist, 2)} AU from Earth · its light takes ${lightTime(km)}`),
         pos: () => { const g = new Frame(state.time, loc.lat, loc.lon).bodies().find(x => x.id === id); return g && g.alt > 0 ? this.env.skyXY(g.v) : null; } });
     }
     const cat = this.env.catalog && this.env.catalog();
     if (cat && cat.stars) {
       for (const x of cat.stars) {
-        if (x[2] > 1.6 || !(x[4] || x[7])) continue;
+        const P = PLX[x[6]];
+        if (x[2] > 1.6 || !(x[4] || x[7]) || !P) continue;
+        // Entfernung aus der Parallaxe; das Jahr, in dem das Licht losging, nur so genau, wie die Messung es hergibt
+        const ly = 3261.56 / P[0], err = ly * P[1] / P[0];
+        const lyS = ly < 20 ? de(ly, 1) : ly < 100 ? de(ly, 0) : ly < 1000 ? de(Math.round(ly / 10) * 10, 0) : de(Math.round(ly / 100) * 100, 0);
+        const y0 = yr - ly, when = err < 1 ? tl(`ging ${Math.round(y0)} los`, `left in ${Math.round(y0)}`) : err < 30 ? tl(`ging um ${Math.round(y0 / 10) * 10} los`, `left around ${Math.round(y0 / 10) * 10}`) : '';
         out.push({ key: 's:' + (x[7] || x[4]), m: x[2], h: tl('Stern', 'Star'), t: EN ? (x[7] || x[4]) : x[4],
-          s: x[2] < 1 ? tl('einer der hellsten Sterne am Himmel', 'one of the brightest stars in the sky') : tl('ein heller Stern', 'a bright star'),
+          s: tl(`${lyS} Lichtjahre entfernt`, `${lyS} light-years away`) + (when ? tl(` · sein Licht ${when}`, ` · its light ${when}`) : ''),
           pos: () => { const g = new Frame(state.time, loc.lat, loc.lon), e = g.eqjToEnu(raDecToVec(x[0], x[1])); return e[2] > 0.05 ? this.env.skyXY(e) : null; } });
       }
     }
@@ -1033,6 +1061,23 @@ export class Saver {
   }
 }
 
+// Text „entschlüsseln“: zuerst leer, dann rasten die Zeichen von links ein, davor laufen zufällige Zeichen
+const GLYPH = '0123456789ABCDEFHKMNRSTXZ<>/=+#%';
+function scramble(el, text, delay, dur) {
+  el.textContent = '\u00a0'; let last = 0;
+  const t0 = performance.now() + delay;
+  const f = now => {
+    if (!el.isConnected) return;
+    const p = (now - t0) / dur;
+    if (p < 0 || now - last < 40) { requestAnimationFrame(f); return; }
+    last = now;
+    if (p >= 1) { el.textContent = text; return; }
+    const n = Math.floor(p * text.length); let out = text.slice(0, n);
+    for (let i = n; i < Math.min(text.length, n + 5); i++) out += text[i] === ' ' ? ' ' : GLYPH[(Math.random() * GLYPH.length) | 0];
+    el.textContent = out; requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
 // Katalog-Kürzel wie „dw1120p1337“ nicht anzeigen
 const CODE_NAME = /^dw\d|^[a-z]*\d{3,}[pm+-]\d{2,}/i;
 const COS_KINDS = new Set(['gal', 'group', 'cluster', 'scl', 'arm', 'mw', 'sun', 'bh', 'gc']);
