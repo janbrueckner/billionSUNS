@@ -82,7 +82,7 @@ Ohne eigenen NASA-Schlüssel gilt das Limit des Demo-Schlüssels. Ein kostenlose
 1. Inhalt dieses Ordners in ein GitHub-Repository legen.
 2. *Settings → Pages → Build and deployment*: „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
 3. Die Adresse `https://<name>.github.io/<repo>/` auf allen Geräten öffnen und zum Homescreen bzw. Dock hinzufügen
-   (Safari: Teilen → „Zum Home-Bildschirm“; Chrome/Edge: Installieren-Symbol in der Adressleiste).
+   (Safari: Teilen → „Zum Home-Bildschirm“; Chrome/Edge: Installieren-Symbol in der Adressleiste). Schritt für Schritt je Gerät: `install.html` (https://janbrueckner.github.io/billionSUNS/install.html).
 
 Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages automatisch.
 

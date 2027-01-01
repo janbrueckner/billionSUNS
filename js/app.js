@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.38.0';
+export const APP_VERSION = '1.38.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -46,7 +46,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; $('btnInstall
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('btnInstall').onclick = async () => {
   const e = installEvt;
-  if (!e) { if (IOS) toast(tl('So installierst du billionSUNS: unten in Safari auf „Teilen“ (□↑) tippen, dann „Zum Home-Bildschirm“.', 'To install billionSUNS: tap Share (□↑) in Safari, then “Add to Home Screen”.'), 9000); return; }
+  if (!e) { location.href = 'install.html'; return; }   // iPhone/iPad: Seite mit den Schritten für dieses Gerät
   installEvt = null; $('btnInstall').hidden = true;
   try { await e.prompt(); } catch { /* bereits angezeigt */ }
 };

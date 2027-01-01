@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>billionSUNS installieren</title>
+<meta name="description" content="billionSUNS auf iPhone, iPad, Mac und Windows installieren.">
+<meta name="theme-color" content="#02060b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="billionSUNS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+  // Vom Home-Bildschirm/Dock gestartet: gleich in die App
+  if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) location.replace('./');
+</script>
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(vendor/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(vendor/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+:root{--bg:#02060b;--ink:#d4f3f6;--muted:#6fa3ab;--accent:#46d6e6;--line:rgba(70,214,230,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:500 18px/1.45 "Barlow Condensed",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:calc(env(safe-area-inset-top) + 28px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 28px) calc(env(safe-area-inset-left) + 20px);
+  background:radial-gradient(ellipse at 50% -20%,rgba(70,214,230,.16),transparent 60%),var(--bg)}
+main{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+header img{width:64px;height:64px;border-radius:14px}
+h1{font-weight:600;font-size:32px;margin:0;letter-spacing:.02em}
+h1+p{margin:0;color:var(--muted)}
+section{border:1px solid var(--line);background:rgba(3,12,18,.84);border-radius:12px;padding:18px 18px 16px;margin-bottom:16px}
+h2{font-weight:600;font-size:22px;margin:0 0 10px;color:var(--accent)}
+ol{margin:0;padding-left:1.3em}li{margin:.35em 0}
+b{color:#fff;font-weight:600}
+.btn{display:block;width:100%;padding:16px;border:1px solid var(--accent);border-radius:10px;background:rgba(70,214,230,.18);color:var(--accent);
+  font:600 22px "Barlow Condensed",system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+.btn.quiet{background:none;border-color:var(--line);color:var(--ink);font-size:19px;padding:12px}
+.note{color:var(--muted);font-size:16px;margin:10px 0 0}
+details{margin-top:6px}summary{cursor:pointer;color:var(--muted)}
+details section{margin:12px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/icon-192.png" alt="">
+    <div><h1>billionSUNS</h1><p data-en="Install on your device">Auf deinem Gerät installieren</p></div>
+  </header>
+
+  <div id="here"></div>
+
+  <p><a class="btn quiet" href="./" data-en="Open billionSUNS in the browser">billionSUNS im Browser öffnen</a></p>
+
+  <details id="more">
+    <summary data-en="Other devices">Andere Geräte</summary>
+    <div id="others"></div>
+  </details>
+</main>
+
+<template id="t-button">
+  <section>
+    <h2 data-en="Install with one click">Mit einem Klick installieren</h2>
+    <button class="btn" id="go" data-en="Install billionSUNS">billionSUNS installieren</button>
+    <p class="note" data-en="Afterwards billionSUNS starts like a normal program – from the Start menu, the taskbar or the Dock.">Danach startet billionSUNS wie ein normales Programm – aus dem Startmenü, der Taskleiste oder dem Dock.</p>
+  </section>
+</template>
+<template id="t-done">
+  <section>
+    <h2 data-en="Installed">Installiert</h2>
+    <p data-en="billionSUNS is installed. You can close this page and start it like any other program.">billionSUNS ist installiert. Du kannst diese Seite schließen und es wie jedes andere Programm starten.</p>
+  </section>
+</template>
+<template id="t-ios">
+  <section>
+    <h2><span class="dev">iPhone</span><span data-en=" with Safari"> mit Safari</span></h2>
+    <ol>
+      <li data-en="Tap the Share button (□↑). If you don’t see it: tap “…” first.">Auf <b>Teilen</b> (□↑) tippen. Siehst du es nicht: erst auf <b>„…“</b> tippen.</li>
+      <li data-en="Choose “Add to Home Screen” (scroll down if needed).">„<b>Zum Home-Bildschirm</b>“ wählen (falls nötig nach unten wischen).</li>
+      <li data-en="Tap “Add”.">Auf „<b>Hinzufügen</b>“ tippen.</li>
+    </ol>
+    <p class="note" data-en="billionSUNS then appears as an icon on your Home Screen and opens full screen.">billionSUNS liegt danach als Symbol auf dem Home-Bildschirm und öffnet sich ohne Browserleiste.</p>
+  </section>
+</template>
+<template id="t-ios-other">
+  <section>
+    <h2 data-en="Please open in Safari">Bitte in Safari öffnen</h2>
+    <p data-en="On iPhone and iPad, billionSUNS installs most reliably from Safari. Copy the address and open it in Safari:">Auf iPhone und iPad klappt das Installieren sicher über Safari. Adresse kopieren und in Safari öffnen:</p>
+    <button class="btn" id="copy" data-en="Copy address">Adresse kopieren</button>
+  </section>
+</template>
+<template id="t-macsafari">
+  <section>
+    <h2 data-en="Mac with Safari">Mac mit Safari</h2>
+    <ol>
+      <li data-en="In the menu bar choose File → “Add to Dock…”.">In der Menüleiste <b>Ablage → „Zum Dock hinzufügen …“</b> wählen.</li>
+      <li data-en="Click “Add”.">Auf „<b>Hinzufügen</b>“ klicken.</li>
+    </ol>
+    <p class="note" data-en="Requires macOS Sonoma or newer. billionSUNS then sits in the Dock and in your Applications folder.">Braucht macOS Sonoma oder neuer. billionSUNS liegt danach im Dock und im Programme-Ordner.</p>
+  </section>
+</template>
+<template id="t-chromium">
+  <section>
+    <h2 data-en="Windows or Mac with Edge or Chrome">Windows oder Mac mit Edge oder Chrome</h2>
+    <ol>
+      <li data-en="Open this page in Edge or Chrome.">Diese Seite in <b>Edge</b> oder <b>Chrome</b> öffnen.</li>
+      <li data-en="Click “Install billionSUNS” – or the install icon at the right of the address bar.">Auf „<b>billionSUNS installieren</b>“ klicken – oder auf das Installieren-Symbol rechts in der Adressleiste.</li>
+    </ol>
+  </section>
+</template>
+<template id="t-chromium-wait">
+  <section>
+    <h2 data-en="Install">Installieren</h2>
+    <p data-en="Click the install icon at the right of the address bar (in Edge also: menu ⋯ → Apps).">Rechts in der Adressleiste auf das <b>Installieren-Symbol</b> klicken (in Edge auch: Menü ⋯ → <b>Apps</b>).</p>
+    <p class="note" data-en="If billionSUNS is already installed, the browser offers no install – start it from the Start menu or the Dock instead.">Ist billionSUNS schon installiert, bietet der Browser nichts an – dann einfach aus dem Startmenü bzw. Dock starten.</p>
+  </section>
+</template>
+<template id="t-firefox">
+  <section>
+    <h2 data-en="Please use Edge or Chrome">Bitte Edge oder Chrome verwenden</h2>
+    <p data-en="Firefox does not reliably install billionSUNS as a program. Open this address in Edge (preinstalled on Windows) or Chrome:">Firefox installiert billionSUNS nicht zuverlässig als Programm. Öffne diese Adresse in Edge (auf Windows vorinstalliert) oder Chrome:</p>
+    <button class="btn" id="copy" data-en="Copy address">Adresse kopieren</button>
+  </section>
+</template>
+
+<script>
+const EN = !/^de\b/i.test(navigator.language || 'de');
+if (EN) { document.documentElement.lang = 'en'; document.title = 'Install billionSUNS'; }
+const tr = root => { if (EN) root.querySelectorAll('[data-en]').forEach(n => { n.textContent = n.dataset.en; }); return root; };
+const tpl = id => tr(document.getElementById(id).content.cloneNode(true));
+const ua = navigator.userAgent;
+const IPAD = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IOS = IPAD || /iPhone|iPod/.test(ua);
+const IOS_OTHER = IOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+const MAC = !IOS && /Macintosh/.test(ua);
+const FIREFOX = !IOS && /Firefox\//.test(ua);
+const CHROMIUM = !IOS && !!window.chrome && /Chrome\//.test(ua);
+const SAFARI_MAC = MAC && !CHROMIUM && !FIREFOX && /Safari\//.test(ua);
+const here = document.getElementById('here'), others = document.getElementById('others');
+const APP_URL = new URL('./', location.href).href;
+
+function iosBlock() { const f = tpl('t-ios'); f.querySelector('.dev').textContent = IPAD ? 'iPad' : 'iPhone'; return f; }
+function bindCopy(root) {
+  const b = root.querySelector('#copy'); if (!b) return;
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(APP_URL); b.textContent = EN ? 'Copied ✓' : 'Kopiert ✓'; }
+    catch { prompt(EN ? 'Address:' : 'Adresse:', APP_URL); }
+  };
+}
+
+let main;
+if (IOS_OTHER) main = tpl('t-ios-other');
+else if (IOS) main = iosBlock();
+else if (SAFARI_MAC) main = tpl('t-macsafari');
+else if (FIREFOX) main = tpl('t-firefox');
+else if (CHROMIUM) main = tpl('t-chromium-wait');
+else main = tpl('t-chromium');
+bindCopy(main); here.append(main);
+
+// Alle übrigen Wege unter „Andere Geräte“
+const rest = [];
+if (!IOS || IOS_OTHER) rest.push(iosBlock());
+if (!SAFARI_MAC) rest.push(tpl('t-macsafari'));
+if (!CHROMIUM || FIREFOX) rest.push(tpl('t-chromium'));
+rest.forEach(f => others.append(f));
+
+// Edge/Chrome: echter Ein-Klick-Knopf, sobald der Browser die Installation anbietet
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  const f = tpl('t-button'); const go = f.querySelector('#go');
+  go.onclick = async () => { try { await e.prompt(); const c = await e.userChoice; if (c && c.outcome === 'accepted') done(); } catch {} };
+  here.replaceChildren(f);
+});
+function done() { here.replaceChildren(tpl('t-done')); }
+window.addEventListener('appinstalled', done);
+</script>
+</body>
+</html>
