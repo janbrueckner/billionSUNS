@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.47.0';
+export const APP_VERSION = '1.48.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -768,7 +768,7 @@ function bindMusic() {
 function syncDock() {
   $('btnExplore').classList.toggle('on', !$('explore').hidden);
   $('btnSettings').classList.toggle('on', !$('settings').hidden);
-  $('btnMenu').classList.toggle('on', !$('filter').hidden);
+  $('btnMenu').classList.toggle('on', !$('filter').hidden); $('btnMenu').setAttribute('aria-expanded', !$('filter').hidden);
   $('btnAR').classList.toggle('on', arOn);
   $('btn3D').classList.toggle('on', !$('scene3d').hidden);
   $('btnNight').classList.toggle('on', S.night);
@@ -1148,6 +1148,9 @@ function bindOrrery() {
     const k = e.target.dataset.oo; if (!k) return;
     S.or = { ...S.or, [k]: e.target.checked }; save(); applyOrOpts(); orUpdate(k !== 'labels');
   };
+  menuKit($('orMenu'), { title: tl('Anzeige', 'Display'), btn: $('orMenuBtn'), commit: () => {
+    const o = {}; $('orMenu').querySelectorAll('.tg[data-oo]:not([data-solo])').forEach(x => { if (!x.closest('.frow').hidden) o[x.dataset.oo] = x.checked; });
+    S.or = { ...S.or, ...o }; save(); if (orSys) { applyOrOpts(); orUpdate(true); } } });
   $('orInfo').onclick = e => {
     const c = e.target.closest('[data-moon]'); if (c) return pickMoon(c.dataset.moon);
     if (e.target.closest('[data-ci]')) { S.or = { ...S.or, infoOpen: !S.or.infoOpen }; save(); renderOrInfo(); $('orInfo').scrollTop = 0; }
@@ -1399,6 +1402,8 @@ function bindSolar() {
   $('solMenuBtn').onclick = e => { e.stopPropagation(); $('solMenu').hidden = !$('solMenu').hidden; };
   $('solHost').addEventListener('pointerdown', () => { $('solMenu').hidden = true; });
   $('solMenu').onchange = e => { const k = e.target.dataset.so; if (!k) return; S.sol = { ...S.sol, [k]: e.target.checked }; save(); solar && solar.setOpts(S.sol); };
+  menuKit($('solMenu'), { title: tl('Ebenen', 'Layers'), btn: $('solMenuBtn'), commit: () => {
+    const o = {}; $('solMenu').querySelectorAll('.tg[data-so]').forEach(x => { o[x.dataset.so] = x.checked; }); S.sol = { ...S.sol, ...o }; save(); solar && solar.setOpts(S.sol); } });
   $('solTime').oninput = () => solSetOffset(solDays(+$('solTime').value));
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => solSetOffset(Math.round(solOffset) + +b.dataset.st));
   $('solPlay').onclick = () => { solPlay = !solPlay; solLastT = 0; $('solPlay').classList.toggle('on', solPlay); $('solPlay').textContent = solPlay ? '❚❚' : '▶'; };
@@ -1598,7 +1603,8 @@ function bindCosmos() {
   $('cosChips').onclick = e => { const b = e.target.closest('[data-cf]'); if (b && cosmos) cosmos.focus(b.dataset.cf); };
   $('cosMenuBtn').onclick = e => { e.stopPropagation(); $('cosMenu').hidden = !$('cosMenu').hidden; };
   $('cosHost').addEventListener('pointerdown', () => { $('cosMenu').hidden = true; });
-  $('cosMenu').onclick = e => { if (!e.target.closest('[data-coall]')) return; const on = {}; for (const k of Object.keys(DEFAULTS.cos)) if (typeof DEFAULTS.cos[k] === 'boolean') on[k] = true; S.cos = { ...S.cos, ...on }; save(); syncCosMenu(); cosmos && cosmos.setOpts(S.cos); };
+  menuKit($('cosMenu'), { title: tl('Ebenen', 'Layers'), btn: $('cosMenuBtn'), commit: () => {
+    const o = {}; $('cosMenu').querySelectorAll('.tg[data-co]').forEach(x => { o[x.dataset.co] = x.checked; }); S.cos = { ...S.cos, ...o }; save(); cosmos && cosmos.setOpts(S.cos); } });
   $('cosMenu').onchange = e => { const k = e.target.dataset.co; if (!k) return; S.cos = { ...S.cos, [k]: e.target.checked }; save(); cosmos && cosmos.setOpts(S.cos); };
   $('cosInfo').onclick = e => {
     const a = e.target.closest('[data-ca]');
@@ -1638,25 +1644,69 @@ function updateTrack() {
   sky.track = computeTrack(body, mo, new Date(t), frame.obs); dirty = true;
 }
 
+// ---------- Menüs (☰) ----------
+// Kopf mit Titel, Zähler und Leuchtleiste (ein Segment je Ebene in ihrer Farbe), darunter „Alle an“ / „Alle aus“.
+// Zum Gesamtschalter gehören alle Zeilenschalter außer [data-solo] (Darstellung statt Ebene) und ausgeblendeten Zeilen.
+// commit(on) übernimmt den neuen Stand aller Schalter auf einmal; die Schalter kippen dabei als Welle nacheinander.
+function menuKit(menu, { title, commit, btn, before }) {
+  const kit = document.createElement('div'); kit.className = 'mkit';
+  kit.innerHTML = `<div class="mhead"><span class="mtitle">${title}</span><span class="mcount"></span></div><div class="mticks" aria-hidden="true"></div>
+    <div class="mall" role="group" aria-label="${tl('Alle Ebenen', 'All layers')}"><button type="button" data-all="1"><i></i>${tl('Alle an', 'All on')}</button><button type="button" data-all="0"><i></i>${tl('Alle aus', 'All off')}</button></div>`;
+  menu.insertBefore(kit, before || menu.firstChild);
+  const items = () => [...menu.querySelectorAll('.frow .tg:not([data-solo])')].filter(x => !x.closest('.frow').hidden);
+  const color = x => { const w = x.closest('.frow').querySelector('.sw'); if (!w || w.classList.contains('trk')) return '#ffb547'; const c = w.style.background; return /gradient/.test(c) ? c : c || '#46d6e6'; };
+  const sync = () => {
+    const xs = items(), on = xs.filter(x => x.checked).length, tk = kit.querySelector('.mticks');
+    kit.querySelector('.mcount').innerHTML = `<b>${on}</b> / ${xs.length} ${tl('an', 'on')}`;
+    if (tk.childElementCount !== xs.length) tk.innerHTML = xs.map((x, i) => { const c = color(x); return `<i style="--i:${i};--c:${c};--g:${/gradient/.test(c) ? '#46d6e6' : c}"></i>`; }).join('');
+    xs.forEach((x, i) => tk.children[i].classList.toggle('on', x.checked));
+    kit.querySelector('[data-all="1"]').classList.toggle('on', on === xs.length);
+    kit.querySelector('[data-all="0"]').classList.toggle('on', on === 0);
+    kit.querySelector('[data-all="1"]').setAttribute('aria-pressed', on === xs.length); kit.querySelector('[data-all="0"]').setAttribute('aria-pressed', on === 0);
+    [...menu.querySelectorAll('.frow,.fhead')].forEach((r, i) => r.style.setProperty('--i', i));
+  };
+  kit.querySelector('.mall').onclick = e => {
+    const b = e.target.closest('[data-all]'); if (!b) return;
+    const on = b.dataset.all === '1';
+    menu.classList.remove('wave'); void menu.offsetWidth; menu.classList.add('wave');
+    clearTimeout(menu.waveT); menu.waveT = setTimeout(() => menu.classList.remove('wave'), 1200);
+    items().forEach(x => { x.checked = on; });
+    commit(on); sync();
+  };
+  menu.addEventListener('change', sync);
+  const shown = () => { if (btn) { btn.classList.toggle('on', !menu.hidden); btn.setAttribute('aria-expanded', !menu.hidden); } if (!menu.hidden) sync(); };
+  new MutationObserver(shown).observe(menu, { attributes: true, attributeFilter: ['hidden'] }); shown();
+  return { sync };
+}
+
 // ---------- Filter ----------
+let filterKit = null;
+function syncFilterHeads() {
+  $('filterList').querySelectorAll('[data-group]').forEach(h => {
+    const cs = CATS.filter(c => c.group === h.dataset.group), on = cs.filter(c => S.filter[c.id]).length;
+    h.checked = on === cs.length; h.indeterminate = on > 0 && on < cs.length;
+    const n = h.closest('.fhead').querySelector('.gcount'); if (n) n.textContent = `${on}/${cs.length}`;
+  });
+}
+function filterApplied() {
+  save(); dirty = true; cardKey = null;
+  if (scene && !$('scene3d').hidden) scene.setSky(frame, catalog, bodies.filter(b => S.filter[b.cat] !== false));
+}
 function buildFilter() {
   const groups = [...new Set(CATS.map(c => c.group))];
   const count = c => c === 'star' ? catalog.stars.filter(s => s[2] <= 6.5).length
     : ['cluster', 'nebula', 'galaxy'].includes(c) ? catalog.dso.filter(d => dsoCat(d.type) === c).length
     : bodies.filter(b => b.cat === c).length;
-  $('filterList').innerHTML = groups.map(g => `<div class="fgroup"><label class="fhead"><input type="checkbox" data-group="${esc(g)}"><b>${esc(g)}</b></label>` +
-    CATS.filter(c => c.group === g).map(c => `<label class="frow"><input type="checkbox" data-cat="${c.id}" ${S.filter[c.id] ? 'checked' : ''}>
-      <span class="sw" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="muted small">${count(c.id)}</span></label>`).join('') + '</div>').join('') +
-    `<div class="fgroup"><div class="fhead"><b>${tl('Anzeige', 'Display')}</b></div>
-      <label class="frow"><input type="checkbox" data-opt="track" ${S.track ? 'checked' : ''}><span class="sw trk"></span><span>${tl('Bahnverlauf (gewähltes Objekt)', 'Path (selected object)')}</span></label>
-      <label class="frow"><input type="checkbox" data-opt="open3d" ${S.open3d ? 'checked' : ''}><span class="sw" style="background:#46d6e6"></span><span>${tl('3D-Modell beim Antippen', '3D model on tap')}</span></label>
-      <label class="frow"><input type="checkbox" data-opt="lines" ${S.opts.lines ? 'checked' : ''}><span class="sw" style="background:#7d8fc9"></span><span>${tl('Sternbildlinien', 'Constellation lines')}</span></label>
-      <label class="frow"><input type="checkbox" data-opt="names" ${S.opts.names ? 'checked' : ''}><span class="sw" style="background:#c9d3f0"></span><span>${tl('Beschriftungen', 'Labels')}</span></label></div>`;
-  const syncHeads = () => $('filterList').querySelectorAll('[data-group]').forEach(h => {
-    const cs = CATS.filter(c => c.group === h.dataset.group), on = cs.filter(c => S.filter[c.id]).length;
-    h.checked = on === cs.length; h.indeterminate = on > 0 && on < cs.length;
-  });
-  syncHeads();
+  const row = (attr, on, color, name, n = '') => `<label class="frow"><span class="sw${color ? '' : ' trk'}"${color ? ` style="background:${color}"` : ''}></span><span>${name}</span>${n}<input type="checkbox" class="tg" ${attr} ${on ? 'checked' : ''}></label>`;
+  $('filterList').innerHTML = groups.map(g => `<div class="fgroup"><label class="fhead"><b>${esc(g)}</b><span class="gcount"></span><input type="checkbox" class="tg" data-group="${esc(g)}"></label>` +
+    CATS.filter(c => c.group === g).map(c => row(`data-cat="${c.id}"`, S.filter[c.id], c.color, esc(c.name), `<span class="muted small">${count(c.id)}</span>`)).join('') + '</div>').join('') +
+    `<div class="fgroup"><div class="fhead"><b>${tl('Anzeige', 'Display')}</b></div>` +
+      row('data-opt="track"', S.track, null, tl('Bahnverlauf (gewähltes Objekt)', 'Path (selected object)')) +
+      row('data-opt="lines"', S.opts.lines, '#7d8fc9', tl('Sternbildlinien', 'Constellation lines')) +
+      row('data-opt="names"', S.opts.names, '#c9d3f0', tl('Beschriftungen', 'Labels')) +
+      `<div class="msep">${tl('Bedienung', 'Interaction')}</div>` +
+      row('data-opt="open3d" data-solo', S.open3d, '#46d6e6', tl('3D-Modell beim Antippen', '3D model on tap')) + '</div>';
+  syncFilterHeads();
   $('filterList').onchange = e => {
     const t = e.target;
     if (t.dataset.cat) S.filter[t.dataset.cat] = t.checked;
@@ -1665,10 +1715,17 @@ function buildFilter() {
     else if (t.dataset.opt) S.opts[t.dataset.opt] = t.checked;
     if (t.dataset.group) { CATS.filter(c => c.group === t.dataset.group).forEach(c => (S.filter[c.id] = t.checked));
       $('filterList').querySelectorAll('[data-cat]').forEach(x => (x.checked = S.filter[x.dataset.cat])); }
-    syncHeads(); save(); dirty = true; cardKey = null;
-    if (scene && !$('scene3d').hidden) scene.setSky(frame, catalog, bodies.filter(b => S.filter[b.cat] !== false));
+    syncFilterHeads(); filterApplied();
   };
-  $('filterAll').onclick = () => { CATS.forEach(c => (S.filter[c.id] = true)); buildFilter(); save(); dirty = true; };
+  if (!filterKit) filterKit = menuKit($('filter'), {
+    title: tl('Filter', 'Filter'), before: $('filterList'), btn: null,
+    commit: on => {
+      CATS.forEach(c => (S.filter[c.id] = on)); S.opts.lines = on; S.opts.names = on;
+      if (S.track !== on) { S.track = on; sky.track = null; updateTrack(); }
+      syncFilterHeads(); filterApplied();
+    },
+  });
+  filterKit.sync();
 }
 
 // ---------- Entdecken ----------

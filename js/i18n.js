@@ -49,7 +49,7 @@ const HTML_EN = {
   'Milchstraße (Modell)': 'Milky Way (model)', 'Spiralarme (Messung)': 'Spiral arms (measured)', 'Kugelsternhaufen': 'Globular clusters',
   'Exoplaneten (NASA)': 'Exoplanets (NASA)', 'Galaxien bis 12 Mpc': 'Galaxies within 12 Mpc', 'Kosmisches Netz (2MRS)': 'Cosmic web (2MRS)',
   'Gruppen, Haufen, Superhaufen': 'Groups, clusters, superclusters', 'Haufengas (Röntgen)': 'Cluster gas (X-ray)', 'Einzugsgebiete, Strömung': 'Basins of attraction, flow',
-  'Maßstabsringe': 'Scale rings', 'Hintergrundstrahlung': 'Cosmic microwave background', 'Alle Ebenen an': 'All layers on',
+  'Maßstabsringe': 'Scale rings', 'Hintergrundstrahlung': 'Cosmic microwave background', 'Alle Ebenen an': 'All layers on', 'Darstellung': 'Display',
   'Zurück': 'Back', 'Webseite': 'Web page', 'Lade Seite …': 'Loading page …', 'Alle einblenden': 'Show all',
   'Bild des Tages': 'Picture of the Day', 'Mars-Rover': 'Mars rovers', 'Erde (EPIC)': 'Earth (EPIC)', 'Archivsuche': 'Archive search',
   'z. B. Saturn, Carina Nebula, Webb': 'e.g. Saturn, Carina Nebula, Webb', 'Suchen': 'Search',

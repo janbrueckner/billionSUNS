@@ -9,6 +9,8 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
 - **AR**: Gerät gen Himmel halten (iPhone/iPad, Android). Abweichungen über „Kompass-Korrektur“ in den Einstellungen ausgleichen.
 - **Zeitreise**: Zeit oben rechts antippen. ±12 h, Datum frei wählbar, Zeitraffer.
 - **Nachtmodus**: rote Darstellung.
+- **Menüs (☰)**: Filter am Himmel und Ebenen in Sonnensystem, Kosmos und Planeten-3D mit Zähler, Leuchtleiste (ein Segment je Ebene in ihrer Farbe)
+  und „Alle an / Alle aus“; Einstellungen wie „Monde 5× vergrößert“ oder „3D-Modell beim Antippen“ stehen gesondert und zählen nicht mit.
 - **Umgebung (LiDAR)**: Scan mit einer LiDAR-App erstellen (z. B. Polycam, 3d Scanner App), als **GLB, OBJ oder PLY** exportieren
   und unter *Quellen → Umgebung* importieren. Die App vereinfacht den Scan zu glatten Silhouetten, zeigt ihn in 3D
   (Draufsicht oder Ich-Perspektive mit Sternen und Planeten) und blendet die Umgebung als Horizontlinie in die Himmelskarte ein.

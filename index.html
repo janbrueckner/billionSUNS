@@ -59,7 +59,7 @@
 <div id="freezeFrame"></div>
 
 <div id="zoomBtns">
-  <button id="btnMenu" title="Filter" aria-label="Filter"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
+  <button id="btnMenu" class="menuBtn" title="Filter" aria-label="Filter" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
   <button id="zIn" aria-label="Hineinzoomen">+</button>
   <button id="zOut" aria-label="Herauszoomen">−</button>
   <button id="btnHold" hidden aria-pressed="false" title="Nachführung: Bild am Himmel festhalten" aria-label="Nachführung: Bild am Himmel festhalten"><svg viewBox="0 0 24 24"><path d="M11 2h2v4h-2zm0 16h2v4h-2zM2 11h4v2H2zm16 0h4v2h-4zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
@@ -138,12 +138,13 @@
     <div id="orTools">
       <button data-ov="earth">Von der Erde</button><button data-ov="pole">Von oben</button><button data-ov="planet" class="on">Nah</button>
     </div>
-    <button id="orMenuBtn" aria-label="Anzeige-Optionen">☰</button>
-    <div id="orMenu" class="pop" hidden>
-      <label class="frow"><input type="checkbox" data-oo="orbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen</span></label>
-      <label class="frow"><input type="checkbox" data-oo="labels"><span class="sw" style="background:#46d6e6"></span><span>Namen</span></label>
-      <label class="frow" id="orSatRow"><input type="checkbox" data-oo="sats"><span class="sw" style="background:#d4f3f6"></span><span>Satelliten</span></label>
-      <label class="frow"><input type="checkbox" data-oo="boost"><span class="sw" style="background:#ffb547"></span><span>Monde 5× vergrößert</span></label>
+    <button id="orMenuBtn" class="menuBtn" title="Anzeige-Optionen" aria-label="Anzeige-Optionen" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
+    <div id="orMenu" class="pop menu" hidden>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Bahnen</span><input type="checkbox" class="tg" data-oo="orbits"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Namen</span><input type="checkbox" class="tg" data-oo="labels"></label>
+      <label class="frow" id="orSatRow"><span class="sw" style="background:#d4f3f6"></span><span>Satelliten</span><input type="checkbox" class="tg" data-oo="sats"></label>
+      <div class="msep">Darstellung</div>
+      <label class="frow"><span class="sw" style="background:#ffb547"></span><span>Monde 5× vergrößert</span><input type="checkbox" class="tg" data-oo="boost" data-solo></label>
     </div>
   </div>
   <div id="orFoot">
@@ -161,16 +162,16 @@
   <div id="solStage"><div id="solHost"></div><div id="solLabels"></div>
     <div id="solLoad" class="loadbox" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lbHead"><b class="lbTitle"></b><span class="lbPct">0 %</span></div><div class="lbBar"><i></i></div><div class="lbStep"></div></div>
     <div id="solChips"></div>
-    <button id="solMenuBtn" aria-label="Anzeige-Optionen">☰</button>
-    <div id="solMenu" class="pop" hidden>
-      <label class="frow"><input type="checkbox" data-so="orbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Planeten</span></label>
-      <label class="frow"><input type="checkbox" data-so="moonOrbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Monde</span></label>
-      <label class="frow"><input type="checkbox" data-so="moons"><span class="sw" style="background:#46d6e6"></span><span>Monde</span></label>
-      <label class="frow"><input type="checkbox" data-so="sats"><span class="sw" style="background:#d4f3f6"></span><span>Satelliten</span></label>
-      <label class="frow"><input type="checkbox" data-so="minor"><span class="sw" style="background:#e8975a"></span><span>Zwergplaneten &amp; Kleinkörper</span></label>
-      <label class="frow"><input type="checkbox" data-so="belts"><span class="sw" style="background:#c3b39c"></span><span>Asteroiden- &amp; Kuipergürtel</span></label>
-      <label class="frow"><input type="checkbox" data-so="helio"><span class="sw" style="background:#46d6e6"></span><span>Heliosphäre &amp; Raumsonden</span></label>
-      <label class="frow"><input type="checkbox" data-so="labels"><span class="sw" style="background:#46d6e6"></span><span>Namen</span></label>
+    <button id="solMenuBtn" class="menuBtn" title="Anzeige-Optionen" aria-label="Anzeige-Optionen" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
+    <div id="solMenu" class="pop menu" hidden>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Planeten</span><input type="checkbox" class="tg" data-so="orbits"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Monde</span><input type="checkbox" class="tg" data-so="moonOrbits"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Monde</span><input type="checkbox" class="tg" data-so="moons"></label>
+      <label class="frow"><span class="sw" style="background:#d4f3f6"></span><span>Satelliten</span><input type="checkbox" class="tg" data-so="sats"></label>
+      <label class="frow"><span class="sw" style="background:#e8975a"></span><span>Zwergplaneten &amp; Kleinkörper</span><input type="checkbox" class="tg" data-so="minor"></label>
+      <label class="frow"><span class="sw" style="background:#c3b39c"></span><span>Asteroiden- &amp; Kuipergürtel</span><input type="checkbox" class="tg" data-so="belts"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Heliosphäre &amp; Raumsonden</span><input type="checkbox" class="tg" data-so="helio"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Namen</span><input type="checkbox" class="tg" data-so="labels"></label>
     </div>
     <div id="solHud"></div>
   </div>
@@ -188,21 +189,20 @@
   <div id="cosStage"><div id="cosHost"></div><div id="cosLabels"></div>
     <div id="cosLoad" class="loadbox" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lbHead"><b class="lbTitle"></b><span class="lbPct">0 %</span></div><div class="lbBar"><i></i></div><div class="lbStep"></div></div>
     <div id="cosChips"></div>
-    <button id="cosMenuBtn" aria-label="Anzeige-Optionen">☰</button>
-    <div id="cosMenu" class="pop" hidden>
-      <label class="frow"><input type="checkbox" data-co="mw"><span class="sw" style="background:#d4f3f6"></span><span>Milchstraße (Modell)</span></label>
-      <label class="frow"><input type="checkbox" data-co="arms"><span class="sw" style="background:#46d6e6"></span><span>Spiralarme (Messung)</span></label>
-      <label class="frow"><input type="checkbox" data-co="gcs"><span class="sw" style="background:#8fc9d1"></span><span>Kugelsternhaufen</span></label>
-      <label class="frow"><input type="checkbox" data-co="exo"><span class="sw" style="background:#ffb547"></span><span>Exoplaneten (NASA)</span></label>
-      <label class="frow"><input type="checkbox" data-co="galaxies"><span class="sw" style="background:#c4dcff"></span><span>Galaxien bis 12 Mpc</span></label>
-      <label class="frow"><input type="checkbox" data-co="web"><span class="sw" style="background:#46d6e6"></span><span>Kosmisches Netz (2MRS)</span></label>
-      <label class="frow"><input type="checkbox" data-co="rings"><span class="sw" style="background:#46d6e6"></span><span>Gruppen, Haufen, Superhaufen</span></label>
-      <label class="frow"><input type="checkbox" data-co="flow"><span class="sw" style="background:#ffb547"></span><span>Einzugsgebiete, Strömung</span></label>
-      <label class="frow"><input type="checkbox" data-co="xray"><span class="sw" style="background:#6b5cff"></span><span>Haufengas (Röntgen)</span></label>
-      <label class="frow"><input type="checkbox" data-co="scale"><span class="sw" style="background:#46d6e6"></span><span>Maßstabsringe</span></label>
-      <label class="frow"><input type="checkbox" data-co="cmb"><span class="sw" style="background:linear-gradient(90deg,#46d6e6 50%,#ffb547 50%)"></span><span>Hintergrundstrahlung</span></label>
-      <label class="frow"><input type="checkbox" data-co="labels"><span class="sw" style="background:#46d6e6"></span><span>Namen</span></label>
-      <button class="coAll" data-coall>Alle Ebenen an</button>
+    <button id="cosMenuBtn" class="menuBtn" title="Anzeige-Optionen" aria-label="Anzeige-Optionen" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
+    <div id="cosMenu" class="pop menu" hidden>
+      <label class="frow"><span class="sw" style="background:#d4f3f6"></span><span>Milchstraße (Modell)</span><input type="checkbox" class="tg" data-co="mw"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Spiralarme (Messung)</span><input type="checkbox" class="tg" data-co="arms"></label>
+      <label class="frow"><span class="sw" style="background:#8fc9d1"></span><span>Kugelsternhaufen</span><input type="checkbox" class="tg" data-co="gcs"></label>
+      <label class="frow"><span class="sw" style="background:#ffb547"></span><span>Exoplaneten (NASA)</span><input type="checkbox" class="tg" data-co="exo"></label>
+      <label class="frow"><span class="sw" style="background:#c4dcff"></span><span>Galaxien bis 12 Mpc</span><input type="checkbox" class="tg" data-co="galaxies"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Kosmisches Netz (2MRS)</span><input type="checkbox" class="tg" data-co="web"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Gruppen, Haufen, Superhaufen</span><input type="checkbox" class="tg" data-co="rings"></label>
+      <label class="frow"><span class="sw" style="background:#ffb547"></span><span>Einzugsgebiete, Strömung</span><input type="checkbox" class="tg" data-co="flow"></label>
+      <label class="frow"><span class="sw" style="background:#6b5cff"></span><span>Haufengas (Röntgen)</span><input type="checkbox" class="tg" data-co="xray"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Maßstabsringe</span><input type="checkbox" class="tg" data-co="scale"></label>
+      <label class="frow"><span class="sw" style="background:linear-gradient(90deg,#46d6e6 50%,#ffb547 50%)"></span><span>Hintergrundstrahlung</span><input type="checkbox" class="tg" data-co="cmb"></label>
+      <label class="frow"><span class="sw" style="background:#46d6e6"></span><span>Namen</span><input type="checkbox" class="tg" data-co="labels"></label>
     </div>
     <div id="cosHud"></div>
   </div>
@@ -232,9 +232,8 @@
 </section>
 
 <!-- Filter -->
-<aside id="filter" class="pop" hidden>
+<aside id="filter" class="pop menu" hidden>
   <div id="filterList"></div>
-  <div class="actions"><button id="filterAll">Alle einblenden</button></div>
 </aside>
 
 <!-- Entdecken -->
