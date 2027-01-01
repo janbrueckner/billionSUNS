@@ -71,9 +71,9 @@ STUECKE = [
          instrumente='Nur Synthesizer: Radiopuls, Bass, zwei Sequenzen, Flächen, künstliche Stimmen, gleitender Leitton, Glocken, Knistern',
          neu='Jetzt in der App. Ganz neues Stück ohne eine einzige Aufnahme. Der Grundschlag ist die Drehung des Pulsars B0329+54, einmal alle 0,71 Sekunden.',
          marken=[['1:54', 'Alles läuft'], ['3:26', 'Stille'], ['4:57', 'Weite'], ['7:03', 'Wird langsamer']]),
-    dict(id='horizont', titel='Ereignishorizont', datei='horizont_1.mp3', stand='probe', fassung='Neu, Fassung 1', stimmung='Ruhig, dunkel und weit, mit einem stetigen Sog nach unten. Am Ende hell.',
+    dict(id='horizont', titel='Ereignishorizont', fassung='Neu, Fassung 1, seit Version 1.42', stimmung='Ruhig, dunkel und weit, mit einem stetigen Sog nach unten. Am Ende hell.',
          instrumente='Acoustic Shadows: Northern Sky, Dark Dream, Jasmine, ferne Trompete, Posaune, Shepard-Ton, Glocken, Triangel, Becken. Dazu Marimba, Filzklavier, Klangschale, tiefer Grundton',
-         neu='Hörprobe, noch nicht in der App. Ein Ruf fällt in ein Schwarzes Loch und kommt immer langsamer und dunkler an, die Marimba kreist immer schneller. Hinter dem Horizont läuft alles rückwärts.',
+         neu='Jetzt in der App. Ein Ruf fällt in ein Schwarzes Loch und kommt immer langsamer und dunkler an, die Marimba kreist immer schneller. Hinter dem Horizont läuft alles rückwärts.',
          marken=[['0:40', 'Erster Ruf'], ['4:22', 'Der Fall'], ['5:12', 'Horizont'], ['7:37', 'Letzter Ruf']]),
 ]
 

@@ -84,14 +84,14 @@ Pauken gibt es in Discover nicht.
 - Neue Klänge speichern: `aurender waehl <plugin> <ordner>` lässt ein Fenster offen und sichert jeden gewählten Klang von selbst (braucht Klicks im Vordergrund).
 - Wird es in einem Stück benutzt, Quellenangabe um „SA Recordings: Lea Bertucci – Acoustic Shadows“ ergänzen.
 
-**„Ereignishorizont“** (`horizont.py`, 1.1.2027, 9:10, Hörprobe `horizont_1.mp3`, NICHT in der App, Rückmeldung steht aus):
+**„Ereignishorizont“** (`horizont.py`, 1.1.2027, 9:10, seit v1.42.0 in der App):
 
 - Trompetenruf wird bei jedem Mal langsamer und dunkler (Zeitdehnung, Rotverschiebung), Marimba kreist schneller und sinkt, Shepard-Bass und rückwärts gespielter Shepard-Ton fallen endlos, ab 5:12 laufen Rufe und Glocken rückwärts, Schluss in D-Dur.
 - Northern Sky klingt ab Taste 47 eine Oktave tiefer als gespielt und schwankt um ±35 Cent: Oberstimmen hoch setzen (62–76), Dark Dream gibt die saubere Tonhöhe. Jasmine liegt 13 Cent zu tief.
 - Neu in `misch.py`: `umkehr` (Abschnitte rückwärts) und `stand` (Ton einfrieren).
 - `cent` dehnt die Datei: Notenzeiten vorher mit 2^(cent/1200) malnehmen. In `orbit.py` fehlt das bei der Schale, sie kommt dort später als notiert (stört nicht, bei einer neuen Fassung beheben).
 - Liegenbleibende Töne in Flächen verschmelzen, sonst schneidet das Ende des alten Tons den neuen ab.
-- Vor dem Einbau in die App: Quellenangabe um Acoustic Shadows ergänzen.
+- Quellenangabe steht in App und README: „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio).
 
 ## Lizenzen (geprüft)
 
