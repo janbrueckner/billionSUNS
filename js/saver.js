@@ -23,6 +23,19 @@ const lightTime = km => { const s = km / 299792.458; return s < 90 ? de(s, 1) + 
 const rateText = x => x >= 86400 ? tl(`Zeitraffer ${de(x / 86400, x < 864000 ? 1 : 0)} Tage/s`, `time-lapse ${de(x / 86400, x < 864000 ? 1 : 0)} days/s`) : tl(`Zeitraffer ${de(x, 0)}×`, `time-lapse ${de(x, 0)}×`);
 
 // Ziehen ohne Zurücklegen: erst wenn alles einmal dran war, wird neu gemischt
+// Arten von Einstellungen, die dieses Gerät trotz aller Anpassung nicht flüssig zeigt (siehe perfEnd). Gilt 14 Tage
+// für dieselbe Bildschirmgröße, danach wird neu gemessen (neuer Browser, neue Treiber).
+const WEAK_KEY = 'billionSUNS-reise-leistung', WEAK_DAYS = 14;
+const weakDev = () => `${screen.width}x${screen.height}@${devicePixelRatio}`;
+function loadWeak() {
+  try {
+    const w = JSON.parse(localStorage.getItem(WEAK_KEY) || 'null');
+    if (w && w.dev === weakDev() && Date.now() - w.t < WEAK_DAYS * 864e5) return { types: new Set(w.types || []), strikes: {} };
+  } catch (e) { /* privat */ }
+  return { types: new Set(), strikes: {} };
+}
+function saveWeak(w) { try { localStorage.setItem(WEAK_KEY, JSON.stringify({ dev: weakDev(), t: Date.now(), types: [...w.types] })); } catch (e) { /* privat */ } }
+
 class Bag {
   constructor(items) { this.items = items; this.q = []; this.last = null; }
   next() {
@@ -184,6 +197,7 @@ export class Saver {
     this.snap = document.createElement('canvas'); this.snap.className = 'svSnap'; this.imgBox.after(this.snap);
     this.sweep = document.createElement('div'); this.sweep.className = 'svSweep'; this.snap.after(this.sweep);
     // Nur frei verwendbare, hochauflösende Bilder (NASA, ESA): in App und Sendung dieselben Teleskopbilder
+    this.weak = loadWeak();
     this.types = new Bag(['photo', 'cosmos', 'planet', 'photo', 'galaxy', 'solar', 'photo', 'cosmosTrip', 'planet', 'photo', 'galaxy', 'sky']);
     this.bags = {
       cosmos: new Bag(['mwTop', 'mwEdge', 'mwLow', 'sun', 'sgra', 'arms', 'exo', 'magellan', 'lg', 'groups', 'lv', 'virgo', 'lan', 'web', 'univ']),
@@ -339,9 +353,11 @@ export class Saver {
       this.loadEl.classList.remove('on');
       if (snapped) this.reveal(); else this.fade(false);
       this.showCap(shot, first); first = false; this.tagReset();
+      this.perf = { t0: performance.now() + XFADE + 500, n: 0, bad: false };
       const nextP = this.nextShot(tok, shot.type);
       await this.wait(shot.dur * 1000 - XFADE - 600, tok);
       if (tok !== this.token) return;
+      this.perfEnd(shot);
       this.tagEnd(); this.tagStop = true; this.cap.classList.remove('on');
       await this.wait(600, tok);
       if (tok !== this.token) return;
@@ -359,13 +375,14 @@ export class Saver {
       const fam = t => ({ cosmosTrip: 'cosmos', galaxy: 'cosmos', photo: 'image' })[t] || t;
       if (fam(type) === fam(avoid)) type = this.types.next();
       if (fam(type) === fam(avoid)) type = this.types.next();
+      if (this.weak.types.has(type)) continue;
       try {
         const s = await this.make(type, tok);
         if (s) return s;
       } catch (e) { console.warn('Reise:', e); }
       if (tok !== this.token) break;
     }
-    return this.make('cosmos', tok);
+    return this.make(this.weak.types.has('cosmos') ? 'photo' : 'cosmos', tok);
   }
   make(type, tok) {
     switch (type) {
@@ -396,6 +413,25 @@ export class Saver {
       };
       requestAnimationFrame(f);
     });
+  }
+  // Letzte Sicherung gegen Ruckeln: Lief eine 3D-Einstellung trotz aller Stufen (Auflösung, Shader-Schritte) unter
+  // 40 Bildern/s, während die ruhigen Einstellungen davor und danach (Teleskopbild, Himmel) mindestens 45 und ein
+  // Drittel mehr schafften, zählt das gegen diese Art. Laufen auch die ruhigen langsam, drosselt der Browser
+  // (verdecktes Fenster, Stromsparmodus), und das Gerät ist nicht schuld. Nach zweimal (unter 30 Bildern/s sofort)
+  // zeigt die Reise diese Art auf diesem Gerät nicht mehr.
+  perfEnd(shot) {
+    const P = this.perf; this.perf = null; const t = performance.now();
+    if (!P || P.bad || t - P.t0 < 8000) { if (P && P.bad) this.pend = null; return; }
+    const fps = P.n * 1000 / (t - P.t0), ok = f => fps >= 45 && fps >= f * 1.35;
+    if (shot.type === 'photo' || shot.type === 'sky') {
+      const w = this.weak;
+      for (const q of this.pend || []) if (ok(q.fps)) {
+        const n = w.strikes[q.type] = (w.strikes[q.type] || 0) + (q.fps < 30 ? 2 : 1);
+        if (n >= 2 && !w.types.has(q.type)) { w.types.add(q.type); saveWeak(w); }
+      }
+      this.pend = null; this.refFps = fps; return;
+    }
+    if (fps < 40 && this.refFps >= 45 && this.refFps >= fps * 1.35 && !this.glCanDown(t)) (this.pend = this.pend || []).push({ type: shot.type, fps });
   }
   // Auflösung der aktiven 3D-Ansicht an die Grafikleistung anpassen: so hoch wie möglich, auf schwacher Hardware
   // so weit herunter, wie es wirklich hilft
@@ -462,7 +498,9 @@ export class Saver {
     if (d !== det) { this.glDetail(g, d); this.glT = t + 400; }
   }
   frame() {
-    const now = performance.now(); if (this.lastF) this.adapt(now - this.lastF); this.lastF = now;
+    const now = performance.now(); if (this.lastF) this.adapt(now - this.lastF);
+    const P = this.perf; if (P && now > P.t0) { P.n++; if (now - this.lastF > 1000 || document.hidden) P.bad = true; }
+    this.lastF = now;
     const s = this.cur; if (!s || !s.tick) return;
     const el = (performance.now() - s.t0) / 1000;
     try { s.tick(clamp01(el / s.dur), el); } catch (e) { if (!this.tickErr) { this.tickErr = true; console.error(e); } }
