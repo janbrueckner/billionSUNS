@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.63.1';
+export const APP_VERSION = '1.64.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1586,9 +1586,9 @@ function renderStarInfo(o) {
   let body = '';
   if (o.sys && cosmos.exo) body = `<p class="muted small">${tl('Planeten (NASA Exoplanet Archive):', 'Planets (NASA Exoplanet Archive):')}</p><div class="exoList">${o.sys[10].map(p => exoPlanet(p, cosmos.exo)).join('')}</div>`;
   const text = o.note ? o.note[EN ? 1 : 0] : '';
-  const src = tl('Kenndaten: englischsprachige Wikipedia, Infobox des Sterns (Stand 1.1.2027, dort mit Primärquellen); Entfernung aus der Parallaxe. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark. Das Modell ist eine eigene Darstellung, keine Aufnahme: Größe, Abplattung, Farbe (aus der Temperatur, Sättigung verstärkt) und Randverdunklung nach den Kenndaten; Konvektionszellen, Flecken, Leuchtschein, Korona und Gashüllen gestaltet nach dem Sterntyp.',
-    'Data: English Wikipedia, the star’s infobox (as of 1 Jan 2027, with primary sources there); distance from the parallax. For pulsating giants without a sharp surface the radius varies strongly. The model is our own rendering, not an image: size, flattening, color (from the temperature, saturation enhanced) and limb darkening follow the data; convection cells, spots, glow, corona and gas envelopes are styled by star type.');
-  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(COS_KIND.star)}</span><b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+  const src = tl('Kenndaten: englischsprachige Wikipedia, Infobox des Sterns (Stand 1.1.2027, dort mit Primärquellen); Entfernung aus der Parallaxe. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark. Das Modell ist eine eigene Darstellung, keine Aufnahme: Größe, Abplattung, Farbe (aus der Temperatur, Sättigung verstärkt) und Randverdunklung nach den Kenndaten; Konvektionszellen, Flecken, Leuchtschein, Korona und Gashüllen gestaltet nach dem Sterntyp. Neonorange beschriftet sind Sterne über 100 Sonnenradien, damit man sie findet; das ist eine Hervorhebung, nicht die Farbe des Sterns.',
+    'Data: English Wikipedia, the star’s infobox (as of 1 Jan 2027, with primary sources there); distance from the parallax. For pulsating giants without a sharp surface the radius varies strongly. The model is our own rendering, not an image: size, flattening, color (from the temperature, saturation enhanced) and limb darkening follow the data; convection cells, spots, glow, corona and gas envelopes are styled by star type. Stars over 100 solar radii are labeled in neon orange so they are easy to find; this is a highlight, not the star’s color.');
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(COS_KIND.star + (o.giant ? tl(' · über 100 Sonnenradien', ' · over 100 solar radii') : ''))}</span><b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc(text)}${o.wiki ? ` <a data-wiki="${esc(o.wiki)}" role="link">Wikipedia</a>` : ''}</p>${body}` +
     `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;

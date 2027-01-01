@@ -175,7 +175,7 @@ function circlePts(c, r, n, N = 160) {
 }
 
 // Farbschema wie im Planetenmodell: Linien und Namen türkis, Fokus bernstein; Leuchtpunkte in gedämpften Naturtönen
-const LINE = 0x46d6e6, FOCUS = 0xffb547;
+const LINE = 0x46d6e6, FOCUS = 0xffb547, GIANT = '#ff6a1f';   // GIANT: Hervorhebung der Riesensterne (neonorange)
 const COL = { sun: '#ffe3a3', bh: '#ffb547', mw: '#d4f3f6', arm: '#46d6e6', gc: '#8fc9d1', gal: '#46d6e6', group: '#46d6e6', cluster: '#46d6e6', scl: '#46d6e6', web: '#46d6e6', univ: '#46d6e6' };
 const GLOW = { spiral: '#c4dcff', ell: '#ffe2b8', dwarf: '#a9c3cc' };
 COL.exo = '#46d6e6';
@@ -453,9 +453,11 @@ export class CosmosView {
       m.mesh.position.set(...pos); m.mesh.visible = false; this.scene.add(m.mesh);
       const st = { s, m, pos, R }; this.stars.push(st);
       if (sun) { this.sunStar = st; continue; }
-      const o = this.add({ id: 'star:' + s.id, name: tl(s.de, s.en), kind: 'star', star: s, pos, r: R, view: R * (s.R > 150 ? 1.9 : 1.6), parent: 'mw', color: hex(starColor(s.T)),
-        labR: 0.012, prio: 62, wiki: s.wde, up: 'gal', pick: true, note: STAR_NOTES[s.id] });
-      st.o = o;
+      // Riesensterne (über 100 Sonnenradien) zum Auffinden neonorange beschriftet und weiter sichtbar; der Leuchtpunkt behält die Farbe der Temperatur
+      const giant = s.R >= 100;
+      const o = this.add({ id: 'star:' + s.id, name: tl(s.de, s.en), kind: 'star', star: s, giant, pos, r: R, view: R * (s.R > 150 ? 1.9 : 1.6), parent: 'mw', color: giant ? GIANT : hex(starColor(s.T)),
+        labR: giant ? 0.05 : 0.012, prio: giant ? 76 : 62, wiki: s.wde, up: 'gal', pick: true, note: STAR_NOTES[s.id] });
+      st.o = o; if (giant) o.el.classList.add('giant');
       // Stern mit Planeten im NASA-Archiv: ein Objekt, Planetenliste im Info-Blatt, der Bernsteinpunkt entfällt
       if (s.exo && this.exo) {
         const k = this.exo.sys.findIndex(x => x[0] === s.exo);
