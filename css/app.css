@@ -622,17 +622,18 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .svTagG path,.svTagG circle{fill:none;stroke:var(--neon);stroke-width:1.2}
 .svTagG .br{opacity:0;transform:scale(2.6) rotate(45deg);transition:transform .6s cubic-bezier(.16,.9,.24,1),opacity .15s}
 .svTagG .br path{stroke-width:1.6;stroke-linecap:square}
-.svTagG .ring{stroke-dasharray:2.5 4.5;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.3);transition:opacity .4s .45s,transform .5s .45s cubic-bezier(.2,.8,.2,1)}
+.svTagG .ring{stroke-dasharray:2.5 4.5;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.3);transition:opacity .4s .45s}
 .svTagG circle.c{fill:var(--neon);stroke:none;opacity:0;transition:opacity .2s .5s}
 .svTagG .tk{opacity:0;transition:opacity .3s .6s}
 .svTagG .ln{stroke-width:1.1;transition:stroke-dashoffset .8s .75s cubic-bezier(.5,0,.3,1)}
 .svTag.on .svTagG{animation:svFlick .55s steps(1) both}
 .svTag.on .svTagG .br{opacity:1;transform:none}
-.svTag.on .svTagG .ring{opacity:.85;transform:none;animation:svSpin 9s linear .95s infinite}
+.svTag.on .svTagG .ring{opacity:.85;transform:none;animation:svRing 1.3s cubic-bezier(.2,.75,.25,1) .45s both}
 .svTag.on .svTagG circle.c,.svTag.on .svTagG .tk{opacity:1}
 .svTag.on .svTagG .ln{stroke-dashoffset:0 !important}
 @keyframes svFlick{0%{opacity:0}12%{opacity:1}22%{opacity:.15}34%{opacity:1}46%{opacity:.4}58%,100%{opacity:1}}
-@keyframes svSpin{to{transform:rotate(360deg)}}
+/* einmalige Drehung beim Erfassen; danach steht der Ring, damit der Leuchtfilter nicht in jedem Bild neu gerechnet wird */
+@keyframes svRing{from{transform:scale(.3) rotate(-200deg)}to{transform:none}}
 .svTagL{position:absolute;display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(460px,60vw);opacity:0;transition:opacity .15s 1s;overflow:hidden}
 .svTagL::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;pointer-events:none;opacity:0;
   background:linear-gradient(90deg,transparent,rgba(255,59,77,.32) 70%,rgba(255,120,130,.75) 96%,transparent);mix-blend-mode:screen}

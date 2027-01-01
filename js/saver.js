@@ -332,8 +332,8 @@ export class Saver {
       if (tok !== this.token) return;
       if (!ok) { shot = await this.nextShot(tok, shot.type); continue; }
       this.cur = shot; shot.t0 = performance.now(); this.frame();
-      // Erst aufblenden, wenn die Einstellung flüssig läuft: Shader übersetzen und Texturen hochladen geschieht noch im
-      // Schwarzen (sonst steht das Bild beim Aufblenden bis zu 1,5 s still). Die Uhr der Einstellung startet danach neu.
+      // Erst aufblenden, wenn die Einstellung flüssig läuft: Shader übersetzen und Texturen hochladen geschieht noch unter
+      // dem Standbild bzw. im Schwarzen (sonst steht das Bild beim Aufblenden bis zu 1,5 s still). Die Uhr startet danach neu.
       await this.settle(tok); if (tok !== this.token) return;
       shot.t0 = performance.now(); this.frame();
       this.loadEl.classList.remove('on');
@@ -379,14 +379,18 @@ export class Saver {
     }
     return null;
   }
-  // Wartet, bis drei Bilder hintereinander unter 30 ms kamen (höchstens 2,5 s)
+  // Wartet, bis die neue Einstellung gleichmäßig läuft: 20 Bilder hintereinander ohne Ausreißer (keins über dem
+  // 1,6-Fachen des mittleren Abstands, keins über 70 ms). Solange steht noch das Standbild oder Schwarz davor, und
+  // auf schwacher Hardware passt sich darunter schon die Auflösung an. Höchstens 7 s.
   settle(tok) {
     return new Promise(res => {
-      const t0 = performance.now(); let last = t0, ok = 0;
+      const t0 = performance.now(), d = []; let last = t0, ok = 0;
       const f = t => {
         if (tok !== this.token) return res();
-        ok = t - last < 30 ? ok + 1 : 0; last = t;
-        if (ok >= 3 || t - t0 > 2500) res(); else requestAnimationFrame(f);
+        const dt = t - last; last = t; d.push(dt); if (d.length > 30) d.shift();
+        const med = d.slice().sort((a, b) => a - b)[d.length >> 1];
+        ok = dt < 70 && dt < med * 1.6 + 2 ? ok + 1 : 0;
+        if ((ok >= 20 && t - t0 > 600) || t - t0 > 7000) res(); else requestAnimationFrame(f);
       };
       requestAnimationFrame(f);
     });
