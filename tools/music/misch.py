@@ -7,6 +7,7 @@
 Das Stück-Modul liefert build(), SPUR, CELLO, extra(), RAUM und ABRISS. SPUR je Spur:
   z Zustand · lu Lautheit · pan · h1/h2 kleiner/großer Hall · kv Verlauf [(Schlag, Anteil)] · art 'ton' | 'streich'
   kreis Umlaufbahn (Schläge, Weite, Startwinkel 0–1) · lp Filterfahrt [(Schlag, Hz)] · hp Hz · echo (Schläge, Rückkopplung) · cent Umstimmung · hell/dunkel (Farbe bei 'streich')
+  umkehr [(von, bis)] Abschnitte rückwärts · stand [(von, bis, ende)] Ton aus dem Abschnitt bis ende einfrieren
 CELLO: (Schlag, Zustand, Taste, Beginn s, Ende s, Halbtöne, LUFS, Panorama) aus wav/phrasen, siehe phrasen.py.
 """
 import hashlib
@@ -33,6 +34,23 @@ NAMEN = 'C C# D Eb E F F# G Ab A Bb B'.split()
 
 
 # ---------------- eigene Klänge ----------------
+def standbild(x, a, e, bis, seed=7):
+    """Hält einen Ton an: 2 s lange Stücke aus x[a:e] in zufälliger Lage, alle 0,4 s eines, weich überblendet."""
+    r = np.random.default_rng(seed)
+    m, h = S(2.0), S(.4)
+    w = np.hanning(m).astype(np.float32)[:, None]
+    y = np.zeros_like(x)
+    for t in range(e - m, bis, h):
+        i = int(r.integers(a, max(a + 1, e - m)))
+        k = min(m, len(x) - t)
+        y[t:t + k] += x[i:i + k] * w[:k] * (.94 + .12 * r.random((1, 2), np.float32))
+    ziel = np.sqrt((x[a:e] ** 2).mean()) / (np.sqrt((y[e:min(bis, e + S(8))] ** 2).mean()) + 1e-9)
+    u = np.zeros((len(x), 1), np.float32)
+    u[e - m // 2:e] = np.linspace(0, 1, e - (e - m // 2), dtype=np.float32)[:, None]
+    u[e:] = 1
+    return (x * np.cos(u * np.pi / 2) + y * np.float32(ziel) * np.sin(u * np.pi / 2)).astype(np.float32)
+
+
 def wind(n, lage, staerke, seed=1):
     """Rauschen, das wie Sonnenwind an- und abschwillt. lage [(s, Hz)], staerke [(s, Anteil)]; links/rechts verschieden."""
     r = np.random.default_rng(seed)
@@ -145,6 +163,10 @@ def spur(a):
         if 'cent' in q:
             x = umstimmen(x, 2 ** (q['cent'] / 1200), n)
         x = np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0)))
+        for a, e, bis in q.get('stand', []):   # Ton einfrieren: Stücke aus (a, e) überlappen bis zum Schlag bis
+            x = standbild(x, S(a * spb), S(e * spb), S(bis * spb))
+        for a, e in q.get('umkehr', []):  # Abschnitt rückwärts: (von, bis) in Schlägen
+            x[S(a * spb):S(e * spb)] = x[S(a * spb):S(e * spb)][::-1].copy()
         x = hp(x, q['hp'])
     if 'lp' in q:
         x = filterfahrt(x, [(b * spb, f) for b, f in q['lp']], (q.get('lfo', 0), 9.7))
