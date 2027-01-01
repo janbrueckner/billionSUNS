@@ -123,7 +123,7 @@ const WIKI_BODY = {
 // Suchbegriff bzw. Artikelname; der Leser in wiki.js fällt auf die Volltextsuche zurück
 const wiki = q => q;
 export const moonWiki = name => `${name} (Mond)`;
-export const wikiUrl = title => 'https://' + WIKI_HOST + '/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
+export const wikiUrl = (title, host = WIKI_HOST) => 'https://' + host + '/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
 
 export function wikiLink(o) {
   if (o.kind === 'body') return wiki(WIKI_BODY[o.id] || o.wde || o.label);

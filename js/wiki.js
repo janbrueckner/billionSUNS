@@ -13,7 +13,11 @@ async function api(params, l = LANG) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-const parse = page => api({ action: 'parse', page, prop: 'text', redirects: '1', disableeditsection: '1', disabletoc: '1', disablelimitreport: '1' });
+const parse = (page, l = LANG) => api({ action: 'parse', page, prop: 'text', redirects: '1', disableeditsection: '1', disabletoc: '1', disablelimitreport: '1' }, l);
+// Geprüfte Zuordnung für Titel, die nicht direkt auflösbar sind (tools/wiki_map.py): [deutsch, englisch],
+// „en:Titel“ = nur die englische Wikipedia hat einen eigenen Artikel
+let MAP = null;
+const wikiMap = () => MAP || (MAP = fetch('data/wikimap.json').then(r => r.json()).then(j => j.t || {}).catch(() => { MAP = null; return {}; }));
 const search = async (q, l) => {
   const s = await api({ action: 'query', list: 'search', srsearch: q, srlimit: '1', srnamespace: '0' }, l);
   const hit = s.query && s.query.search && s.query.search[0];
@@ -25,12 +29,20 @@ async function enTitle(deTitle) {
   const p = j.query && j.query.pages && j.query.pages[0];
   return p && !p.missing && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null;
 }
-async function parseOrNull(q) { if (!q) return null; const j = await parse(q); return j.error ? null : j; }
+async function parseOrNull(q, l = LANG) { if (!q) return null; const j = await parse(q, l); return j.error ? null : j; }
 
-// q: Artikelname; fromApp: Titel stammt aus der App (deutsch), sonst aus einem Link im Artikel selbst
+// q: Artikelname („en:…“ = aus der englischen Wikipedia); fromApp: Titel stammt aus der App (deutsch), sonst aus einem Link im Artikel
+// Ergebnis: { title, node, lang }
 export async function fetchArticle(q, fromApp = true) {
-  let j;
-  if (LANG === 'en' && fromApp) {
+  let j, l = LANG, general = false;
+  q = q.replace(/[\u2005\u00a0]/g, ' ').trim();
+  if (fromApp && !q.startsWith('en:')) { const m = (await wikiMap())[q]; if (m) q = LANG === 'en' ? 'en:' + m[1] : m[0]; }
+  if (q.startsWith('en:~')) q = 'en:' + q.slice(4), general = true;
+  else if (q.startsWith('~')) q = q.slice(1), general = true;
+  if (q.startsWith('en:')) {
+    l = 'en'; q = q.slice(3);
+    j = await parseOrNull(q, 'en') || await parseOrNull(await search(q, 'en'), 'en');
+  } else if (LANG === 'en' && fromApp) {
     j = await parseOrNull(await enTitle(q).catch(() => null))
       || await parseOrNull(q)
       || await parseOrNull(await search(q, 'de').then(h => h && enTitle(h)).catch(() => null))
@@ -39,13 +51,13 @@ export async function fetchArticle(q, fromApp = true) {
     j = await parseOrNull(q) || await parseOrNull(await search(q, LANG));
   }
   if (!j) throw new Error(tl('nicht gefunden', 'not found'));
-  return { title: j.parse.title, node: clean(j.parse.text) };
+  return { title: j.parse.title, node: clean(j.parse.text, l !== LANG ? l + ':' : ''), lang: l, general };
 }
 
 function headingBox(el) { const p = el.parentElement; return p && p.classList.contains('mw-heading') ? p : el; }
 
 // HTML der API bereinigen: keine Skripte, keine Stile, interne Links als App-Links
-export function clean(html) {
+export function clean(html, pre = '') {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
   const root = doc.body.firstElementChild;
   // Einleitung vor die Infobox stellen (wie in der mobilen Wikipedia)
@@ -78,7 +90,7 @@ export function clean(html) {
     let title = null;
     try { title = m ? decodeURIComponent(m[1]).replace(/_/g, ' ') : null; } catch (e) { title = null; }
     if (title && !SKIP_NS.test(title) && !a.querySelector('img')) {
-      a.removeAttribute('href'); a.dataset.wiki = title; a.setAttribute('role', 'link'); a.tabIndex = 0;
+      a.removeAttribute('href'); a.dataset.wiki = pre + title; a.setAttribute('role', 'link'); a.tabIndex = 0;
     } else {
       const span = doc.createElement('span'); while (a.firstChild) span.appendChild(a.firstChild); a.replaceWith(span);
     }

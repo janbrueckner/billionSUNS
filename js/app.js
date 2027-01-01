@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.37.0';
+export const APP_VERSION = '1.38.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -864,18 +864,19 @@ function standalone() { return navigator.standalone === true || matchMedia('(dis
 async function openWiki(q, fresh, label) {
   if (fresh) wikiHist = [];
   const tok = ++wikiTok, body = $('wikiBody');
-  $('wiki').hidden = false; $('wikiTitle').textContent = (EN && fresh && label) || q;
+  $('wiki').hidden = false; $('wikiTitle').textContent = (EN && fresh && label) || q.replace(/^en:/, '');
   body.innerHTML = `<p class="muted"><span class="spin"></span> ${tl('Lade Wikipedia …', 'Loading Wikipedia …')}</p>`; $('wikiFoot').textContent = '';
   try {
     const { fetchArticle } = await import('./wiki.js');
     const a = await fetchArticle(q, fresh);
     if (tok !== wikiTok) return;
-    if (wikiHist[wikiHist.length - 1] !== a.title) wikiHist.push(a.title);
+    const other = a.lang !== LANG, key = (other ? a.lang + ':' : '') + a.title;
+    if (wikiHist[wikiHist.length - 1] !== key) wikiHist.push(key);
     $('wikiBack').hidden = wikiHist.length < 2;
     $('wikiTitle').textContent = a.title;
     body.innerHTML = ''; body.appendChild(a.node); body.scrollTop = 0;
-    const url = wikiUrl(a.title);
-    $('wikiFoot').innerHTML = tl(`Text aus der Wikipedia, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · `, `Text from Wikipedia, article “${esc(a.title)}”, license CC BY-SA 4.0 · `) +
+    const url = wikiUrl(a.title, other ? a.lang + '.wikipedia.org' : undefined);
+    $('wikiFoot').innerHTML = (a.general && fresh ? tl(`Zu „${esc(label || q)}“ gibt es keinen eigenen Wikipedia-Artikel, deshalb der allgemeine. `, `There is no Wikipedia article of its own on “${esc(label || q)}”, so here is the general one. `) : '') + (other ? tl(`Nur die englische Wikipedia hat einen eigenen Artikel. Text von dort, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · `, '') : tl(`Text aus der Wikipedia, Artikel „${esc(a.title)}“, Lizenz CC BY-SA 4.0 · `, `Text from Wikipedia, article “${esc(a.title)}”, license CC BY-SA 4.0 · `)) +
       (standalone() ? `<span class="mono">${esc(url.replace('https://', ''))}</span>` : `<a href="${esc(url)}" target="_blank" rel="noopener">Original</a>`);
   } catch (e) {
     if (tok !== wikiTok) return;
@@ -1056,15 +1057,15 @@ if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, ope
 // Test: zu jedem Objekt aller Ansichten den verlinkten Wikipedia-Artikel so auslesen, wie die Info-Tafel ihn zeigt
 if (/[?&]debug\b/.test(location.search)) window.wikiAudit = async () => {
   const out = [], link = sel => { const a = document.querySelector(sel + ' [data-wiki]'); return a ? a.dataset.wiki : null; };
-  catalog.stars.forEach((s, i) => { if (s[4] || s[8]) { const d = objData({ kind: 'star', idx: i }); out.push(['sky', 'star', d.label, wikiLink(d)]); } });
-  for (const d of catalog.dso) { const x = objData({ kind: 'dso', id: d.id }); out.push(['sky', 'dso', x.label, wikiLink(x)]); }
+  catalog.stars.forEach((s, i) => { if (s[4] || s[8]) { const d = objData({ kind: 'star', idx: i }); out.push(['sky', 'star', d.label, wikiLink(d), { b: s[5], h: s[6], e: s[7] }]); } });
+  for (const d of catalog.dso) { const x = objData({ kind: 'dso', id: d.id }); out.push(['sky', 'dso', x.label, wikiLink(x), { id: d.id }]); }
   for (const c of catalog.cons) { const x = objData({ kind: 'con', id: c.id }); out.push(['sky', 'con', x.label, wikiLink(x)]); }
   for (const b of bodies) { const x = objData({ kind: 'body', id: b.id }); out.push(['sky', 'body', x.label, wikiLink(x)]); }
   for (const id of ['Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) { try { await openOrrery(id); for (const m of orSys.moonList) out.push(['orrery', 'moon', m.name, moonWiki(m.name)]); } catch (e) { out.push(['orrery', 'error', id, String(e)]); } }
   if (!solar) await openSolar();
   for (const o of solar.objs) { renderSolInfo(o); out.push(['solar', o.kind, o.name, link('#solInfo')]); }
   if (!cosmos) await openCosmos();
-  for (const o of cosmos.objs) { o.kind && o.kind.startsWith('exo') ? renderExoInfo(o) : renderCosInfo(o); out.push(['cosmos', o.kind, o.name, link('#cosInfo')]); }
+  for (const o of cosmos.objs) { o.kind && o.kind.startsWith('exo') ? renderExoInfo(o) : renderCosInfo(o); out.push(['cosmos', o.kind, o.name, link('#cosInfo'), { id: o.id, n: o.cl && o.cl.mcxc ? o.cl.mcxc.n : undefined, t: o.gal && o.gal.t, mv: o.gal && o.gal.mv }]); }
   return out;
 };
 function closeSolar() { $('solar').hidden = true; $('btnSolar').classList.remove('on'); solPlay = false; $('solPlay').classList.remove('on'); $('solPlay').textContent = '▶'; if (solar) solar.stop(); }

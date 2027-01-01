@@ -16,6 +16,11 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Beobachtungsplatz per „Standort im Scan setzen“ festlegen. Der Scan bleibt nur auf diesem Gerät gespeichert.
 - **Teleskopaufnahmen**: Antippen eines Objekts lädt Bilder aus den eingeschalteten Quellen; „Teleskop“ öffnet einen zoombaren Ganzhimmel-Viewer.
 - **Entdecken**: NASA-Bild des Tages, Mars-Rover, Erde (EPIC), freie Archivsuche.
+- **Wikipedia**: jedes Objekt verlinkt einen Artikel, der in der App gelesen wird (deutsch bzw. englisch). Für Titel, die nicht
+  direkt passen (Begriffsklärungen wie „Vega“, Katalognamen, fehlende Artikel), führt `data/wikimap.json` zum richtigen Artikel:
+  über Bayer-Namen, Katalognummern oder die Zentralgalaxie eines Haufens, sonst zum englischen Artikel oder, wenn es keinen
+  eigenen gibt, zum allgemeinen (Zwerggalaxie, Galaxienhaufen …) mit Hinweis. Erzeugt und gegen beide Wikipedias geprüft mit
+  `tools/wiki_map.py` aus der Objektliste der App (`window.wikiAudit()` mit `?debug`).
 - **Kosmos**: 3D-Flug von der Sonne über die Milchstraße, Lokale Gruppe und Lokales Volumen zu Virgo-Haufen, Großem Attraktor,
   Laniakea, kosmischem Netz und Hintergrundstrahlung; alle bestätigten Exoplaneten mit Entfernung als Punkte, im Filter abschaltbar. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
   Milchstraße als Modell nach Messungen (Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, R0 GRAVITY 2021);

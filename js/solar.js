@@ -15,6 +15,9 @@ import { tl, moonName } from './i18n.js';
 import { Belts, Heliosphere, probePos, probeState, probeLine, probeConic, PROBE_CENTER } from './belts.js';
 import { probeModel } from './probes3d.js';
 export { probePos, probeState };
+// Artikel der deutschen Wikipedia zu den Sonden (die Kurznamen sind dort oft Begriffsklärungen)
+const PROBE_WIKI = { '-61': 'Juno (Raumsonde)', '-82': 'Cassini-Huygens', '-77': 'Galileo (Raumsonde)', '-28': 'Jupiter Icy Moons Explorer',
+  '-49': 'Lucy (Raumsonde)', '-255': 'Psyche (Raumsonde)', '-226': 'Rosetta (Sonde)', '-203': 'Dawn (Raumsonde)' };
 
 const A = window.Astronomy, D2R = Math.PI / 180, AU = 149597870.7, EPS = 23.4392911 * D2R;
 const ECL_N = new THREE.Vector3(0, -Math.sin(EPS), Math.cos(EPS));   // Pol der Ekliptik
@@ -232,7 +235,7 @@ export class SolarView {
     this.pScene.add(new THREE.AmbientLight(0xc8d8e6, 0.14)); this.pSun = new THREE.DirectionalLight(0xfff4e6, 2.8); this.pScene.add(this.pSun);
     for (const p of (this.probeData && this.probeData.probes) || []) {
       const md = probeModel(p.id);
-      const o = this.add({ id: 'probe:' + p.id, name: p.n, kind: 'probe', r: md ? md.r / 1000 : 0.002, color: '#d4f3f6', prio: 35, probe: p, view: 45, labRange: [0, 1e9], wiki: p.n });
+      const o = this.add({ id: 'probe:' + p.id, name: p.n, kind: 'probe', r: md ? md.r / 1000 : 0.002, color: '#d4f3f6', prio: 35, probe: p, view: 45, labRange: [0, 1e9], wiki: PROBE_WIKI[p.id] || p.n });
       o.node = new THREE.Group(); this.scene.add(o.node);
       if (md) { o.model = md; md.group.visible = false; this.pScene.add(md.group); }
       const L = probeLine(p, (c, jd) => this.centerPos(c, jd)); o.lineT = L.t; o.linePts = L.pts; o.escape = p.fate === 'escape';

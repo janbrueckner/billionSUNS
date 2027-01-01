@@ -207,7 +207,7 @@ const CAT_CL = { 'J1230.7+1220': 1, 'J0338.4-3526': 1 };
 export const CLUSTERS = [
   { id: 'virgo', name: tl('Virgo-Haufen', 'Virgo Cluster'), ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
   { id: 'fornax', name: tl('Fornax-Haufen', 'Fornax Cluster'), ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
-  { id: 'centaurus', name: tl('Centaurus-Haufen', 'Centaurus Cluster'), ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: null, cone: 2 },
+  { id: 'centaurus', name: tl('Centaurus-Haufen', 'Centaurus Cluster'), ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: 'Centaurus-Galaxienhaufen', cone: 2 },
   { id: 'hydra', name: tl('Hydra-Haufen', 'Hydra Cluster'), ra: 159.1784, dec: -27.5281, v: 3780, ring: 1500, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
   { id: 'norma', name: tl('Norma-Haufen · Großer Attraktor', 'Norma Cluster · Great Attractor'), ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
   { id: 'perseus', name: tl('Perseus-Haufen', 'Perseus Cluster'), ra: 49.9507, dec: 41.5117, v: 5366, ring: 2200, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
@@ -630,7 +630,7 @@ export class CosmosView {
       const nm = /^A\d/.test(c.n) ? 'Abell ' + c.n.slice(1).replace(/^0+/, '') : /^RXC/.test(c.n) || !c.n ? 'RXC ' + c.id : c.n;
       const o = this.add({ id: 'cl:' + c.id, name: nm, kind: 'cluster', pos: c.p, r: c.r5 * 1.52, view: c.r5 * 2.4, parent: 'web', color: COL.cluster,
         labR: 600 + c.m5 * 250, prio: 50 + Math.min(25, c.m5 * 4), up: 'sg', pick: true, cl: { vFrame: vFrame(galVec(c.ra, c.dec), c.z * C), zh: c.z, dz: dist3(c.p, SUN), n2: c.n2, mcxc: c } });
-      o.wiki = c.w || (/^A\d/.test(c.n) ? 'Abell-Katalog' : 'Galaxienhaufen');   // eigener Artikel oder der der Zentralgalaxie (tools/cluster_wiki.py), sonst allgemein
+      o.wiki = nm;   // data/wikimap.json führt zum Artikel des Haufens, seiner Zentralgalaxie oder zu „Galaxienhaufen“ (tools/wiki_map.py)
     }
   }
   // ---------- Nachbarschaft: LVDB ----------
@@ -675,7 +675,7 @@ export class CosmosView {
     const lgN = lv.gal.filter(g => dist3(g.p, mid) < 1300).length + 1;
     const lg = this.add({ id: 'lg', name: tl('Lokale Gruppe', 'Local Group'), kind: 'group', pos: mid, r: 1000, view: 1500, parent: 'lv', color: COL.group, labR: 2600, prio: 95, members: lgN, wiki: 'Lokale Gruppe', up: 'sg' });
     lg.ring = fatLine(circlePts(mid, 1000, SG_N.toArray(), 128), LINE, 1.2, 0.42); this.rings.add(lg.ring);
-    this.add({ id: 'lv', name: tl('Lokales Volumen', 'Local Volume'), kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg' });
+    this.add({ id: 'lv', name: tl('Lokales Volumen', 'Local Volume'), kind: 'region', pos: [0, 0, 0], r: 11000, view: 8500, parent: 'vsc', color: COL.group, labR: 9000, prio: 80, members: lv.gal.length + 1, up: 'sg', wiki: 'Lokales Volumen' });
   }
   // ---------- Großräumige Struktur ----------
   buildLarge(lss, base, cl) {
