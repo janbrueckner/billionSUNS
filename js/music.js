@@ -1,5 +1,5 @@
 // billionSUNS – ruhige Hintergrundmusik
-// Vierzehn eigene Stücke: „Drift“ (tools/music/drift.py), „Erde“ (erde6.py, cello.py), elf weitere mit gleichnamigen Dateien in tools/music (gemischt mit misch.py)
+// Fünfzehn eigene Stücke: „Drift“ (tools/music/drift.py), „Erde“ (erde6.py, cello.py), zwölf weitere mit gleichnamigen Dateien in tools/music (gemischt mit misch.py)
 // und „Pulsar“, rein elektronisch (pulsar.py, elektro.py). Alle offline gerendert und als MP3 gestreamt, nicht vorab geladen.
 // Darunter läuft, solange der Ton an ist, immer leise ein tiefes Schiffsbrummen (live mit Web Audio erzeugt);
 // zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist.
@@ -7,7 +7,7 @@
 import { tl, EN } from './i18n.js';
 // Englische Titel für die englische Fassung der App
 const TITLE_EN = { drift: 'Drift', erde: 'Earth', lichtminuten: 'Light Minutes', station: 'Distant Station', orbit: 'Slow Orbit', heliopause: 'Heliopause', welt: 'Small World', europa: 'Dawn on Europa',
-  erdlicht: 'Earthshine', sternwarte: 'Observatory', zwerg: 'White Dwarf', leuchtfeuer: 'Beacon', pulsar: 'Pulsar', horizont: 'Event Horizon' };
+  erdlicht: 'Earthshine', sternwarte: 'Observatory', zwerg: 'White Dwarf', leuchtfeuer: 'Beacon', pulsar: 'Pulsar', horizont: 'Event Horizon', resonanz: 'Resonance' };
 export const PIECES = [
   { id: 'drift', title: 'Drift', dur: 1201 },
   { id: 'erde', title: 'Erde', dur: 267 },
@@ -23,6 +23,7 @@ export const PIECES = [
   { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 440 },
   { id: 'pulsar', title: 'Pulsar', dur: 475 },
   { id: 'horizont', title: 'Ereignishorizont', dur: 550 },
+  { id: 'resonanz', title: 'Resonanz', dur: 457 },
 ].map(p => ({ ...p, title: (EN && TITLE_EN[p.id]) || p.title, src: `music/${p.id}.mp3` }));
 
 // ---------- Schiffsbrummen ----------

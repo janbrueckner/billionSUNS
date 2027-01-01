@@ -75,9 +75,9 @@ STUECKE = [
          instrumente='Acoustic Shadows: Northern Sky, Dark Dream, Jasmine, ferne Trompete, Posaune, Shepard-Ton, Glocken, Triangel, Becken. Dazu Marimba, Filzklavier, Klangschale, tiefer Grundton',
          neu='Jetzt in der App. Ein Ruf fällt in ein Schwarzes Loch und kommt immer langsamer und dunkler an, die Marimba kreist immer schneller. Hinter dem Horizont läuft alles rückwärts.',
          marken=[['0:40', 'Erster Ruf'], ['4:22', 'Der Fall'], ['5:12', 'Horizont'], ['7:37', 'Letzter Ruf']]),
-    dict(id='resonanz', titel='Resonanz', datei='resonanz_1.mp3', stand='probe', fassung='Neu, Fassung 1', stimmung='Ruhig, kreisend und nachdenklich, mit zwei starken Höhepunkten. Am Ende versöhnlich in Dur.',
+    dict(id='resonanz', titel='Resonanz', fassung='Neu, Fassung 1, seit Version 1.50', stimmung='Ruhig, kreisend und nachdenklich, mit zwei starken Höhepunkten. Am Ende versöhnlich in Dur.',
          instrumente='Filzklavier aus nächster Nähe, im Raum und rückwärts. Acoustic Shadows: ferne Trompete, Posaune, Dark Dream, Jasmine, Glocken, Triangel, Becken. Dazu Klavier-Fläche, tiefer Grundton, weicher Schlag',
-         neu='Hörprobe, noch nicht in der App. Klavierstück im Geist des Minimalismus: Die Hände spielen drei gegen zwei wie die Umlaufbahnen von Neptun und Pluto, dann vier gegen drei und Fünfergruppen.',
+         neu='Jetzt in der App. Klavierstück im Geist des Minimalismus: Die Hände spielen drei gegen zwei wie die Umlaufbahnen von Neptun und Pluto, dann vier gegen drei und Fünfergruppen.',
          marken=[['0:26', 'Muster beginnt'], ['2:20', 'Erster Höhepunkt'], ['5:31', 'Großer Höhepunkt'], ['6:15', 'Nur Klavier']]),
 ]
 

@@ -79,7 +79,7 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Das Hintergrundrauschen (tiefes Schiffsbrummen, live mit Web Audio erzeugt) ist kein Stück: Es hat einen eigenen Knopf im Player und läuft
   unabhängig von der Musik. Ruhephasen zwischen den Stücken gibt es nur noch auf Wunsch; Ablauf und Lautstärke unter „Quellen“ → Musik.
   „Drift“ ist ein 20 Minuten langes Ambient-Stück (`tools/music/drift.py`, `misch_drift.py`), „Erde“ ein ruhiges Hybrid-Stück mit Solo-Cello (`erde5.py`, `erde6.py`, `cello.py`, `misch6.py`).
-  Elf weitere Stücke haben gleichnamige Dateien in `tools/music` und werden mit `misch.py` gemischt. In „Sternwarte“ spielt der Sternkatalog der App den Himmel
+  Zwölf weitere Stücke haben gleichnamige Dateien in `tools/music` und werden mit `misch.py` gemischt. In „Sternwarte“ spielt der Sternkatalog der App den Himmel
   über Berlin in der Silvesternacht 2026 (`sternwarte.py`). „Pulsar“ ist rein elektronisch, mit eigenem Synthesizer (`pulsar.py`, `elektro.py`). Lautheit −18 LUFS.
 
 ## Quellen (in der App ein- und ausschaltbar)
@@ -104,5 +104,5 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), satellite.js (MIT, SGP4), alle in `vendor/`. Satelliten-Bahnelemente: CelesTrak (Daten der US Space Force).
 Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
-Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio), in „Ereignishorizont“ außerdem „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio). „Pulsar“ kommt ganz ohne Aufnahmen aus.
+Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio), in „Ereignishorizont“ und „Resonanz“ außerdem „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio). „Pulsar“ kommt ganz ohne Aufnahmen aus.
 Kosmos-Daten: Local Volume Database v1.1.3 (A. Pace, OJAp 2025), 2MRS (Huchra et al. 2012), UNGC (Karachentsev et al. 2013), RC3 (de Vaucouleurs et al. 1991), 2MASS XSC (Skrutskie et al. 2006), MCXC (Piffaretti et al. 2011), VCC (Binggeli et al. 1985), FDS (Venhola et al. 2018), alle über VizieR, Planck PR3 CMB (ESA/Planck, über CDS HiPS), bestätigte Exoplaneten aus dem NASA Exoplanet Archive (Tabelle pscomppars, Stand 30.12.2026, `tools/cosmos_exo.py`).

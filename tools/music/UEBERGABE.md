@@ -93,7 +93,7 @@ Pauken gibt es in Discover nicht.
 - Liegenbleibende Töne in Flächen verschmelzen, sonst schneidet das Ende des alten Tons den neuen ab.
 - Quellenangabe steht in App und README: „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio).
 
-**„Resonanz“** (`resonanz.py`, 1.1.2027, 7:37, Hörprobe `resonanz_1.mp3`, NICHT in der App, Rückmeldung steht aus):
+**„Resonanz“** (`resonanz.py`, 1.1.2027, 7:37, seit v1.50.0 in der App):
 
 - Jans Auftrag: ruhiges Klavierstück mit starken Momenten und den neuen Klängen, Orientierung an Philip Glass. Übernommen ist nur die Arbeitsweise (kleine Muster, langsame Verschiebung), Akkorde und Melodie sind eigen.
 - b-Moll → Des-Dur, 3/4, Hände 3 : 2, 4 : 3 und Fünfergruppen. Höhepunkte 2:20 und 5:31. Zeiten in Sekunden, das Tempo steckt in `TAKTE`.
