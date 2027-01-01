@@ -465,6 +465,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 .sring.orb{color:rgba(255,181,71,.72)}
 .clab.star i{border-radius:50%}
 .clab.big i{visibility:hidden}
+.exoPl[data-cf]{cursor:pointer;-webkit-tap-highlight-color:transparent}.exoPl[data-cf]:hover{border-left-color:#ff6a1f}.exoPl[data-cf] b{color:#ff8a3d}
 .clab.giant i{border-width:1.5px;box-shadow:0 0 7px rgba(255,106,31,.75),inset 0 0 4px rgba(255,106,31,.45)}
 .clab.giant:not(.focus) span{color:#ff8a3d;text-shadow:0 0 6px rgba(255,106,31,.55),0 1px 2px #000}
 @media (max-height:430px){#dock button{width:38px;height:38px}#dock{gap:3px}:root{--dockw:52px}}

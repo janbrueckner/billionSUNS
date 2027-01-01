@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.64.0';
+export const APP_VERSION = '1.64.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1426,8 +1426,8 @@ function bindSolar() {
 }
 // ---------- Kosmos ----------
 let cosMod = null, cosmos = null, cosText = null, cosHudT = 0;
-const COS_CHIPS_EN = { sun: 'Sun', 'star:betelgeuse': 'Betelgeuse', exoall: 'Exoplanets', mw: 'Milky Way', lmc: 'Large Magellanic Cloud', smc: 'Small Magellanic Cloud', sagittarius_1: 'Sagittarius Dwarf', m_033: 'Triangulum Galaxy', lg: 'Local Group', 'grp:M81-Gruppe': 'M81 Group', lv: 'Local Volume', virgo: 'Virgo Cluster', fornax: 'Fornax Cluster', vsc: 'Virgo Supercluster', norma: 'Great Attractor', perseus: 'Perseus Cluster', coma: 'Coma Cluster', web: 'Cosmic web', univ: 'Cosmic microwave background' };
-const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['star:betelgeuse', 'Beteigeuze'], ['star:vycma', 'VY Canis Majoris'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
+const COS_CHIPS_EN = { sun: 'Sun', giants: 'Giant stars', 'star:betelgeuse': 'Betelgeuse', exoall: 'Exoplanets', mw: 'Milky Way', lmc: 'Large Magellanic Cloud', smc: 'Small Magellanic Cloud', sagittarius_1: 'Sagittarius Dwarf', m_033: 'Triangulum Galaxy', lg: 'Local Group', 'grp:M81-Gruppe': 'M81 Group', lv: 'Local Volume', virgo: 'Virgo Cluster', fornax: 'Fornax Cluster', vsc: 'Virgo Supercluster', norma: 'Great Attractor', perseus: 'Perseus Cluster', coma: 'Coma Cluster', web: 'Cosmic web', univ: 'Cosmic microwave background' };
+const COS_CHIPS = [['sun', 'Sonne'], ['giants', 'Riesensterne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['star:betelgeuse', 'Beteigeuze'], ['star:vycma', 'VY Canis Majoris'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
   ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
   ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
   ['coma', 'Coma-Haufen'], ['shapley', 'Shapley'], ['web', 'Kosmisches Netz'], ['univ', 'Hintergrundstrahlung']];
@@ -1466,7 +1466,7 @@ function cosTick(dist, fo) {
   const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
   $('cosHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj').replace('light-years', 'ly'))}`;
 }
-const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', basin: 'Basin of attraction', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets', star: 'Star' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', basin: 'Einzugsgebiet', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten', star: 'Stern' };
+const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', basin: 'Basin of attraction', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets', star: 'Star', giants: 'Selection of stars' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', basin: 'Einzugsgebiet', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten', star: 'Stern', giants: 'Auswahl von Sternen' };
 function galType(g) {
   const t = g.t || '', base = /^dSph/.test(t) ? tl('Zwerg-Sphäroidalgalaxie', 'Dwarf spheroidal galaxy') : /^(E|cE|cD)/.test(t) ? tl('Elliptische Galaxie', 'Elliptical galaxy') : /^S0/.test(t) ? tl('Linsenförmige Galaxie', 'Lenticular galaxy') : /^SB|^SAB|^\(R\)SAB/.test(t) ? tl('Balkenspiralgalaxie', 'Barred spiral galaxy') : /^S|^\(R\)S/.test(t) ? tl('Spiralgalaxie', 'Spiral galaxy') : /^I/.test(t) ? tl('Irreguläre Galaxie', 'Irregular galaxy') : '';
   if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
@@ -1500,6 +1500,7 @@ function renderCosInfo(o) {
   const both = k => `${M.lyText(k)} · ${M.distUnit(k)}`;
   if (o.kind === 'exo' || o.kind === 'exoall') return renderExoInfo(o);
   if (o.kind === 'star') return renderStarInfo(o);
+  if (o.kind === 'giants') return renderGiantsInfo(o);
   if (o.kind === 'sun') facts.push([tl('Abstand zum Zentrum', 'From the center'), both(f.dGc)]);
   else if (o.kind === 'mw') facts.push([tl('Sonne – Zentrum', 'Sun – center'), both(f.dSun)]);
   else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? tl('Mittelpunkt entfernt', 'Center distance') : ['group', 'scl'].includes(o.kind) ? tl('Zentrum entfernt', 'Center distance') : tl('Entfernung', 'Distance'), o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · ${tl('gemessen', 'measured')}` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? tl(' (aus z)', ' (from z)') : '')]);
@@ -1594,6 +1595,21 @@ function renderStarInfo(o) {
     `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
   $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }
+// Riesensterne: die Sterne über 100 Sonnenradien aus js/stars.js, nach Größe; Antippen fliegt hin
+function renderGiantsInfo(o) {
+  const M = cosMod, G = cosmos.objs.filter(x => x.giant).sort((a, b) => b.star.R - a.star.R);
+  const near = G.reduce((a, b) => b.star.d < a.star.d ? b : a, G[0]), big = G[0];
+  const facts = [[tl('Sterne', 'Stars'), String(G.length)], [tl('Größter', 'Largest'), `${big.name} · ${fmtNum(big.star.R, 0)} R☉`], [tl('Nächster', 'Nearest'), `${near.name} · ${M.lyText(near.star.d / 1000)}`]];
+  const list = G.map((x, i) => `<div class="exoPl" data-cf="${esc(x.id)}" role="button" tabindex="0"><b>${i + 1}</b><span>${esc(x.name)} · ${fmtNum(x.star.R, 0)} R☉</span><span class="muted">${esc(x.star.sp)} · ${x.star.Tlo ? fmtNum(x.star.Tlo, 0) + '–' + fmtNum(x.star.Thi, 0) : fmtNum(x.star.T, 0)} K · ${esc(M.lyText(x.star.d / 1000))}</span></div>`).join('');
+  const text = tl('Sterne mit mehr als 100 Sonnenradien aus unserer Auswahl, zum Auffinden neonorange beschriftet. Fast alle sind Rote Überriesen oder pulsierende Riesen am Ende ihres Lebens; ihre Radien sind unsicher, weil sie keine scharfe Oberfläche haben. Antippen fliegt zum Stern.',
+    'Stars larger than 100 solar radii from our selection, labeled in neon orange so they are easy to find. Almost all are red supergiants or pulsating giants near the end of their lives; their radii are uncertain because they have no sharp surface. Tap to fly to a star.');
+  const src = tl('Kenndaten: englischsprachige Wikipedia, Infoboxen der Sterne (Stand 1.1.2027, dort mit Primärquellen). Die Neonfarbe ist eine Hervorhebung, nicht die Farbe der Sterne.', 'Data: English Wikipedia, the stars’ infoboxes (as of 1 Jan 2027, with primary sources there). The neon color is a highlight, not the stars’ color.');
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(COS_KIND.giants)}</span><b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(text)}</p><div class="exoList">${list}</div>` +
+    `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
+  $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
+}
 // Exoplaneten: Daten aus dem NASA Exoplanet Archive (data/cosmos/exo.json, siehe tools/cosmos_exo.py)
 const M_JUP = 317.83, R_JUP = 11.209;
 function exoPlanet(p, ex) {
@@ -1647,6 +1663,7 @@ function bindCosmos() {
     const o = {}; $('cosMenu').querySelectorAll('.tg[data-co]').forEach(x => { o[x.dataset.co] = x.checked; }); S.cos = { ...S.cos, ...o }; save(); cosmos && cosmos.setOpts(S.cos); } });
   $('cosMenu').onchange = e => { const k = e.target.dataset.co; if (!k) return; S.cos = { ...S.cos, [k]: e.target.checked }; save(); cosmos && cosmos.setOpts(S.cos); };
   $('cosInfo').onclick = e => {
+    const cf = e.target.closest('[data-cf]'); if (cf && cosmos) { cosmos.focus(cf.dataset.cf); return; }
     const a = e.target.closest('[data-ca]');
     if (!a) { if (e.target.closest('[data-ci]')) { S.cos = { ...S.cos, infoOpen: !S.cos.infoOpen }; save(); renderCosInfo(cosmos && cosmos.byId.get($('cosInfo').dataset.id)); $('cosInfo').scrollTop = 0; } return; }
     if (a.dataset.ca === 'sky') { closeCosmos(); select({ kind: 'dso', id: a.dataset.dso }, true); }

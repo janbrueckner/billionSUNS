@@ -469,6 +469,8 @@ export class CosmosView {
         }
       }
     }
+    // Sammelobjekt „Riesensterne“: Fokus aus ~2 kpc, dann sind alle beschriftet (Name nur im Fokus, liegt auf der Sonne)
+    this.add({ id: 'giants', name: tl('Riesensterne', 'Giant stars'), kind: 'giants', pos: SUN.slice(), r: 1.2, view: 0.85, parent: 'mw', color: GIANT, labR: 1e-6, prio: 83, up: 'gal' });
     // Planetenbahnen der Sonne (große Halbachsen, JPL) in der Ekliptik; nur um die Sonne, andere Sterne haben diese Planeten nicht
     this.orbitG = new THREE.Group(); this.orbitG.visible = false; this.scene.add(this.orbitG); this.orbits = [];
     for (const [de, en, a] of [['Merkur', 'Mercury', 0.387], ['Venus', 'Venus', 0.723], ['Erde', 'Earth', 1], ['Mars', 'Mars', 1.524], ['Jupiter', 'Jupiter', 5.203], ['Saturn', 'Saturn', 9.537], ['Uranus', 'Uranus', 19.19], ['Neptun', 'Neptune', 30.07]]) {
@@ -1190,12 +1192,12 @@ export class CosmosView {
     // Beschriftungen: Fokus zuerst, dann nach Bedeutung, ohne Überlappung
     const placed = []; let nGc = 0, nExo = 0;
     const fo = this.byId.get(this.focusId), seq = fo ? [fo, ...this.order.filter(x => x !== fo)] : this.order;   // Fokus zuerst
-    const exoFoc = !!fo && (((fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible)) || ((fo.kind === 'star' || fo.kind === 'sun') && dist < 0.05));
+    const exoFoc = !!fo && (((fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible)) || ((fo.kind === 'star' || fo.kind === 'sun') && dist < 0.05) || fo.kind === 'giants');
     // Sternscheibe im Fokus verdeckt, was dahinter liegt: keine Namen auf der Scheibe
-    const disc = fo && (fo.kind === 'star' || fo.kind === 'sun') && fo.scr.pr > 6 ? fo.scr : null;
+    const disc = fo && (fo.kind === 'star' || fo.kind === 'sun') && fo.scr.pr > 6 ? fo.scr : null, giantFoc = !!fo && fo.kind === 'giants' && starA > 0.4;
     for (const o of seq) {
       const s = o.scr, foc = o === fo;
-      let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42)) && !(disc && !foc && s.depth > disc.depth && Math.hypot(s.x - disc.x, s.y - disc.y) < disc.pr * 1.05);
+      let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42) || (giantFoc && o.giant)) && !(disc && !foc && s.depth > disc.depth && Math.hypot(s.x - disc.x, s.y - disc.y) < disc.pr * 1.05);
       if (show && !foc) {
         if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
         else if (o.kind === 'gc') show = this.gcs.visible && nGc < 14;
