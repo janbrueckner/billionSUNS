@@ -369,7 +369,7 @@ export function labelAt(labelsEl, canvas, x, y) {
 export class Orrery {
   constructor(host, labels) {
     this.host = host; this.labelsEl = labels;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, logarithmicDepthBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });   // Macs mit zwei Grafikchips: die starke nehmen
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0x02060b, 1);
     host.appendChild(this.renderer.domElement);

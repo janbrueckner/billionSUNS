@@ -301,7 +301,7 @@ export class Saver {
   // Standbild des aktuellen Bildes auf die Überblend-Fläche; false, wenn das nicht geht (dann über Schwarz)
   grab(s) {
     try {
-      const k = Math.min(1.5, devicePixelRatio || 1), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = this.snap;
+      const k = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = this.snap;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       const put = el => { const r = el && el.getBoundingClientRect(); if (!r || !r.width) return false; g.drawImage(el, r.left * k, r.top * k, r.width * k, r.height * k); return true; };
@@ -406,8 +406,9 @@ export class Saver {
     const t = performance.now(); if (t < this.glT || this.glN < 30) return;
     const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 2000;
     // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: schnell herunter, nur selten und
-    // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt
-    const min = Math.min(g.base, Math.max(0.6, g.base * 0.5));
+    // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt. Die Auflösung bleibt hoch: höchstens auf
+    // drei Viertel (Retina: 1,5), nie unter 1 – lieber eine kleine Einbuße an Flüssigkeit als ein weiches Bild
+    const min = Math.min(g.base, Math.max(1, g.base * 0.75));
     let k = g.k;
     if (avg > 21 && g.base * k > min + 1e-3) { k = Math.max(min / g.base, k * 0.8); g.upT = t + 20000; }
     else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }

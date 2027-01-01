@@ -219,7 +219,7 @@ export const CLUSTERS = [
 export class CosmosView {
   constructor(host, labelsEl) {
     this.host = host; this.labelsEl = labelsEl;
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });   // Macs mit zwei Grafikchips: die starke nehmen
     r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setClearColor(0x02060b, 1);
     host.appendChild(r.domElement);
     this.scene = new THREE.Scene();
