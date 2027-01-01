@@ -175,7 +175,7 @@ function circlePts(c, r, n, N = 160) {
 }
 
 // Farbschema wie im Planetenmodell: Linien und Namen türkis, Fokus bernstein; Leuchtpunkte in gedämpften Naturtönen
-const LINE = 0x46d6e6, FOCUS = 0xffb547, GIANT = '#ff6a1f';   // GIANT: Hervorhebung der Riesensterne (neonorange)
+const LINE = 0x46d6e6, FOCUS = 0xffb547, GIANT = '#ff6a1f';   // GIANT: Hervorhebung der größten Sterne (neonorange)
 const COL = { sun: '#ffe3a3', bh: '#ffb547', mw: '#d4f3f6', arm: '#46d6e6', gc: '#8fc9d1', gal: '#46d6e6', group: '#46d6e6', cluster: '#46d6e6', scl: '#46d6e6', web: '#46d6e6', univ: '#46d6e6' };
 const GLOW = { spiral: '#c4dcff', ell: '#ffe2b8', dwarf: '#a9c3cc' };
 COL.exo = '#46d6e6';
@@ -453,7 +453,7 @@ export class CosmosView {
       m.mesh.position.set(...pos); m.mesh.visible = false; this.scene.add(m.mesh);
       const st = { s, m, pos, R }; this.stars.push(st);
       if (sun) { this.sunStar = st; continue; }
-      // Riesensterne (über 100 Sonnenradien) zum Auffinden neonorange beschriftet und weiter sichtbar; der Leuchtpunkt behält die Farbe der Temperatur
+      // Sterne über 100 Sonnenradien zum Auffinden neonorange beschriftet und weiter sichtbar; der Leuchtpunkt behält die Farbe der Temperatur
       const giant = s.R >= 100;
       const o = this.add({ id: 'star:' + s.id, name: tl(s.de, s.en), kind: 'star', star: s, giant, pos, r: R, view: R * (s.R > 150 ? 1.9 : 1.6), parent: 'mw', color: giant ? GIANT : hex(starColor(s.T)),
         labR: giant ? 0.05 : 0.012, prio: giant ? 76 : 62, wiki: s.wde, up: 'gal', pick: true, note: STAR_NOTES[s.id] });
@@ -469,8 +469,8 @@ export class CosmosView {
         }
       }
     }
-    // Sammelobjekt „Riesensterne“: Fokus aus ~2 kpc, dann sind alle beschriftet (Name nur im Fokus, liegt auf der Sonne)
-    this.add({ id: 'giants', name: tl('Riesensterne', 'Giant stars'), kind: 'giants', pos: SUN.slice(), r: 1.2, view: 0.85, parent: 'mw', color: GIANT, labR: 1e-6, prio: 83, up: 'gal' });
+    // Sammelobjekt „Größte Sterne“: Fokus aus ~2 kpc, dann sind alle beschriftet (Name nur im Fokus, liegt auf der Sonne)
+    this.add({ id: 'giants', name: tl('Größte Sterne', 'Largest stars'), kind: 'giants', pos: SUN.slice(), r: 1.2, view: 0.85, parent: 'mw', color: GIANT, labR: 1e-6, prio: 83, up: 'gal' });
     // Planetenbahnen der Sonne (große Halbachsen, JPL) in der Ekliptik; nur um die Sonne, andere Sterne haben diese Planeten nicht
     this.orbitG = new THREE.Group(); this.orbitG.visible = false; this.scene.add(this.orbitG); this.orbits = [];
     for (const [de, en, a] of [['Merkur', 'Mercury', 0.387], ['Venus', 'Venus', 0.723], ['Erde', 'Earth', 1], ['Mars', 'Mars', 1.524], ['Jupiter', 'Jupiter', 5.203], ['Saturn', 'Saturn', 9.537], ['Uranus', 'Uranus', 19.19], ['Neptun', 'Neptune', 30.07]]) {
