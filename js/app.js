@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.57.0';
+export const APP_VERSION = '1.58.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -64,6 +64,12 @@ const now = () => live ? new Date() : simTime;
 // ---------- Start ----------
 async function init() {
   translateDom();
+  // Chip-Zeilen der 3D-Ansichten: rechts ausblenden, solange weitere Chips folgen
+  for (const id of ['solChips', 'cosChips']) {
+    const el = $(id), upd = () => el.classList.toggle('end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+    el.addEventListener('scroll', upd, { passive: true });
+    new ResizeObserver(upd).observe(el); new MutationObserver(upd).observe(el, { childList: true });
+  }
   if (S.night) document.body.classList.add('night');
   const r = await fetch('data/catalog.json'); catalog = localizeCatalog(await r.json());
   try { minorList = localizeMinor((await (await fetch('data/minor.json')).json()).objects); } catch (e) { minorList = []; }
