@@ -243,7 +243,7 @@ export class Saver {
   stop() {
     if (!this.active) return;
     this.active = false; this.token++;
-    if (this.gls) { for (const [r, g] of this.gls) if (g.k !== 1) r.setPixelRatio(g.base); this.gls = null; this.gl = null; }
+    if (this.gls) { for (const [r, g] of this.gls) { if (g.k !== 1) r.setPixelRatio(g.base); if ((g.det || 1) < 1) this.glDetail(g, 1); } this.gls = null; this.gl = null; }
     this.lastF = 0;
     removeEventListener('keydown', this.onKey, true);
     this.el.removeEventListener('pointermove', this.onMove);
@@ -403,11 +403,26 @@ export class Saver {
     if (!r) return;
     this.glView = view || null;
     if (!this.gls) this.gls = new Map();
-    if (!this.gls.has(r)) this.gls.set(r, { base: r.getPixelRatio(), k: 1 });
+    if (!this.gls.has(r)) this.gls.set(r, { base: r.getPixelRatio(), k: 1, det: 1 });
+    const g = this.gls.get(r); g.view = view || null;
+    g.hasDet = this.glDetail(g, g.det, true);
     this.gl = r; this.glAcc = 0; this.glN = 0; this.glT = performance.now() + 1500;
   }
+  // Rechenschritte des Galaxien-Shaders (Kosmos, uMaxN: 72, auf kleinen Bildschirmen 36): d = Anteil, höchstens
+  // bis zur Hälfte. Gibt zurück, ob die Ansicht solche Galaxien enthält. Beim Beenden wieder voll.
+  glDetail(g, d, probe) {
+    const sc = g.view && g.view.scene; if (!sc || !sc.traverse) return false;
+    let any = false;
+    sc.traverse(o => {
+      const m = o.material, u = m && m.uniforms && m.uniforms.uMaxN; if (!u) return;
+      any = true; if (m.userData.maxN0 == null) m.userData.maxN0 = u.value;
+      if (!probe || d < 1) u.value = Math.max(Math.min(24, m.userData.maxN0), Math.round(m.userData.maxN0 * d));
+    });
+    if (!probe) g.det = d;
+    return any;
+  }
   // Untergrenzen: soft = die normale Bildschirmauflösung (Retina 1, sonst 0,75); darunter nur, wenn es dort noch
-  // deutlich ruckelt (unter etwa 38 Bildern/s), bis hard (Retina 0,7, sonst 0,6)
+  // deutlich ruckelt (unter etwa 38 Bildern/s), bis hard (Retina 0,7, sonst 0,6); erst dann weniger Shader-Schritte
   glFloors(g) {
     const soft = Math.min(g.base, Math.max(0.75, g.base * 0.5));
     return [soft, Math.min(soft, Math.max(0.6, g.base * 0.35))];
@@ -415,29 +430,36 @@ export class Saver {
   glCanDown(t) {
     const r = this.gl, g = r && this.gls && this.gls.get(r);
     if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return false;
-    return !!g.trial || (g.base * g.k > this.glFloors(g)[1] + 1e-3 && t > (g.noDownT || 0));
+    return !!g.trial || (t > (g.noDownT || 0) && (g.base * g.k > this.glFloors(g)[1] + 1e-3 || (g.hasDet && g.det > 0.5 + 1e-3)));
   }
   adapt(dt) {
     const r = this.gl, g = r && this.gls.get(r); if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return;
-    if (dt > 250) return;   // Hänger (z. B. Tab im Hintergrund) nicht mitzählen
+    // Pausen (Tab im Hintergrund) nicht mitzählen; sehr langsame Geräte (einzelne Bilder von Sekunden) aber schon
+    if (dt > 5000 || document.hidden) return;
     this.glAcc += dt; this.glN++;
-    const t = performance.now(); if (t < this.glT || this.glN < 24) return;
+    const t = performance.now(); if (t < this.glT || this.glN < Math.min(24, Math.ceil(1500 / Math.max(16, this.glAcc / this.glN)))) return;
     const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 1200;
     // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: herunter nur auf Probe, nur selten und
     // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt. Bringt eine Stufe nicht klar mehr Tempo
     // (der Engpass liegt dann woanders, oder der Browser drosselt ein verdecktes Fenster), gilt wieder die höhere
     // Auflösung und für 30 s wird nicht mehr gesenkt. Die Stufe richtet sich nach dem Abstand zum Ziel (die Bildpunkte
     // wachsen mit dem Quadrat): sehr langsame Geräte sind so in ein, zwei Schritten flüssig.
-    const [soft, hard] = this.glFloors(g), cur = g.base * g.k;
-    let k = g.k;
+    const [soft, hard] = this.glFloors(g), cur = g.base * g.k, det = g.det;
+    const px = cur > hard + 1e-3, fewer = g.hasDet && det > 0.5 + 1e-3;
+    let k = g.k, d = det;
     if (g.trial) {
       const tr = g.trial; g.trial = null;
-      if (avg > tr.avg * 0.88) { k = tr.k; g.noDownT = t + 30000; }
-    } else if (t > (g.noDownT || 0) && (cur > soft + 1e-3 ? avg > 21 : cur > hard + 1e-3 && avg > 26)) {
-      const lo = (cur > soft + 1e-3 ? soft : hard) / g.base, f = Math.min(0.85, Math.max(0.6, Math.sqrt(16.7 / avg)));
-      g.trial = { k, avg }; k = Math.max(lo, k * f); g.upT = t + 20000;
-    } else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }
+      if (avg > tr.avg * 0.88) { k = tr.k; d = tr.d; g.noDownT = t + 30000; }
+    } else if (t > (g.noDownT || 0) && (cur > soft + 1e-3 ? avg > 21 : avg > 26 && (px || fewer))) {
+      g.trial = { k, d: det, avg }; g.upT = t + 20000;
+      if (px) { const lo = (cur > soft + 1e-3 ? soft : hard) / g.base, f = Math.min(0.85, Math.max(0.6, Math.sqrt(16.7 / avg))); k = Math.max(lo, k * f); }
+      else d = Math.max(0.5, det * 0.67);                       // 72 → 48 → 36 Schritte
+    } else if (avg < 13 && (k < 1 || det < 1) && t > (g.upT || 0)) {
+      if (det < 1) d = det < 0.6 ? 0.67 : 1; else k = Math.min(1, k * 1.12);
+      g.upT = t + 20000;
+    }
     if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); this.glT = t + 400; }
+    if (d !== det) { this.glDetail(g, d); this.glT = t + 400; }
   }
   frame() {
     const now = performance.now(); if (this.lastF) this.adapt(now - this.lastF); this.lastF = now;
