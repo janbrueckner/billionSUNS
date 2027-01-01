@@ -23,7 +23,17 @@
 <canvas id="sky" aria-label="Sternenkarte"></canvas>
 <div id="scene3d" hidden></div>
 
-<button id="btnSound" class="off" title="Ton an" aria-label="Ton an"></button>
+<!-- Player: Musik und Hintergrundrauschen, oben rechts in allen Ansichten (in der Reise neben dem X) -->
+<div id="player" class="off">
+  <button id="plToggle" type="button" title="Musik" aria-label="Musik" aria-expanded="false"><svg viewBox="0 0 24 24"><path class="f" d="M9 4.6 20 2.5v12.3a3 3 0 1 1-2-2.83V6.7l-7 1.35v9.25a3 3 0 1 1-2-2.83z"/></svg></button>
+  <div class="plRow">
+    <button id="plPlay" type="button" title="Musik abspielen" aria-label="Musik abspielen"></button>
+    <button id="plPrev" type="button" title="Voriges Stück" aria-label="Voriges Stück"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 6 9 12l10 6z" class="f"/></svg></button>
+    <span class="plNow" id="plNow"><i>♪</i><b id="plSong">Musik aus</b></span>
+    <button id="plNext" type="button" title="Nächstes Stück" aria-label="Nächstes Stück"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m5 6 10 6-10 6z" class="f"/></svg></button>
+    <button id="plHum" type="button" title="Hintergrundrauschen an/aus" aria-label="Hintergrundrauschen an/aus" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12c1.5-4 3-4 4.5 0s3 4 4.5 0 3-6 4.5-2 3 5 4.5 0 1.5-1 2-1"/></svg></button>
+  </div>
+</div>
 <header id="top">
   <button id="btnLoc" class="chip" title="Standort">
     <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
@@ -95,7 +105,6 @@
   <button id="btnExplore" title="Entdecken"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8l4-4 3 3 2-2 3 3V7zm10 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Entdecken</span></button>
   <button id="btnSaver" title="Reise durchs All (Bildschirmschoner)"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.7a8.3 8.3 0 1 1 0 16.6 8.3 8.3 0 0 1 0-16.6zM10 8.2v7.6l6.2-3.8z"/></svg><span>Reise</span></button>
   <button id="btnNight" title="Nachtmodus"><svg viewBox="0 0 24 24"><path d="M20 15.3A8 8 0 0 1 8.7 4a8 8 0 1 0 11.3 11.3z"/></svg><span>Rot</span></button>
-  <button id="btnMusic" title="Musik"><svg viewBox="0 0 24 24"><path d="M9 4.6 20 2.5v12.3a3 3 0 1 1-2-2.83V6.7l-7 1.35v9.25a3 3 0 1 1-2-2.83z"/></svg><span>Musik</span></button>
   <button id="btnSettings" title="Einstellungen &amp; Quellen"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.8a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Quellen</span></button>
 </nav>
 
@@ -273,7 +282,7 @@
   <label class="field">Kompass-Korrektur im AR-Modus <span id="compOut"></span><input id="compassOffset" type="range" min="-45" max="45" step="1"></label>
 
   <h2>Musik</h2>
-  <p class="muted small">Vierzehn eigene ruhige Stücke als filmische Klanglandschaften: Cello, Filzklavier, Harfe, Gitarre, ferne Trompete, Streicher und Frauenchor über ruhigen elektronischen Flächen, meist aus Aufnahmen echter Instrumente. „Drift“ ist ein 20 Minuten langes Ambient-Stück mit Klangschale, Metallophon, Filzklavier und Frauenchor; „Erde“ verbindet dieselbe Klangwelt mit gedämpften Streichern und Solo-Cello. In „Ferne Station“ ruft ein einsames Funksignal, „Heliopause“ bewegt sich in langen Wellen aus Sonnenwind, „Dämmerung auf Europa“ ist ein einziger Sonnenaufgang über Eis, „Erdlicht“ ein kleines Lied für Klavier, Gitarre und Cello, und in „Weißer Zwerg“ kehrt dieselbe Basslinie immer wieder. „Lichtminuten“ dauert so lange wie das Licht von der Sonne zur Erde: Nach 3:13 Minuten erreicht es Merkur, nach 6:01 Venus und nach 8:19 die Erde. In „Langsamer Orbit“ hat jede Stimme ihre eigene Umlaufbahn, „Kleine Welt“ ist ein heiteres Stück für Gitarre und Spieldose, und in „Leuchtfeuer“ streicht regelmäßig ein Lichtkegel vorbei. In „Sternwarte“ spielen echte Sterne die Melodie: Es erklingt der Himmel über Berlin in der Silvesternacht 2026, mit Sirius kurz nach Mitternacht als Höhepunkt. „Pulsar“ ist rein elektronisch, sein Grundschlag ist die Drehung des Pulsars B0329+54 (einmal alle 0,71 Sekunden). In „Ereignishorizont“ fällt ein Ruf in ein Schwarzes Loch: Draußen kommt er jedes Mal langsamer und dunkler an, bis der letzte Ton stehen bleibt. Darunter läuft immer leise ein tiefes Schiffsbrummen; zwischen den Stücken liegen Ruhephasen, in denen nur das Brummen zu hören ist. Den ganzen Ton schaltest du mit dem Lautsprecher oben rechts an und aus. Die Stücke werden beim Abspielen geladen (je etwa 5 bis 10 MB, „Drift“ 21 MB). Tippe auf ein Stück, um es sofort zu hören. Klänge: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio), in „Ereignishorizont“ außerdem „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio). „Pulsar“ kommt ganz ohne Aufnahmen aus.</p>
+  <p class="muted small">Vierzehn eigene ruhige Stücke als filmische Klanglandschaften: Cello, Filzklavier, Harfe, Gitarre, ferne Trompete, Streicher und Frauenchor über ruhigen elektronischen Flächen, meist aus Aufnahmen echter Instrumente. „Drift“ ist ein 20 Minuten langes Ambient-Stück mit Klangschale, Metallophon, Filzklavier und Frauenchor; „Erde“ verbindet dieselbe Klangwelt mit gedämpften Streichern und Solo-Cello. In „Ferne Station“ ruft ein einsames Funksignal, „Heliopause“ bewegt sich in langen Wellen aus Sonnenwind, „Dämmerung auf Europa“ ist ein einziger Sonnenaufgang über Eis, „Erdlicht“ ein kleines Lied für Klavier, Gitarre und Cello, und in „Weißer Zwerg“ kehrt dieselbe Basslinie immer wieder. „Lichtminuten“ dauert so lange wie das Licht von der Sonne zur Erde: Nach 3:13 Minuten erreicht es Merkur, nach 6:01 Venus und nach 8:19 die Erde. In „Langsamer Orbit“ hat jede Stimme ihre eigene Umlaufbahn, „Kleine Welt“ ist ein heiteres Stück für Gitarre und Spieldose, und in „Leuchtfeuer“ streicht regelmäßig ein Lichtkegel vorbei. In „Sternwarte“ spielen echte Sterne die Melodie: Es erklingt der Himmel über Berlin in der Silvesternacht 2026, mit Sirius kurz nach Mitternacht als Höhepunkt. „Pulsar“ ist rein elektronisch, sein Grundschlag ist die Drehung des Pulsars B0329+54 (einmal alle 0,71 Sekunden). In „Ereignishorizont“ fällt ein Ruf in ein Schwarzes Loch: Draußen kommt er jedes Mal langsamer und dunkler an, bis der letzte Ton stehen bleibt. Darunter kann leise ein tiefes Hintergrundrauschen laufen (Schiffsbrummen, live erzeugt); es ist kein eigenes Stück und wird nur mit seinem Knopf im Player an- und ausgeschaltet. Musik und Rauschen steuerst du mit dem Player oben rechts. Die Stücke werden beim Abspielen geladen (je etwa 5 bis 10 MB, „Drift“ 21 MB). Tippe auf ein Stück, um es sofort zu hören. Klänge: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio), in „Ereignishorizont“ außerdem „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio). „Pulsar“ kommt ganz ohne Aufnahmen aus.</p>
   <div class="row"><button id="musToggle" class="accent">Musik starten</button><button id="musNext">Nächstes Stück</button></div>
   <p id="musNow" class="muted small"></p>
   <div id="musList" class="muslist"></div>
@@ -330,12 +339,6 @@
   <div class="svBrand"><img src="icons/logo-mark.svg" alt="">billion<b>SUNS</b><i>Live</i></div>
   <div class="svHint"></div>
   <div class="svCtl">
-    <div class="svPlayer">
-      <button class="svPrev" type="button"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 6 9 12l10 6z" class="f"/></svg></button>
-      <span class="svNow"><i>♪</i><b class="svSong"></b></span>
-      <button class="svNext" type="button"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m5 6 10 6-10 6z" class="f"/></svg></button>
-      <button class="svHum" type="button"><svg viewBox="0 0 24 24"><path d="M2 12c1.5-4 3-4 4.5 0s3 4 4.5 0 3-6 4.5-2 3 5 4.5 0 1.5-1 2-1"/></svg></button>
-    </div>
     <button class="svClose" type="button"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
 </div>

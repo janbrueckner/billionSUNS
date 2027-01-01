@@ -14,13 +14,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.46.0';
+export const APP_VERSION = '1.47.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 3, sound: false, on: true, vol: .7, mode: 'music', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
@@ -28,7 +28,9 @@ const STORE = 'billionSUNS', OLD_STORE = 'sternenhimmel';
 try { const old = localStorage.getItem(OLD_STORE); if (old != null) { if (localStorage.getItem(STORE) == null) localStorage.setItem(STORE, old); localStorage.removeItem(OLD_STORE); } } catch (e) { /* privat */ }
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
 S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.sol = { ...DEFAULTS.sol, ...S.sol }; S.or = { ...DEFAULTS.or, ...S.or }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
-if (S.music.v !== 2) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum', mode: S.music.mode === 'music' ? 'music' : 'mix' };
+if (S.music.v !== 2 && S.music.v !== 3) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum' };
+// v3: Das Rauschen ist kein Stück mehr – Ruhephasen (nur Rauschen zwischen den Stücken) sind nicht mehr voreingestellt
+if (S.music.v === 2) S.music = { ...S.music, v: 3, mode: 'music' };
 S.music = { ...DEFAULTS.music, ...S.music };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* privat */ } };
 
@@ -103,7 +105,7 @@ function welcome() {
   d.innerHTML = `<div class="wcard"><h2>${tl('Willkommen bei billionSUNS', 'Welcome to billionSUNS')}</h2>
     <ul><li>${tl('Das ist der Himmel über dir – genau jetzt.', 'This is the sky above you – right now.')}</li>
     <li>${tl('Wischen zum Umsehen, mit zwei Fingern zoomen, Stern oder Planet antippen.', 'Swipe to look around, pinch to zoom, tap any star or planet.')}</li>
-    <li>${tl('Ton: Lautsprecher oben rechts.', 'Sound: speaker at the top right.')}</li></ul>
+    <li>${tl('Musik und Hintergrundrauschen: Player oben rechts.', 'Music and background hum: player at the top right.')}</li></ul>
     <div class="row"><button class="accent" data-w="journey">▶ ${tl('Reise durchs All starten', 'Start the space journey')}</button><button data-w="sky">${tl('Himmel erkunden', 'Explore the sky')}</button></div></div>`;
   document.body.appendChild(d);
   d.onclick = e => {
@@ -655,26 +657,39 @@ function closeViews(keep) {
   if (keep !== 'scope' && !$('scope').hidden) closeScope();
 }
 // ---------- Ton und Musik ----------
-// Ton an: das Schiffsbrummen läuft immer leise; die Musikstücke lassen sich zusätzlich an- und ausschalten.
+// Player oben rechts (alle Ansichten, in der Reise neben dem X): Musik abspielen/anhalten, Stück zurück/vor, Titel.
+// Das Hintergrundrauschen (Schiffsbrummen) ist kein Stück: es hat einen eigenen Knopf und läuft unabhängig von der Musik.
+// S.music.on = Musik läuft, S.music.hum = Rauschen an, S.music.sound = Ton war an (startet mit der ersten Berührung wieder).
 let music = null;
-const SOUND_ON = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const PL_PLAY = '<svg viewBox="0 0 24 24"><path class="f" d="m7.5 5 11.5 7-11.5 7z"/></svg>';
+const PL_PAUSE = '<svg viewBox="0 0 24 24"><path class="f" d="M6.5 5h3.8v14H6.5zm7.2 0h3.8v14h-3.8z"/></svg>';
+const label = (el, t) => { el.title = t; el.setAttribute('aria-label', t); };
+function playerTitle(st, playing) {
+  if (!playing) return tl('Musik aus', 'Music off');
+  if (st.kind === 'piece') return st.title;
+  if (st.kind === 'rest') return tl('Ruhephase', 'Quiet phase');
+  return tl('Gleich: nächstes Stück', 'Next track shortly');
+}
 function musicState(st) {
-  if (saver && saver.active) saver.song(st);
-  const on = !!st.on, pieces = on && S.music.on;
-  $('btnSound').innerHTML = on ? SOUND_ON : SOUND_OFF;
-  $('btnSound').classList.toggle('off', !on);
-  $('btnSound').title = on ? tl('Ton aus', 'Sound off') : tl('Ton an', 'Sound on');
-  $('btnSound').setAttribute('aria-label', $('btnSound').title);
-  $('btnMusic').classList.toggle('on', pieces);
-  $('btnMusic').title = pieces && st.kind === 'piece' ? tl('Musik – ', 'Music – ') + st.title : tl('Musik', 'Music');
-  $('musToggle').textContent = pieces ? tl('Musik anhalten', 'Pause music') : tl('Musik starten', 'Start music');
-  $('musNext').disabled = !pieces;
+  const on = !!st.on, playing = on && S.music.on, hum = on && S.music.hum !== false;
+  const P = $('player');
+  P.classList.toggle('playing', playing); P.classList.toggle('off', !playing);
+  $('plSong').textContent = playerTitle(st, playing);
+  $('plNow').title = playing && st.kind === 'piece' ? st.title : '';
+  $('plPlay').innerHTML = playing ? PL_PAUSE : PL_PLAY;
+  label($('plPlay'), playing ? tl('Musik anhalten', 'Pause music') : tl('Musik abspielen', 'Play music'));
+  $('plHum').classList.toggle('on', hum); $('plHum').setAttribute('aria-pressed', hum);
+  label($('plHum'), hum ? tl('Hintergrundrauschen aus', 'Background hum off') : tl('Hintergrundrauschen an', 'Background hum on'));
+  label($('plToggle'), playing && st.kind === 'piece' ? tl('Musik – ', 'Music – ') + st.title : tl('Musik', 'Music'));
+  $('musToggle').textContent = playing ? tl('Musik anhalten', 'Pause music') : tl('Musik starten', 'Start music');
+  $('musNext').disabled = !playing;
   for (const b of document.querySelectorAll('#musList button')) {
-    const cur = on && S.music.on && st.kind === 'piece' && st.id === b.dataset.id;
+    const cur = playing && st.kind === 'piece' && st.id === b.dataset.id;
     b.classList.toggle('on', cur); b.setAttribute('aria-pressed', cur);
   }
-  $('musNow').textContent = !on ? (S.music.sound && !music ? tl('Ton startet mit der ersten Berührung.', 'Sound starts with the first touch.') : tl('Ton aus.', 'Sound off.')) : !S.music.on ? tl('Nur Schiffsbrummen.', 'Ship’s hum only.') : st.kind === 'piece' ? tl(`Läuft: „${st.title}“`, `Playing: “${st.title}”`) : st.kind === 'rest' ? tl('Ruhephase: nur Schiffsbrummen', 'Quiet phase: ship’s hum only') : tl('Gleich folgt das nächste Stück.', 'The next piece follows shortly.');
+  $('musNow').textContent = !on ? (S.music.sound && !music ? tl('Ton startet mit der ersten Berührung.', 'Sound starts with the first touch.') : tl('Ton aus.', 'Sound off.'))
+    : !S.music.on ? tl('Musik aus, nur Hintergrundrauschen.', 'Music off, background hum only.') : st.kind === 'piece' ? tl(`Läuft: „${st.title}“`, `Playing: “${st.title}”`)
+    : st.kind === 'rest' ? tl('Ruhephase bis zum nächsten Stück.', 'Quiet phase until the next piece.') : tl('Gleich folgt das nächste Stück.', 'The next piece follows shortly.');
 }
 function ensureMusic() {
   if (!Music.supported) { toast(tl('Dieser Browser kann keinen Ton erzeugen.', 'This browser cannot produce sound.')); return false; }
@@ -686,19 +701,45 @@ function soundOn(on) {
   if (on) music.start(); else music.stop();
   S.music.sound = on; save();
 }
+// Musik an/aus; das Rauschen bleibt, wie es ist (ist es aus, geht mit der Musik der ganze Ton aus)
 function piecesOn(on) {
   if (!ensureMusic()) return;
   const wasOn = music.on;
   S.music.on = on; save();
   music.setPieces(on);
-  // Musik-Knopf bei ausgeschaltetem Ton: Ton an und gleich ein Stück
   if (on && !wasOn) { soundOn(true); if (music.state().kind !== 'piece') music.startPiece(); }
-  if (on) { const st = music.state(); if (st.kind === 'piece') toast(tl(`♪ „${st.title}“`, `♪ “${st.title}”`), 2500); }
+  if (!on && wasOn && !music.humOn) soundOn(false);
+  if (on && !$('player').classList.contains('open') && matchMedia('(max-width: 719px)').matches) { const st = music.state(); if (st.kind === 'piece') toast(tl(`♪ „${st.title}“`, `♪ “${st.title}”`), 2500); }
+}
+function skipPiece(dir) {
+  if (!ensureMusic()) return;
+  S.music.on = true; S.music.sound = true; save();
+  if (dir < 0) music.prev(); else music.next();
+}
+// Rauschen an/aus – nur mit diesem Knopf; die Musik bleibt dabei, wie sie ist
+function humToggle() {
+  if (!ensureMusic()) return;
+  const hum = !(music.on && music.humOn);
+  S.music.hum = hum; save();
+  if (hum && !music.on) { S.music.on = false; save(); music.setPieces(false); music.setHum(true); soundOn(true); return; }
+  music.setHum(hum);
+  if (!hum && !S.music.on) soundOn(false);
+}
+// Schmale Bildschirme: der Player ist ein Notensymbol, die Bedienzeile klappt darunter auf
+let plT = 0;
+function playerOpen(on) {
+  const P = $('player'); P.classList.toggle('open', on); $('plToggle').setAttribute('aria-expanded', on);
+  clearTimeout(plT); if (on) plT = setTimeout(() => playerOpen(false), 6000);
 }
 function bindMusic() {
-  $('btnSound').onclick = () => soundOn(!(music && music.on));
-  const toggle = () => piecesOn(!(music && music.on && S.music.on));
-  $('btnMusic').onclick = toggle; $('musToggle').onclick = toggle;
+  const P = $('player'), keep = () => { if (P.classList.contains('open')) playerOpen(true); };
+  $('plToggle').onclick = () => playerOpen(!P.classList.contains('open'));
+  $('plPlay').onclick = () => { piecesOn(!(music && music.on && S.music.on)); keep(); };
+  $('plPrev').onclick = () => { skipPiece(-1); keep(); };
+  $('plNext').onclick = () => { skipPiece(1); keep(); };
+  $('plHum').onclick = () => { humToggle(); keep(); };
+  addEventListener('pointerdown', e => { if (P.classList.contains('open') && !P.contains(e.target)) playerOpen(false); }, true);
+  $('musToggle').onclick = () => piecesOn(!(music && music.on && S.music.on));
   $('musNext').onclick = () => { if (!music || !music.on) return; music.next(); const st = music.state(); if (st.kind === 'piece') toast(tl(`♪ „${st.title}“`, `♪ “${st.title}”`), 2500); };
   const mmss = d => Math.floor(d / 60) + ':' + String(Math.round(d % 60)).padStart(2, '0');
   $('musList').innerHTML = PIECES.map(p => `<button data-id="${p.id}"><span>${p.title}</span><span class="muted">${mmss(p.dur)}</span></button>`).join('');
@@ -714,11 +755,12 @@ function bindMusic() {
   $('musVol').value = S.music.vol; vo();
   $('musVol').oninput = e => { S.music.vol = +e.target.value; vo(); if (music) music.setVolume(S.music.vol); };
   $('musVol').onchange = save;
+  label($('plPrev'), tl('Voriges Stück', 'Previous track')); label($('plNext'), tl('Nächstes Stück', 'Next track'));
   musicState({ on: false });
-  // Ist der Ton an, startet er mit der ersten Bedienung (Browser erlauben Ton erst danach).
+  // War der Ton an, startet er mit der ersten Bedienung (Browser erlauben Ton erst danach).
   if (S.music.sound) {
     const off = () => { removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true); };
-    const go = e => { off(); if (e.target.closest && e.target.closest('#btnSound,#btnMusic,#musToggle,#musList')) return; if (!(music && music.on)) soundOn(true); };
+    const go = e => { off(); if (e.target.closest && e.target.closest('#player,#musToggle,#musList')) return; if (!(music && music.on)) soundOn(true); };
     addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
   }
 }
@@ -834,13 +876,6 @@ async function startSaver() {
       const sys = orSys;
       return { view: orrery, sys, prep: d => { prepSystem(sys, d); orrery.show(sys, true); } };
     },
-    // Player der Reise: Stück zurück/vor, Schiffsbrummen an/aus (startet bei Bedarf den Ton)
-    music: {
-      get: () => (music ? music.state() : { on: false, hum: S.music.hum !== false }),
-      prev: () => { if (!ensureMusic()) return; S.music.on = true; S.music.sound = true; save(); music.prev(); },
-      next: () => { if (!ensureMusic()) return; S.music.on = true; S.music.sound = true; save(); music.next(); },
-      hum: () => { const on = S.music.hum === false; S.music.hum = on; save(); if (!ensureMusic()) return; music.setHum(on); if (on && !music.on) soundOn(true); },
-    },
     sky: st => { if (st) { closeViews(); saverBodies = null; } saverSky = st; dirty = true; },
     blank: () => closeViews(),
     done: endSaver,
@@ -853,8 +888,11 @@ async function startSaver() {
     skyXY: v => { const p = sky.b && sky.proj(v); if (!p || p[2] <= -0.2 || !sky.onScreen(p, -70)) return null; const r = $('sky').getBoundingClientRect(); return [r.left + p[0], r.top + p[1]]; },
   });
   saver.start();
+  // derselbe Player wie in allen Ansichten, in der Reise neben dem X (blendet sich mit der Bedienung ein und aus)
+  playerOpen(false); $('saver').querySelector('.svCtl').prepend($('player'));
 }
 function endSaver() {
+  document.body.insertBefore($('player'), $('top'));
   saverSky = null; const p = saverPrev || {}; saverPrev = null;
   if (p.skyView) Object.assign(sky.view, p.skyView);
   closeViews(); dirty = true; recompute();

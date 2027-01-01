@@ -204,11 +204,9 @@ export class Saver {
       if (m && Math.hypot(e.clientX - m[0], e.clientY - m[1]) > 3) this.wake();
     };
     this.onDown = e => { if (this.ctl.contains(e.target)) { this.wake(); return; } e.preventDefault(); e.stopPropagation(); this.wake(); };
-    const q = c => this.ctl.querySelector(c), M = () => this.env.music;
-    q('.svClose').onclick = () => this.stop();
-    q('.svPrev').onclick = () => { M() && M().prev(); this.wake(); };
-    q('.svNext').onclick = () => { M() && M().next(); this.wake(); };
-    q('.svHum').onclick = () => { M() && M().hum(); this.song(); this.wake(); };
+    // Der Player (Musik und Hintergrundrauschen) ist derselbe wie in allen Ansichten; app.js hängt ihn hier neben das X
+    this.ctl.querySelector('.svClose').onclick = () => this.stop();
+    this.ctl.addEventListener('click', () => this.wake());
     this.ctl.addEventListener('pointerenter', () => { this.overCtl = true; this.wake(); });
     this.ctl.addEventListener('pointerleave', () => { this.overCtl = false; this.wake(); });
     this.onVis = () => { if (this.active && document.visibilityState === 'visible') this.lock(); };
@@ -266,7 +264,7 @@ export class Saver {
   // ---------- Bedienung: Player und X ----------
   wake() {
     if (!this.active || this.env.stream) return;
-    if (!this.el.classList.contains('ctl')) { this.el.classList.add('ctl'); this.song(); }
+    this.el.classList.add('ctl');
     clearTimeout(this.ctlT);
     this.ctlT = setTimeout(() => { const a = document.activeElement; if (this.overCtl || (this.ctl.contains(a) && a.matches(':focus-visible'))) this.wake(); else this.sleep(); }, 3500);
   }
@@ -275,19 +273,7 @@ export class Saver {
     if (this.ctl.contains(document.activeElement)) document.activeElement.blur();
   }
   labels() {
-    const set = (c, t) => { const b = this.ctl.querySelector(c); b.title = t; b.setAttribute('aria-label', t); };
-    set('.svPrev', tl('Voriges Stück', 'Previous track')); set('.svNext', tl('Nächstes Stück', 'Next track'));
-    set('.svHum', tl('Hintergrundrauschen an/aus', 'Background hum on/off')); set('.svClose', tl('Reise beenden', 'End the journey'));
-  }
-  // Anzeige des Players; st = Zustand der Musik (music.state()), sonst neu abfragen
-  song(st) {
-    const m = this.env.music; if (!m) return;
-    st = st || m.get();
-    const t = !st.on ? tl('Ton aus', 'Sound off') : st.kind === 'piece' ? st.title
-      : st.kind === 'rest' ? (st.hum ? tl('Ruhephase · Rauschen', 'Quiet phase · hum') : tl('Ruhephase', 'Quiet phase'))
-      : st.kind === 'hum' ? (st.hum ? tl('Schiffsbrummen', 'Ship’s hum') : tl('Stille', 'Silence')) : tl('Gleich: nächstes Stück', 'Next track shortly');
-    this.ctl.querySelector('.svSong').textContent = t;
-    const h = this.ctl.querySelector('.svHum'); h.classList.toggle('on', st.hum !== false); h.setAttribute('aria-pressed', st.hum !== false);
+    const b = this.ctl.querySelector('.svClose'), t = tl('Reise beenden', 'End the journey'); b.title = t; b.setAttribute('aria-label', t);
   }
   async lock() {
     try { if ('wakeLock' in navigator && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } } catch { this.wl = null; }

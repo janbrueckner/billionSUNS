@@ -417,13 +417,40 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
 @media (max-height:500px) and (orientation:landscape){#top{padding-left:calc(var(--safe-l) + var(--dockw) + 2px)}}
 @media (max-height:500px){#cosInfo,#solInfo,#orInfo{max-height:24vh}.fold:not(.open) .solHead span{display:none}}
 
-/* Ton an/aus: immer oben rechts, klein; in den 3D-Ansichten links neben dem Schließen-Kreuz */
-#btnSound{position:fixed;z-index:19;top:calc(var(--safe-t) + 6px);right:calc(var(--safe-r) + 8px);width:36px;height:36px;min-height:0;padding:0;
-  display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--accent);opacity:.85}
-#btnSound svg{width:18px;height:18px;fill:currentColor}
-#btnSound.off{color:var(--muted,#7d93a0);opacity:.7}
-body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope:not([hidden])) #btnSound{top:calc(var(--safe-t) + 8px);right:54px}
-#orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
+/* Player: Musik (abspielen/anhalten, Stück zurück/vor, Titel) und Hintergrundrauschen (eigener Knopf, kein Stück).
+   Oben rechts in allen Ansichten, in den 3D-Ansichten links neben dem Schließen-Kreuz, in der Reise neben dem neonroten X.
+   Schmale Bildschirme: nur das Notensymbol; die Zeile klappt darunter auf. */
+#player{position:fixed;z-index:19;top:calc(var(--safe-t) + 6px);right:calc(var(--safe-r) + 8px);height:36px;display:flex}
+body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope:not([hidden])) #player{top:calc(var(--safe-t) + 8px);right:54px;height:40px}
+.plRow{display:flex;align-items:stretch;height:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);
+  clip-path:polygon(0 0,100% 0,100% 100%,9px 100%,0 calc(100% - 9px));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#player button{min-height:0;height:100%;width:34px;padding:0;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:var(--ink)}
+#player button:hover{background:rgba(70,214,230,.14);color:var(--accent)}
+#player button:focus-visible{outline:1px solid var(--accent2);outline-offset:-3px}
+#player svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#player svg .f{fill:currentColor;stroke:none}
+#player #plPlay{border-right:1px solid var(--line);color:var(--accent)}
+.plNow{display:flex;align-items:center;gap:7px;width:176px;box-sizing:border-box;padding:0 11px;border-left:1px solid var(--line);border-right:1px solid var(--line);
+  font:500 14px/1 var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.plNow i{font-style:normal;color:var(--accent)}
+#player.off .plNow,#player.off .plNow i{color:var(--muted)}
+#plSong{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#player #plHum{border-left:1px solid var(--line);color:var(--muted)}
+#player #plHum.on{color:var(--accent);background:rgba(70,214,230,.12)}
+#player #plToggle{display:none}
+#top{padding-right:calc(var(--safe-r) + 334px)}
+#orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 380px)}
+@media(max-width:719px){
+  #top{padding-right:calc(var(--safe-r) + 50px)}
+  #orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
+  #player #plToggle{display:grid;width:36px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+  #player.playing #plToggle{color:var(--accent)}
+  #player.open #plToggle{color:var(--accent);border-color:var(--accent);background:rgba(70,214,230,.14)}
+  #player .plRow{position:absolute;top:calc(100% + 6px);right:0;height:40px;opacity:0;visibility:hidden;transform:translateY(-6px);
+    transition:opacity .2s,transform .2s,visibility 0s .2s}
+  #player.open .plRow{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .2s}
+  .plNow{width:150px;font-size:13px;padding:0 9px}
+}
 
 /* v1.18: Bildschirmschoner „Reise“ */
 #saver{position:fixed;inset:0;z-index:40;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -474,25 +501,18 @@ body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope
 .svCtl button{min-height:0;height:40px;width:38px;padding:0;display:grid;place-items:center;border-radius:0}
 .svCtl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .svCtl svg .f{fill:currentColor;stroke:none}
-.svPlayer{display:flex;align-items:stretch;height:40px;background:var(--panel);border:1px solid var(--line);clip-path:polygon(0 0,100% 0,100% 100%,9px 100%,0 calc(100% - 9px));
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.svPlayer button{height:38px;border:0;background:transparent;color:var(--ink)}
-.svPlayer button:hover{background:rgba(70,214,230,.14);color:var(--accent)}
-.svNow{display:flex;align-items:center;gap:7px;padding:0 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);max-width:240px;
-  font:500 14px/1 var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
-.svNow i{font-style:normal;color:var(--accent)}
-.svSong{font-weight:500;overflow:hidden;text-overflow:ellipsis}
-.svHum{border-left:1px solid var(--line)!important;color:var(--muted)!important}
-.svHum.on{color:var(--accent)!important;background:rgba(70,214,230,.12)!important}
 .svClose{--neon:#ff3b4d;width:40px!important;border:1px solid var(--neon);color:var(--neon);background:rgba(255,59,77,.08);
   box-shadow:0 0 8px rgba(255,59,77,.55),inset 0 0 8px rgba(255,59,77,.22)}
 .svClose svg{stroke-width:2.2;filter:drop-shadow(0 0 3px rgba(255,59,77,.9))}
 .svClose:hover{background:rgba(255,59,77,.2);border-color:var(--neon)}
 .svCtl button:focus-visible{outline:1px solid var(--accent2);outline-offset:-3px}
-@media(max-width:560px){.svNow{max-width:130px;padding:0 9px;font-size:13px}.svCtl button{width:34px}}
+.svCtl #player{position:static;height:40px}
+.svCtl #player #plToggle{display:none}
+.svCtl #player .plRow{position:static;height:40px;opacity:1;visibility:visible;transform:none}
+@media(max-width:560px){.svCtl .plNow{width:130px;padding:0 9px;font-size:13px}}
 @media(max-width:560px),(max-height:430px){.svTitle{font-size:19px}.svData{font-size:10px}.svKick{font-size:10px}}
 body.saver::before{display:none}
-body.saver #top,body.saver #dock,body.saver #hud,body.saver #zoomBtns,body.saver #btnSound,body.saver #scopeCard,body.saver #scopeStatus,
+body.saver #top,body.saver #dock,body.saver #hud,body.saver #zoomBtns,body.saver #scopeCard,body.saver #scopeStatus,
 body.saver #freezeChip,body.saver #timebar,body.saver .sheet,body.saver #filter,body.saver #toast,body.saver .full .bar,
 body.saver #orFoot,body.saver #solFoot,body.saver #cosFoot,body.saver #orTools,body.saver #orMenuBtn,body.saver #solMenuBtn,body.saver #cosMenuBtn,
 body.saver .pop,body.saver #solChips,body.saver #cosChips,body.saver #solHud,body.saver #cosHud,

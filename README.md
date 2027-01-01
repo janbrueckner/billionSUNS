@@ -72,9 +72,10 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Phobos, Deimos, Amalthea, Hyperion, Proteus, Haumea, Arrokoth, ʻOumuamua u. a. als nachgebildete Körper mit gemessenen Achsen,
   Kratern und Farben (`js/bodies.js`); ihre Oberflächen liegen vorab berechnet in `data/tex/proc/` (`node tools/bake_bodies.cjs`).
   Das Sonnensystem zeigt beim Öffnen mittig eine Ladeanzeige; Shader und Texturen werden dabei schon vorbereitet, damit es beim Fliegen nicht hakt.
-- **Ton und Musik**: Lautsprecher oben rechts schaltet den ganzen Ton an/aus. Solange er an ist, läuft immer leise ein tiefes
-  Schiffsbrummen (live mit Web Audio erzeugt). Darüber spielen (Notensymbol in der Leiste) vierzehn eigene ruhige Stücke als filmische
-  Klanglandschaften in wechselnder Reihenfolge, wahlweise mit Ruhephasen. Ablauf und Lautstärke unter „Quellen“ → Musik.
+- **Ton und Musik**: Player oben rechts in allen Ansichten (in der Reise neben dem X; auf schmalen Bildschirmen ein Notensymbol, die Zeile klappt darunter auf):
+  Musik abspielen/anhalten, Stück zurück/vor, Titel. Die Stücke sind eigene ruhige, filmische Klanglandschaften in wechselnder Reihenfolge.
+  Das Hintergrundrauschen (tiefes Schiffsbrummen, live mit Web Audio erzeugt) ist kein Stück: Es hat einen eigenen Knopf im Player und läuft
+  unabhängig von der Musik. Ruhephasen zwischen den Stücken gibt es nur noch auf Wunsch; Ablauf und Lautstärke unter „Quellen“ → Musik.
   „Drift“ ist ein 20 Minuten langes Ambient-Stück (`tools/music/drift.py`, `misch_drift.py`), „Erde“ ein ruhiges Hybrid-Stück mit Solo-Cello (`erde5.py`, `erde6.py`, `cello.py`, `misch6.py`).
   Elf weitere Stücke haben gleichnamige Dateien in `tools/music` und werden mit `misch.py` gemischt. In „Sternwarte“ spielt der Sternkatalog der App den Himmel
   über Berlin in der Silvesternacht 2026 (`sternwarte.py`). „Pulsar“ ist rein elektronisch, mit eigenem Synthesizer (`pulsar.py`, `elektro.py`). Lautheit −18 LUFS.
