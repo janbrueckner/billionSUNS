@@ -262,16 +262,22 @@ export class Saver {
       photo: new Bag(PHOTOS),
     };
     this.coverCache = new Map();
-    this.onKey = e => { if (e.key === 'Tab' || performance.now() - this.startT < 1500) return; this.stop(); };
+    // Maus, Taste oder Berührung beenden die Reise nicht, sondern blenden oben rechts Player und X ein
+    this.ctl = this.el.querySelector('.svCtl');
+    this.onKey = e => { e.stopPropagation(); if (e.key === 'Tab' && !this.el.classList.contains('ctl')) e.preventDefault(); this.wake(); };
     this.onMove = e => {
       if (e.pointerType !== 'mouse') return;
-      if (!this.m0) { this.m0 = [e.clientX, e.clientY]; return; }
-      if (Math.hypot(e.clientX - this.m0[0], e.clientY - this.m0[1]) > 40 && performance.now() - this.startT > 2500) this.stop();
+      const m = this.m0; this.m0 = [e.clientX, e.clientY];
+      if (m && Math.hypot(e.clientX - m[0], e.clientY - m[1]) > 3) this.wake();
     };
-    // in den ersten Sekunden beendet eine Berührung die Reise nicht (sonst endet sie oft gleich wieder, wenn
-    // jemand nach dem Antippen noch einmal tippt, weil das erste Bild noch lädt)
-    this.onDown = e => { e.preventDefault(); e.stopPropagation(); this.stopAfterUp = performance.now() - this.startT > 2500; };
-    this.onUp = e => { if (this.stopAfterUp) { e.preventDefault(); e.stopPropagation(); this.stopAfterUp = false; this.stop(); } };
+    this.onDown = e => { if (this.ctl.contains(e.target)) { this.wake(); return; } e.preventDefault(); e.stopPropagation(); this.wake(); };
+    const q = c => this.ctl.querySelector(c), M = () => this.env.music;
+    q('.svClose').onclick = () => this.stop();
+    q('.svPrev').onclick = () => { M() && M().prev(); this.wake(); };
+    q('.svNext').onclick = () => { M() && M().next(); this.wake(); };
+    q('.svHum').onclick = () => { M() && M().hum(); this.song(); this.wake(); };
+    this.ctl.addEventListener('pointerenter', () => { this.overCtl = true; this.wake(); });
+    this.ctl.addEventListener('pointerleave', () => { this.overCtl = false; this.wake(); });
     this.onVis = () => { if (this.active && document.visibilityState === 'visible') this.lock(); };
     this.onFs = () => { if (this.active && this.fs && !document.fullscreenElement && !document.webkitFullscreenElement) { this.fs = false; } };
   }
@@ -280,7 +286,7 @@ export class Saver {
   start() {
     if (this.active) return;
     this.active = true; const tok = ++this.token;
-    this.m0 = null; this.stopAfterUp = false; this.startT = performance.now();
+    this.m0 = null; this.overCtl = false; this.startT = performance.now(); this.sleep();
     this.tagEnd(true); this.loadEl.classList.add('on');
     document.body.classList.add('saver');
     this.el.hidden = false; this.fadeEl.style.transition = 'none'; this.fadeEl.style.opacity = 1;
@@ -288,11 +294,13 @@ export class Saver {
     this.el.classList.toggle('stream', !!this.env.stream);
     if (!this.env.stream) {
       // Sendebetrieb (?stream): läuft ohne Ende, Eingaben beenden nichts
+      this.hint.textContent = matchMedia('(hover: none)').matches ? tl('Tippen zeigt die Bedienung · ✕ beendet die Reise', 'Tap to show the controls · ✕ ends the journey')
+        : tl('Maus bewegen oder Taste drücken zeigt die Bedienung · ✕ beendet die Reise', 'Move the mouse or press a key to show the controls · ✕ ends the journey');
       this.hint.classList.add('on'); setTimeout(() => this.hint.classList.remove('on'), 4500);
+      this.labels();
       addEventListener('keydown', this.onKey, true);
       this.el.addEventListener('pointermove', this.onMove);
       this.el.addEventListener('pointerdown', this.onDown, true);
-      addEventListener('pointerup', this.onUp, true);
       document.addEventListener('visibilitychange', this.onVis);
       this.fullscreen(true); this.lock();
     }
@@ -309,7 +317,7 @@ export class Saver {
     removeEventListener('keydown', this.onKey, true);
     this.el.removeEventListener('pointermove', this.onMove);
     this.el.removeEventListener('pointerdown', this.onDown, true);
-    removeEventListener('pointerup', this.onUp, true);
+    this.sleep();
     document.removeEventListener('visibilitychange', this.onVis);
     if (this.cur && this.cur.leave) try { this.cur.leave(); } catch { /* egal */ }
     this.cur = null;
@@ -320,6 +328,32 @@ export class Saver {
     if (this.deep) this.deep.free();
     document.body.classList.remove('saver');
     this.env.done();
+  }
+  // ---------- Bedienung: Player und X ----------
+  wake() {
+    if (!this.active || this.env.stream) return;
+    if (!this.el.classList.contains('ctl')) { this.el.classList.add('ctl'); this.song(); }
+    clearTimeout(this.ctlT);
+    this.ctlT = setTimeout(() => { const a = document.activeElement; if (this.overCtl || (this.ctl.contains(a) && a.matches(':focus-visible'))) this.wake(); else this.sleep(); }, 3500);
+  }
+  sleep() {
+    clearTimeout(this.ctlT); this.el.classList.remove('ctl');
+    if (this.ctl.contains(document.activeElement)) document.activeElement.blur();
+  }
+  labels() {
+    const set = (c, t) => { const b = this.ctl.querySelector(c); b.title = t; b.setAttribute('aria-label', t); };
+    set('.svPrev', tl('Voriges Stück', 'Previous track')); set('.svNext', tl('Nächstes Stück', 'Next track'));
+    set('.svHum', tl('Hintergrundrauschen an/aus', 'Background hum on/off')); set('.svClose', tl('Reise beenden', 'End the journey'));
+  }
+  // Anzeige des Players; st = Zustand der Musik (music.state()), sonst neu abfragen
+  song(st) {
+    const m = this.env.music; if (!m) return;
+    st = st || m.get();
+    const t = !st.on ? tl('Ton aus', 'Sound off') : st.kind === 'piece' ? st.title
+      : st.kind === 'rest' ? (st.hum ? tl('Ruhephase · Rauschen', 'Quiet phase · hum') : tl('Ruhephase', 'Quiet phase'))
+      : st.kind === 'hum' ? (st.hum ? tl('Schiffsbrummen', 'Ship’s hum') : tl('Stille', 'Silence')) : tl('Gleich: nächstes Stück', 'Next track shortly');
+    this.ctl.querySelector('.svSong').textContent = t;
+    const h = this.ctl.querySelector('.svHum'); h.classList.toggle('on', st.hum !== false); h.setAttribute('aria-pressed', st.hum !== false);
   }
   async lock() {
     try { if ('wakeLock' in navigator && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } } catch { this.wl = null; }

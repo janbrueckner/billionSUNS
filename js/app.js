@@ -14,13 +14,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.40.0';
+export const APP_VERSION = '1.41.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
@@ -624,6 +624,7 @@ let music = null;
 const SOUND_ON = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4v13l-5-4H3z"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function musicState(st) {
+  if (saver && saver.active) saver.song(st);
   const on = !!st.on, pieces = on && S.music.on;
   $('btnSound').innerHTML = on ? SOUND_ON : SOUND_OFF;
   $('btnSound').classList.toggle('off', !on);
@@ -641,7 +642,7 @@ function musicState(st) {
 }
 function ensureMusic() {
   if (!Music.supported) { toast(tl('Dieser Browser kann keinen Ton erzeugen.', 'This browser cannot produce sound.')); return false; }
-  if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; music.pieces = S.music.on; }
+  if (!music) { music = new Music({ onState: musicState }); music.vol = S.music.vol; music.mode = S.music.mode; music.pieces = S.music.on; music.humOn = S.music.hum !== false; }
   return true;
 }
 function soundOn(on) {
@@ -800,6 +801,13 @@ async function startSaver() {
       await openOrrery(id); if ($('orrery').hidden || !orrery || !orSys) return null;
       const sys = orSys;
       return { view: orrery, sys, prep: d => { prepSystem(sys, d); orrery.show(sys, true); } };
+    },
+    // Player der Reise: Stück zurück/vor, Schiffsbrummen an/aus (startet bei Bedarf den Ton)
+    music: {
+      get: () => (music ? music.state() : { on: false, hum: S.music.hum !== false }),
+      prev: () => { if (!ensureMusic()) return; S.music.on = true; S.music.sound = true; save(); music.prev(); },
+      next: () => { if (!ensureMusic()) return; S.music.on = true; S.music.sound = true; save(); music.next(); },
+      hum: () => { const on = S.music.hum === false; S.music.hum = on; save(); if (!ensureMusic()) return; music.setHum(on); if (on && !music.on) soundOn(true); },
     },
     sky: st => { if (st) { closeViews(); saverBodies = null; } saverSky = st; dirty = true; },
     blank: () => closeViews(),

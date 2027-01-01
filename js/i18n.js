@@ -77,7 +77,6 @@ const HTML_EN = {
     'Star data: Yale/HYG via d3-celestial (BSD license). Positions of Sun, Moon and planets: Astronomy Engine (MIT). 3D: three.js (MIT). Telescope viewer: Aladin Lite (CDS Strasbourg). Images: source as stated; NASA images are generally in the public domain, third-party rights are noted with the image.',
   'Himmelsdurchmusterung': 'Sky survey',
   'Ich-Perspektive': 'First person', 'Standort im Scan setzen': 'Set location in scan', 'Zur Himmelskarte': 'To sky map',
-  'Berühren oder Taste drücken beendet die Reise': 'Touch or press a key to end the journey',
   'Reise wird vorbereitet': 'Preparing the journey',
   'Sprache · Language': 'Language · Sprache', 'Automatisch (Gerätesprache)': 'Automatic (device language)',
 };

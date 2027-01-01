@@ -77,7 +77,7 @@ export const HUM = .08, MASTER = 1.3, MUSIC = .9;
 // on = Ton an (Brummen läuft immer leise mit), pieces = Musikstücke an.
 // Modi für die Stücke: 'mix' = mit Ruhephasen, 'music' = ohne Ruhephasen
 export class Music {
-  constructor({ onState } = {}) { this.onState = onState || (() => {}); this.vol = .7; this.mode = 'mix'; this.pieces = true; this.on = false; this.phase = null; this.bag = []; this.lastId = null; this.fails = 0; }
+  constructor({ onState } = {}) { this.onState = onState || (() => {}); this.vol = .7; this.mode = 'mix'; this.pieces = true; this.on = false; this.phase = null; this.bag = []; this.lastId = null; this.fails = 0; this.humOn = true; this.hist = []; }
   static get supported() { return !!(window.AudioContext || window.webkitAudioContext); }
   init() {
     if (this.c) return;
@@ -115,7 +115,7 @@ export class Music {
     this.c.resume().catch(() => {});
     this.on = true;
     this.ramp(this.master.gain, this.vol * MASTER, .5);
-    this.hum.level(HUM, 1.2);
+    this.hum.level(this.humOn ? HUM : 0, 1.2);
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 500);
     if (!this.phase) this.pieces ? this.startPiece() : this.startHum();
     else { if (this.phase.kind === 'piece') this.el.play().catch(() => {}); this.emit(); }
@@ -145,6 +145,21 @@ export class Music {
     if (on) { if (this.phase.kind === 'hum') this.startPiece(); else this.emit(); }
     else { if (this.phase.kind === 'piece') this.fadeOutPiece(1.2); this.startHum(); }
   }
+  // Schiffsbrummen (Hintergrundrauschen) an/aus; die Musikstücke bleiben davon unberührt
+  setHum(on) { this.humOn = on; if (this.on) this.hum.level(on ? HUM : 0, .4); this.emit(); }
+  // Zurück: läuft ein Stück länger als 8 s, von vorn; sonst das vorige Stück (das aktuelle folgt danach wieder)
+  prev() {
+    this.pieces = true;
+    const ph = this.phase, cur = ph && ph.kind === 'piece' ? ph.piece : null;
+    if (this.on && cur && this.el.currentTime > 8) { this.el.currentTime = 0; return this.emit(); }
+    if (cur && this.hist[this.hist.length - 1] === cur.id) this.hist.pop();
+    const id = this.hist.pop(), p = PIECES.find(x => x.id === id);
+    if (!p) { if (this.on && cur) { this.el.currentTime = 0; return this.emit(); } return this.next(); }
+    if (cur) this.bag = [cur, ...this.bag.filter(x => x.id !== cur.id)];
+    this.want = p;
+    if (!this.on) { this.phase = null; return this.start(); }
+    this.startPiece(cur ? .25 : 0);
+  }
   next() { this.pieces = true; if (!this.on) return this.start(); this.startPiece(.25); }
   // Bestimmtes Stück sofort spielen (Stückliste in den Einstellungen)
   play(id) {
@@ -160,15 +175,16 @@ export class Music {
     setTimeout(() => { if (this.el.src === src && !(this.phase && this.phase.kind === 'piece')) this.el.pause(); }, tau * 5000);
   }
   pick() {
-    if (this.want) { const p = this.want; this.want = null; this.bag = this.bag.filter(x => x.id !== p.id); this.lastId = p.id; return p; }
+    if (this.want) { const p = this.want; this.want = null; this.bag = this.bag.filter(x => x.id !== p.id); this.lastId = p.id; this.remember(p); return p; }
     if (!this.bag.length) {
       const a = PIECES.slice();
       for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
       if (a[0].id === this.lastId) a.push(a.shift());
       this.bag = a;
     }
-    const p = this.bag.shift(); this.lastId = p.id; return p;
+    const p = this.bag.shift(); this.lastId = p.id; this.remember(p); return p;
   }
+  remember(p) { this.hist.push(p.id); if (this.hist.length > 40) this.hist.shift(); }
   startPiece(fade = 0) {
     const p = this.pick(), el = this.el;
     // Rückfall, falls „ended“ ausbleibt (z. B. abgebrochene Verbindung)
@@ -201,7 +217,7 @@ export class Music {
   }
   state() {
     const k = this.phase ? this.phase.kind : null;
-    return { on: this.on, pieces: this.pieces, kind: k, id: k === 'piece' ? this.phase.piece.id : null, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? tl('Schiffsbrummen', 'Ship’s hum') : '' };
+    return { on: this.on, pieces: this.pieces, hum: this.humOn, kind: k, id: k === 'piece' ? this.phase.piece.id : null, title: k === 'piece' ? this.phase.piece.title : k === 'rest' || k === 'hum' ? tl('Schiffsbrummen', 'Ship’s hum') : '' };
   }
   emit() { this.onState(this.state()); }
 }

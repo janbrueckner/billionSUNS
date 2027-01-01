@@ -453,6 +453,30 @@ body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope
 .svHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 40px);text-align:center;font:500 12px var(--cond);
   letter-spacing:.22em;text-transform:uppercase;color:var(--muted);opacity:0;transition:opacity 1.2s;pointer-events:none}
 .svHint.on{opacity:.9}
+/* Bedienung der Reise: erscheint bei Maus, Taste oder Berührung oben rechts – Player und neonrotes X, gleich hoch */
+.svCtl{position:absolute;top:calc(var(--safe-t) + 16px);right:calc(var(--safe-r) + 16px);z-index:5;display:flex;gap:8px;height:40px;
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .35s,transform .35s,visibility 0s .35s}
+#saver.ctl{cursor:default}
+#saver.ctl .svCtl{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+.svCtl button{min-height:0;height:40px;width:38px;padding:0;display:grid;place-items:center;border-radius:0}
+.svCtl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.svCtl svg .f{fill:currentColor;stroke:none}
+.svPlayer{display:flex;align-items:stretch;height:40px;background:var(--panel);border:1px solid var(--line);clip-path:polygon(0 0,100% 0,100% 100%,9px 100%,0 calc(100% - 9px));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.svPlayer button{height:38px;border:0;background:transparent;color:var(--ink)}
+.svPlayer button:hover{background:rgba(70,214,230,.14);color:var(--accent)}
+.svNow{display:flex;align-items:center;gap:7px;padding:0 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);max-width:240px;
+  font:500 14px/1 var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.svNow i{font-style:normal;color:var(--accent)}
+.svSong{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.svHum{border-left:1px solid var(--line)!important;color:var(--muted)!important}
+.svHum.on{color:var(--accent)!important;background:rgba(70,214,230,.12)!important}
+.svClose{--neon:#ff3b4d;width:40px!important;border:1px solid var(--neon);color:var(--neon);background:rgba(255,59,77,.08);
+  box-shadow:0 0 8px rgba(255,59,77,.55),inset 0 0 8px rgba(255,59,77,.22)}
+.svClose svg{stroke-width:2.2;filter:drop-shadow(0 0 3px rgba(255,59,77,.9))}
+.svClose:hover{background:rgba(255,59,77,.2);border-color:var(--neon)}
+.svCtl button:focus-visible{outline:1px solid var(--accent2);outline-offset:-3px}
+@media(max-width:560px){.svNow{max-width:130px;padding:0 9px;font-size:13px}.svCtl button{width:34px}}
 @media(max-width:560px),(max-height:430px){.svTitle{font-size:19px}.svData{font-size:10px}.svKick{font-size:10px}}
 body.saver::before{display:none}
 body.saver #top,body.saver #dock,body.saver #hud,body.saver #zoomBtns,body.saver #btnSound,body.saver #scopeCard,body.saver #scopeStatus,
@@ -471,6 +495,7 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .svBrand b{font-weight:600;color:var(--accent2)}
 .svBrand i{font:500 10px var(--mono);font-style:normal;letter-spacing:.12em;text-transform:uppercase;margin-left:12px;padding:3px 6px;border:1px solid var(--line2);color:var(--accent)}
 #saver.stream .svBrand{display:flex}
+#saver.stream .svCtl{display:none}
 
 /* Stückliste (Einstellungen → Musik) */
 .muslist{display:flex;flex-direction:column;gap:4px;margin:8px 0}
