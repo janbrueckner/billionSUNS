@@ -443,19 +443,23 @@ export class CosmosView {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
     this.sunMat = new THREE.ShaderMaterial({
       uniforms: { uR: { value: 6.957e5 / 3.0857e16 }, uK: { value: 500 }, uOp: { value: 0 }, uMax: { value: 500 }, uDpr: { value: 1 } },
-      vertexShader: `uniform float uR, uK, uMax, uDpr; varying float vD, vB;
+      // Aus der Ferne dieselbe Markierung wie jeder Stern mit Planeten (glowMaterial der Exoplaneten: 0,2 pc, 2,4–8 px),
+      // nur warmweiß statt bernstein; sobald die echte Scheibe größer ist als diese Markierung, zeigt sie nur noch die echte Größe.
+      vertexShader: `uniform float uR, uK, uMax, uDpr; varying float vD, vB, vM, vA;
         void main() { vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); gl_Position = projectionMatrix * mv;
-          float d = uR * uK / max(-mv.z, 1e-30);                 // Radius der Scheibe in Bildpunkten
-          float s = clamp(d * 6.0, 18.0 * uDpr, uMax); gl_PointSize = s;
-          vD = d / (s * 0.5); vB = min(1.0, d / (1.5 * uDpr)); }`,
-      fragmentShader: `uniform float uOp; varying float vD, vB;
+          float z = max(-mv.z, 1e-30), d = uR * uK / z;              // Radius der Scheibe in Bildpunkten
+          float px = 0.0002 * uK / z, M = clamp(px, 2.4 * uDpr, 8.0 * uDpr);   // Durchmesser der Sternmarkierung
+          vA = max(0.95, min(1.0, px * px / (M * M)));
+          float s = min(max(M, d * 6.0), uMax); gl_PointSize = s;
+          vD = d / (s * 0.5); vM = M / s; vB = smoothstep(0.6, 1.0, 2.0 * d / M); }`,
+      fragmentShader: `uniform float uOp; varying float vD, vB, vM, vA;
         void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
           float q = r / max(vD, 1e-6);
           float mu = sqrt(max(0.0, 1.0 - q * q)), disc = (1.0 - 0.6 * (1.0 - mu)) * (1.0 - smoothstep(0.97, 1.03, q));
           float glow = exp(-max(q - 1.0, 0.0) * 2.2) * 0.22 + exp(-max(q - 1.0, 0.0) * 0.5) * 0.06;
-          float star = exp(-r * r * 9.0) + 0.35 * exp(-r * r * 3.0);   // ferne Sonne: Lichtpunkt mit Schein, mindestens so deutlich wie die übrigen Sterne
-          vec3 c = vec3(1.0, 0.97, 0.9) * disc * vB + vec3(1.0, 0.7, 0.28) * glow * vB + vec3(1.0, 0.86, 0.6) * star * (1.0 - vB);
-          gl_FragColor = vec4(c * (1.0 - smoothstep(0.75, 1.0, r)), 1.0) * uOp; }`,
+          float rm = r / vM, star = rm < 1.0 ? (1.0 - rm * rm) * (1.0 - rm * rm) * 0.9 * vA : 0.0;   // wie glowMaterial
+          vec3 c = (vec3(1.0, 0.97, 0.9) * disc + vec3(1.0, 0.7, 0.28) * glow * (1.0 - smoothstep(0.75, 1.0, r))) * vB + vec3(1.0, 0.93, 0.8) * star * (1.0 - vB);
+          gl_FragColor = vec4(c, 1.0) * uOp; }`,
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.sunPt = new THREE.Points(g, this.sunMat); this.sunPt.position.set(...SUN); this.sunPt.frustumCulled = false; this.sunPt.renderOrder = 3; this.scene.add(this.sunPt);
