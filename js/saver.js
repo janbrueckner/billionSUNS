@@ -380,8 +380,9 @@ export class Saver {
     return null;
   }
   // Wartet, bis die neue Einstellung gleichmäßig läuft: 20 Bilder hintereinander ohne Ausreißer (keins über dem
-  // 1,6-Fachen des mittleren Abstands, keins über 70 ms). Solange steht noch das Standbild oder Schwarz davor, und
-  // auf schwacher Hardware passt sich darunter schon die Auflösung an. Höchstens 7 s.
+  // 1,6-Fachen des mittleren Abstands, keins über 70 ms) und – solange die Auflösung noch sinken kann – schnell
+  // genug. Solange steht noch das Standbild oder Schwarz davor, und auf schwacher Hardware passt sich darunter schon
+  // die Auflösung an. Höchstens 7 s.
   settle(tok) {
     return new Promise(res => {
       const t0 = performance.now(), d = []; let last = t0, ok = 0;
@@ -390,7 +391,8 @@ export class Saver {
         const dt = t - last; last = t; d.push(dt); if (d.length > 30) d.shift();
         const med = d.slice().sort((a, b) => a - b)[d.length >> 1];
         ok = dt < 70 && dt < med * 1.6 + 2 ? ok + 1 : 0;
-        if ((ok >= 20 && t - t0 > 600) || t - t0 > 7000) res(); else requestAnimationFrame(f);
+        const slow = med > 24 && this.glCanDown(t);
+        if ((ok >= 20 && !slow && t - t0 > 600) || t - t0 > 7000) res(); else requestAnimationFrame(f);
       };
       requestAnimationFrame(f);
     });
@@ -404,6 +406,17 @@ export class Saver {
     if (!this.gls.has(r)) this.gls.set(r, { base: r.getPixelRatio(), k: 1 });
     this.gl = r; this.glAcc = 0; this.glN = 0; this.glT = performance.now() + 1500;
   }
+  // Untergrenzen: soft = die normale Bildschirmauflösung (Retina 1, sonst 0,75); darunter nur, wenn es dort noch
+  // deutlich ruckelt (unter etwa 38 Bildern/s), bis hard (Retina 0,7, sonst 0,6)
+  glFloors(g) {
+    const soft = Math.min(g.base, Math.max(0.75, g.base * 0.5));
+    return [soft, Math.min(soft, Math.max(0.6, g.base * 0.35))];
+  }
+  glCanDown(t) {
+    const r = this.gl, g = r && this.gls && this.gls.get(r);
+    if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return false;
+    return !!g.trial || (g.base * g.k > this.glFloors(g)[1] + 1e-3 && t > (g.noDownT || 0));
+  }
   adapt(dt) {
     const r = this.gl, g = r && this.gls.get(r); if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return;
     if (dt > 250) return;   // Hänger (z. B. Tab im Hintergrund) nicht mitzählen
@@ -413,14 +426,16 @@ export class Saver {
     // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: herunter nur auf Probe, nur selten und
     // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt. Bringt eine Stufe nicht klar mehr Tempo
     // (der Engpass liegt dann woanders, oder der Browser drosselt ein verdecktes Fenster), gilt wieder die höhere
-    // Auflösung und für 30 s wird nicht mehr gesenkt. Untergrenze: die normale Bildschirmauflösung (Retina 1, sonst 0,75)
-    const min = Math.min(g.base, Math.max(0.75, g.base * 0.5));
+    // Auflösung und für 30 s wird nicht mehr gesenkt. Die Stufe richtet sich nach dem Abstand zum Ziel (die Bildpunkte
+    // wachsen mit dem Quadrat): sehr langsame Geräte sind so in ein, zwei Schritten flüssig.
+    const [soft, hard] = this.glFloors(g), cur = g.base * g.k;
     let k = g.k;
     if (g.trial) {
       const tr = g.trial; g.trial = null;
       if (avg > tr.avg * 0.88) { k = tr.k; g.noDownT = t + 30000; }
-    } else if (avg > 21 && g.base * k > min + 1e-3 && t > (g.noDownT || 0)) {
-      g.trial = { k, avg }; k = Math.max(min / g.base, k * 0.8); g.upT = t + 20000;
+    } else if (t > (g.noDownT || 0) && (cur > soft + 1e-3 ? avg > 21 : cur > hard + 1e-3 && avg > 26)) {
+      const lo = (cur > soft + 1e-3 ? soft : hard) / g.base, f = Math.min(0.85, Math.max(0.6, Math.sqrt(16.7 / avg)));
+      g.trial = { k, avg }; k = Math.max(lo, k * f); g.upT = t + 20000;
     } else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }
     if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); this.glT = t + 400; }
   }
