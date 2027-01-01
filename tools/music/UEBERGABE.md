@@ -73,6 +73,17 @@ Pauken gibt es in Discover nicht.
 - **Spitfire Symphony Orchestra Discover:** lädt gerade, Plugin noch nicht geprüft.
 - **BBC Discover:** enthält außerdem ein Piano.
 
+**Acoustic Shadows** (Lea Bertucci, SA Recordings / Spitfire Audio; von Jan am 1.1.2027 gekauft, eigenes Plugin „Lea Bertucci - Acoustic Shadows“):
+
+- 43 Klänge als Zustände in `render/mac/zust_lea` (Sicherung `zust_lea_sicherung`), Name `<Familie>_<Klang>`. Alle spielen offline, `--wait 5` genügt, vier gleichzeitig laufen problemlos. `einspielen.sh` kennt den Ordner.
+- **Passt zu unserem Stil, in Stimmung:** `Granular_Northern_Sky` (tiefe warme Fläche, unter 130 Hz absenken), `Granular_Dark_Dream`, `Granular_Jasmine` (hell, klingt als Quinte über der gespielten Taste mit), `Trumpet_Decay_Swell_with_Room_Sound_(Long)` (36–87, schwillt 3–6 s an, im Plugin Trompete), `Tenor_Trombone_Decay_Swell_with_Room_Sound_(Short)` (36–75, wächst trotz „Short“ 10–14 s), `*_Harmon_Mute_Variations` (sehr leise, atmend).
+- **Farben:** `Percussion_Flock_of_Bells`, `Percussion_Triangle_Decay_Swell`, `Percussion_Cymbal_Swell` (jeweils Taste 48), `Tenor_Trombone_Shepard_Tone` (scheint endlos zu gleiten).
+- **Nur als Effekt:** `Granular_Archangel`, `Granular_Trigger`, `*_Pitch_Bend`, `*_Burst`, `*_Stab` (verstimmt, unruhig oder scharf). Pauken und Toms liegen fest auf krummen Tonhöhen.
+- Schlagwerk liegt nur auf den Tasten 48–54 und 60–66.
+- Skizze und Rundgang: `render/mac/test_lea/skizze.py`, `render/hoerproben/acoustic_shadows_*.mp3`. Nur für Jan, der Rundgang zeigt einzelne Klänge und darf nicht veröffentlicht werden.
+- Neue Klänge speichern: `aurender waehl <plugin> <ordner>` lässt ein Fenster offen und sichert jeden gewählten Klang von selbst (braucht Klicks im Vordergrund).
+- Wird es in einem Stück benutzt, Quellenangabe um „SA Recordings: Lea Bertucci – Acoustic Shadows“ ergänzen.
+
 ## Lizenzen (geprüft)
 
 - **Spitfire (EULA):** Nutzung nur in eigenen Kompositionen. Keine Proben einzeln weitergeben, keine Einzelspuren veröffentlichen, keine Klangbibliothek daraus machen.

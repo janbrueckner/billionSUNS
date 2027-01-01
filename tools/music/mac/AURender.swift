@@ -251,6 +251,56 @@ func ui(_ comp: AVAudioUnitComponent, _ files: [String]) {
     }
 }
 
+// Ein Fenster bleibt offen; steht in <ordner>/.speichern ein Name, wird der aktuelle Zustand als <name>.plist gesichert.
+func waehl(_ comp: AVAudioUnitComponent, _ dir: String, _ start: String?) {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.finishLaunching()
+    let unit = instantiate(comp)
+    if let s = start { unit.auAudioUnit.fullState = loadState(s) }
+    guard let view = pluginView(unit) else { die("Plugin hat keine Oberfläche") }
+    let win = NSWindow(contentRect: NSRect(origin: .zero, size: view.frame.size == .zero ? NSSize(width: 900, height: 600) : view.frame.size),
+                       styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    win.title = "billionSUNS – Klänge wählen"
+    win.contentView = view
+    win.isReleasedWhenClosed = false
+    let closer = Closer()
+    win.delegate = closer
+    win.center()
+    win.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    let flag = (dir as NSString).appendingPathComponent(".speichern")
+    // Jeder neu gewählte Klang wird von selbst gesichert (<Familie>_<Name>.plist), sobald er 1 s unverändert ist.
+    func klang(_ st: [String: Any]?) -> String? {
+        guard let d = st?["jucePluginState"] as? Data, let t = String(data: d.dropFirst(8).prefix(400), encoding: .utf8) else { return nil }
+        func attr(_ k: String) -> String? {
+            guard let a = t.range(of: " \(k)=\""), let b = t[a.upperBound...].firstIndex(of: "\"") else { return nil }
+            return String(t[a.upperBound..<b])
+        }
+        guard let f = attr("family"), let n = attr("name") else { return nil }
+        return "\(f)_\(n)".replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "_")
+    }
+    var letzter = "", seit = Date(), gesichert = Set<String>(), naechste = Date()
+    while !closer.closed {
+        if let e = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) { app.sendEvent(e) }
+        if Date() > naechste {
+            naechste = Date().addingTimeInterval(0.4)
+            let st = unit.auAudioUnit.fullState
+            if let n = klang(st) {
+                if n != letzter { letzter = n; seit = Date() }
+                else if Date().timeIntervalSince(seit) > 1, !gesichert.contains(n) {
+                    gesichert.insert(n)
+                    saveState(st, (dir as NSString).appendingPathComponent(n + ".plist"))
+                }
+            }
+        }
+        if let n = try? String(contentsOfFile: flag, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty {
+            try? FileManager.default.removeItem(atPath: flag)
+            saveState(unit.auAudioUnit.fullState, (dir as NSString).appendingPathComponent(n + ".plist"))
+        }
+    }
+}
+
 func probe(_ comp: AVAudioUnitComponent) {
     let unit = instantiate(comp)
     let au = unit.auAudioUnit
@@ -339,6 +389,8 @@ case "probe" where args.count >= 2:
     probe(find(args[1]))
 case "ui" where args.count >= 3:
     ui(find(args[1]), Array(args[2...]))
+case "waehl" where args.count >= 3:
+    waehl(find(args[1]), args[2], args.count > 3 ? args[3] : nil)
 case "render" where args.count >= 5:
     render(find(args[1]), state: args[2], midi: args[3], out: args[4], wait: wait, tail: tail)
 case "mix" where args.count >= 3:
