@@ -442,18 +442,18 @@ export class CosmosView {
   buildSun() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
     this.sunMat = new THREE.ShaderMaterial({
-      uniforms: { uR: { value: 6.957e5 / 3.0857e16 }, uK: { value: 500 }, uOp: { value: 0 }, uMax: { value: 500 } },
-      vertexShader: `uniform float uR, uK, uMax; varying float vD, vB;
+      uniforms: { uR: { value: 6.957e5 / 3.0857e16 }, uK: { value: 500 }, uOp: { value: 0 }, uMax: { value: 500 }, uDpr: { value: 1 } },
+      vertexShader: `uniform float uR, uK, uMax, uDpr; varying float vD, vB;
         void main() { vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); gl_Position = projectionMatrix * mv;
           float d = uR * uK / max(-mv.z, 1e-30);                 // Radius der Scheibe in Bildpunkten
-          float s = clamp(d * 6.0, 9.0, uMax); gl_PointSize = s;
-          vD = d / (s * 0.5); vB = min(1.0, d / 1.5); }`,
+          float s = clamp(d * 6.0, 18.0 * uDpr, uMax); gl_PointSize = s;
+          vD = d / (s * 0.5); vB = min(1.0, d / (1.5 * uDpr)); }`,
       fragmentShader: `uniform float uOp; varying float vD, vB;
         void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
           float q = r / max(vD, 1e-6);
           float mu = sqrt(max(0.0, 1.0 - q * q)), disc = (1.0 - 0.6 * (1.0 - mu)) * (1.0 - smoothstep(0.97, 1.03, q));
           float glow = exp(-max(q - 1.0, 0.0) * 2.2) * 0.22 + exp(-max(q - 1.0, 0.0) * 0.5) * 0.06;
-          float star = exp(-r * r * 14.0);                        // ferne Sonne: Lichtpunkt
+          float star = exp(-r * r * 9.0) + 0.35 * exp(-r * r * 3.0);   // ferne Sonne: Lichtpunkt mit Schein, mindestens so deutlich wie die übrigen Sterne
           vec3 c = vec3(1.0, 0.97, 0.9) * disc * vB + vec3(1.0, 0.7, 0.28) * glow * vB + vec3(1.0, 0.86, 0.6) * star * (1.0 - vB);
           gl_FragColor = vec4(c * (1.0 - smoothstep(0.75, 1.0, r)), 1.0) * uOp; }`,
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -1111,7 +1111,7 @@ export class CosmosView {
     this.rings.visible = this.opts.rings;
     if (this.struct) this.updateStruct(dist);
     const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);
-    { const u = this.sunMat.uniforms; u.uK.value = kPx * dpr; u.uOp.value = Math.min(1, Math.max(0, (Math.log10(0.3) - Math.log10(dSun)) / 0.6)); this.sunPt.visible = u.uOp.value > 0.01; }
+    { const u = this.sunMat.uniforms; u.uK.value = kPx * dpr; u.uDpr.value = dpr; u.uOp.value = Math.min(1, Math.max(0, (Math.log10(0.3) - Math.log10(dSun)) / 0.6)); this.sunPt.visible = u.uOp.value > 0.01; }
     const cmbA = this.opts.cmb ? Math.min(1, Math.max(0, (Math.log10(dist) - 6.3) / 0.7)) : 0;
     this.cmb.visible = this.cmbHalo.visible = cmbA > 0.01;
     { const u = this.cmbMat.uniforms, inside = dSun < 1.39e7; u.uOp.value = cmbA * 0.95; u.uIn.value = inside ? 1 : 0; u.uCam.value.copy(cam.position);
