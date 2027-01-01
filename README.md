@@ -30,6 +30,7 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   `tools/wiki_map.py` aus der Objektliste der App (`window.wikiAudit()` mit `?debug`).
 - **Kosmos**: 3D-Flug von der Sonne über die Milchstraße, Lokale Gruppe und Lokales Volumen zu Virgo-Haufen, Großem Attraktor,
   Laniakea, kosmischem Netz und Hintergrundstrahlung; Laniakea, Virgo- und Hydra-Centaurus-Superhaufen und die Nachbar-Einzugsgebiete als eigene 3D-Modelle mit Strömungslinien (`tools/cosmos_basins.py`: 2MRS-Dichte nach Leuchtkraft, Zone hinter der Milchstraße aufgefüllt, Potential und Strömung nach linearer Theorie, Becken als Wasserscheiden → `data/cosmos/struct.*`); alle bestätigten Exoplaneten mit Entfernung als Punkte, im Filter abschaltbar. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
+  Hintergrund: dunkler Verlauf (Gestaltung) und feiner Schimmer fernster Galaxien jenseits der Kataloge – zufällig gesetzt, nicht an echten Orten, je Raumwinkel gleich dicht, Helligkeiten grob nach Galaxienzählungen (viele schwache, wenige helle); von innerhalb der Milchstraße nach einem vereinfachten Kosekansgesetz gedämpft (A_B ≈ 0,15 mag / |sin b|, Zone of Avoidance).
   Milchstraße als Modell nach Messungen (Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, R0 GRAVITY 2021);
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
   60 große Galaxien (Magellansche Wolken, Andromeda, M33, M51, M81, Sombrero, NGC 4631 …) als eigene 3D-Modelle: selbst berechnete

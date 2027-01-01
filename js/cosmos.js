@@ -267,6 +267,7 @@ export class CosmosView {
     const g51 = lv.gal.find(g => g.k === 'ngc_5194'), g95 = lv.gal.find(g => g.k === 'ngc_5195');
     if (g51 && g95) { const d51 = dist3(g51.p, SUN), v = g95.p.map((x, i) => x - SUN[i]), l = Math.hypot(...v); g95.p = v.map((x, i) => SUN[i] + x / l * d51); }
     await step(0.45, tl('Milchstraße', 'Milky Way'));
+    this.buildBackdrop();
     this.buildMilkyWay();
     await step(0.48, tl('Exoplaneten', 'Exoplanets'));
     if (exo) this.buildExo(exo);
@@ -312,6 +313,61 @@ export class CosmosView {
     el.innerHTML = `<i></i><span>${o.name}</span>`; el.hidden = true; o.shown = false;
     this.labelsEl.appendChild(el); o.el = el;
     this.objs.push(o); this.byId.set(o.id, o); return o;
+  }
+  // ---------- Hintergrund ----------
+  // Tiefe des Raums: dunkler Verlauf im Expanse-Ton (reine Gestaltung) und ein feiner Schimmer aus Galaxien jenseits
+  // der Kataloge. Die Lichtpunkte sind zufällig (keine echten Positionen), aber gleichmäßig über den Himmel verteilt
+  // (Zellen nach Raumwinkel gewichtet), die Helligkeiten folgen grob den Galaxienzählungen (viele schwache, wenige
+  // helle). Von innerhalb der Milchstraße dimmt der Staub der Scheibe den Schimmer nach einem vereinfachten
+  // Kosekansgesetz (A_B ≈ 0,15 mag / |sin b|): Zone der Vermeidung. Der Hintergrund liegt unendlich fern (keine Parallaxe).
+  buildBackdrop() {
+    const small = Math.min(innerWidth, innerHeight) < 600;
+    const mat = this.bgMat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { uTan: { value: new THREE.Vector2(1, 1) }, uRot: { value: new THREE.Matrix3() }, uPx: { value: 0.001 }, uRes: { value: new THREE.Vector2(1, 1) }, uZoa: { value: 1 }, uA: { value: 1 } },
+      vertexShader: `uniform vec2 uTan; uniform mat3 uRot; varying vec3 vD;
+        void main() { vD = uRot * vec3(position.x * uTan.x, position.y * uTan.y, -1.0); gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
+      fragmentShader: `precision highp float; varying vec3 vD; uniform float uPx, uZoa, uA; uniform vec2 uRes;
+        vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+        // eine Lage zufälliger Lichtpunkte auf einem Würfelnetz (N Zellen je Kante, Anteil besetzter Zellen prob)
+        vec3 layer(vec3 d, float N, float prob, float sig, float el, float seed) {
+          vec3 a = abs(d); vec2 uv; float f; float sg;
+          if (a.x >= a.y && a.x >= a.z) { uv = d.yz / a.x; sg = sign(d.x); f = 0.5 + 0.5 * sg; }
+          else if (a.y >= a.z) { uv = d.xz / a.y; sg = sign(d.y); f = 2.5 + 0.5 * sg; }
+          else { uv = d.xy / a.z; sg = sign(d.z); f = 4.5 + 0.5 * sg; }
+          vec2 c = floor((uv * 0.5 + 0.5) * N);
+          vec3 r = h33(vec3(c, f * 131.0 + seed));
+          vec2 cu = (c + 0.5) / N * 2.0 - 1.0;
+          if (r.x > prob * pow(1.0 + dot(cu, cu), -1.5)) return vec3(0.0);   // gleich dicht je Raumwinkel
+          vec2 q = (c + 0.22 + 0.56 * r.yz) / N * 2.0 - 1.0;
+          vec3 p = f < 2.0 ? vec3(sg, q) : f < 4.0 ? vec3(q.x, sg, q.y) : vec3(q, sg);
+          vec3 e = normalize(p) - d;
+          vec3 s = h33(vec3(c.yx, seed + f * 17.0)), t = h33(vec3(c, seed + 5.0)) - 0.5;
+          float b = pow(s.x, 3.2);                                            // viele schwache, wenige helle
+          vec3 col = mix(vec3(1.0, 0.8, 0.62), vec3(0.72, 0.84, 1.0), s.y);   // alte rötliche und junge bläuliche Sternpopulationen
+          // hellere ferne Galaxien als winzige geneigte Ellipsen (Achsenverhältnis zufällig), schwache als Punkte
+          vec3 ax = normalize(t - d * dot(t, d) + 1e-6); float al = dot(e, ax), e2 = dot(e, e);
+          float st = 1.0 + el * b * (0.4 + s.z), qa = mix(1.0, 0.35 + 0.5 * t.z + 0.25, el * b);
+          float r2 = al * al / (st * st) + (e2 - al * al) / (st * st * qa * qa);
+          return col * b * (exp(-r2 / (sig * sig * uPx * uPx)) + 0.35 * el * b * exp(-r2 / (9.0 * sig * sig * uPx * uPx)));
+        }
+        void main() {
+          vec3 d = normalize(vD);
+          vec2 sc = gl_FragCoord.xy / uRes - 0.5; sc.x *= uRes.x / uRes.y;
+          float v = dot(sc, sc);
+          vec3 base = vec3(0.0078, 0.0235, 0.043) * (1.32 - 0.9 * v) + vec3(0.0, 0.010, 0.012) * exp(-v * 3.2);
+          vec3 g = layer(d, ${small ? '260.0' : '330.0'}, 0.5, 0.7, 0.0, 11.0) * 0.16
+                 + layer(d, ${small ? '150.0' : '190.0'}, 0.34, 0.85, 0.0, 1.0) * 0.42
+                 + layer(d, 56.0, 0.22, 1.1, 1.0, 7.0) * 0.6;
+          float ext = 0.15 / max(abs(d.z), 0.004);                             // Staub der Scheibe (Magnituden)
+          g *= mix(1.0, pow(10.0, -0.4 * ext), uZoa) * uA;
+          vec3 o = base + g;
+          o += (h33(vec3(gl_FragCoord.xy, 3.0)).x - 0.5) / 255.0;              // gegen Stufen im Verlauf
+          gl_FragColor = vec4(o, 1.0);
+        }`
+    });
+    const m = this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    m.frustumCulled = false; m.renderOrder = -100; this.scene.add(m);
   }
   // ---------- Milchstraße ----------
   buildMilkyWay() {
@@ -1002,6 +1058,10 @@ export class CosmosView {
       if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { s.el.hidden = true; continue; }
       s.el.hidden = false; s.el.style.transform = `translate(${((p.x + 1) / 2 * w).toFixed(1)}px,${((1 - p.y) / 2 * h).toFixed(1)}px)`;
     }
+    { cam.updateMatrixWorld(); const u = this.bgMat.uniforms, t = Math.tan(cam.fov * D2R / 2);
+      u.uTan.value.set(t * cam.aspect, t); u.uRot.value.setFromMatrix4(cam.matrixWorld); u.uPx.value = 2 * t / (h * dpr);
+      this.renderer.getDrawingBufferSize(u.uRes.value);
+      u.uZoa.value = Math.min(1, Math.max(0, (40 - dMw) / 20)); }
     this.renderer.render(this.scene, cam);
     // Bildschirmlage
     const v = new THREE.Vector3(), camPos = cam.position;
