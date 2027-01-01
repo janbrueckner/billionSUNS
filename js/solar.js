@@ -14,7 +14,8 @@ import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
 import { tl, moonName } from './i18n.js';
 import { Belts, Heliosphere, probePos, probeState, probeLine, probeConic, PROBE_CENTER } from './belts.js';
-import { probeModel } from './probes3d.js';
+import { probeModel, satModel } from './probes3d.js';
+import { loadSats, satState, satOrbit, satName, satWiki } from './sats.js';
 export { probePos, probeState };
 // Artikel der deutschen Wikipedia zu den Sonden (die Kurznamen sind dort oft Begriffsklärungen)
 const PROBE_WIKI = { '-61': 'Juno (Raumsonde)', '-82': 'Cassini-Huygens', '-77': 'Galileo (Raumsonde)', '-28': 'Jupiter Icy Moons Explorer',
@@ -72,7 +73,7 @@ export class SolarView {
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true };
+    this.opts = { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true };
     this.objs = []; this.byId = new Map(); this.moonOrb = new Map(); this.origin = [0, 0, 0]; this.lastEmpty = 0;
     this.catalog = catalog;
     this.running = false;
@@ -84,7 +85,7 @@ export class SolarView {
     const step = async (f, txt) => { prog(f, txt); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
     await step(0.3, tl('Monde und Raumsonden', 'Moons and spacecraft'));
     let pr = null;
-    await Promise.all([loadMoons(), fetch('data/probes.json').then(r => r.ok ? r.json() : null).then(x => { pr = x; }).catch(() => { pr = null; })]);
+    await Promise.all([loadMoons(), loadSats(() => this.onSatsFresh && this.onSatsFresh()).then(l => { this.satDefs = l; }).catch(() => { this.satDefs = []; }), fetch('data/probes.json').then(r => r.ok ? r.json() : null).then(x => { pr = x; }).catch(() => { pr = null; })]);
     this.probeData = pr;
     // Zielkörper der Sonden, die sonst nicht in der App vorkommen (Vesta für Dawn): nur im Sonnensystem
     const TN = { '4': ['Vesta', '(4) Vesta'] };
@@ -124,7 +125,7 @@ export class SolarView {
     for (const o of hid) o.visible = false;
     for (const t of this.textures()) if (t.image) { try { r.initTexture(t); } catch (e) { /* weiter */ } }
     if (this.pScene) {
-      const ms = this.probes.filter(o => o.model).map(o => o.model.group); ms.forEach(g => { g.visible = true; });
+      const ms = [...this.probes, ...(this.sats || [])].filter(o => o.model).map(o => o.model.group); ms.forEach(g => { g.visible = true; });
       try { r.compile(this.pScene, this.pCam); } catch (e) { console.warn(e); }
       this.pScene.traverse(o => { const m = o.material; if (m) for (const t of [m.map, m.bumpMap]) if (t) { try { r.initTexture(t); } catch (e) { /* weiter */ } } });
       ms.forEach(g => { g.visible = false; });
@@ -207,6 +208,7 @@ export class SolarView {
       if (el.id === '1') o.def = BODIES['minor:1'];
     }
     this.buildRegions();
+    this.buildSats();
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
     // Breite der Beschriftungen messen (kurz unsichtbar eingeblendet)
     const L = this.labelsEl.style; L.visibility = 'hidden'; for (const o of this.objs) o.el.hidden = false;
@@ -244,6 +246,51 @@ export class SolarView {
       const L = probeLine(p, (c, jd) => this.centerPos(c, jd)); o.lineT = L.t; o.linePts = L.pts; o.escape = p.fate === 'escape';
       o.line = fatLine(L.pts, 0xd4f3f6, 1, 0.28); o.lineKey = 'full'; this.probeLines.add(o.line); this.probes.push(o);
     }
+  }
+  // Satelliten um die Erde (js/sats.js): Lage nach SGP4 erdfest, über die Drehachsen der Erde ins ICRF gedreht.
+  // Modelle in Metern in der Szene der Sonden; beschriftet erst, wenn die Erde groß genug im Bild ist
+  buildSats() {
+    this.sats = []; this.satLines = new THREE.Group(); this.satLines.visible = false; this.scene.add(this.satLines);
+    for (const s of this.satDefs || []) {
+      const md = satModel(s.model);
+      const o = this.add({ id: 'sat:' + s.id, name: satName(s), kind: 'sat', parent: 'Earth', r: (md ? md.r : s.size / 2) / 1000, color: '#d4f3f6', prio: 34 + s.size / 1000, sat: s, wiki: satWiki(s) });
+      o.node = new THREE.Group(); this.scene.add(o.node);
+      if (md) { o.model = md; md.group.visible = false; this.pScene.add(md.group); }
+      this.sats.push(o);
+    }
+  }
+  ecefToIcrf(e) { const a = this.byId.get('Earth').axes; return [a.X[0] * e[0] + a.Y[0] * e[1] + a.Z[0] * e[2], a.X[1] * e[0] + a.Y[1] * e[1] + a.Z[1] * e[2], a.X[2] * e[0] + a.Y[2] * e[1] + a.Z[2] * e[2]]; }
+  // Lage, Fluglage (wie im Planetenmodell) und Erdschatten zur Zeit date
+  placeSats(date) {
+    const E = this.byId.get('Earth'); if (!this.sats || !this.sats.length || !E.axes) return;
+    const sun = new THREE.Vector3(-E.pos[0], -E.pos[1], -E.pos[2]).normalize(), ZE = v3(E.axes.Z), R = E.def.r;
+    for (const o of this.sats) {
+      const s = o.sat, st = satState(s, date); o.st = st; o.gone = !st;
+      if (!st) { o.pos = E.pos.slice(); continue; }
+      const p = this.ecefToIcrf(st.ecef), c = Math.cos(st.gst), sn = Math.sin(st.gst), v = st.vel;
+      o.rel = p; o.pos = [E.pos[0] + p[0] / AU, E.pos[1] + p[1] / AU, E.pos[2] + p[2] / AU];
+      const pw = v3(p), vw = v3(this.ecefToIcrf([v[0] * c + v[1] * sn, -v[0] * sn + v[1] * c, v[2]])).normalize();
+      let bx, by, bz;
+      if (s.att === 'inertial') {   // Teleskop quer zur Sonne, Sonne auf der Flügelseite
+        bz = sun.clone().negate(); bx = new THREE.Vector3().crossVectors(sun, ZE); if (bx.lengthSq() < 1e-8) bx.set(1, 0, 0);
+        bx.normalize().applyAxisAngle(sun, (s.id % 360) * D2R); by = new THREE.Vector3().crossVectors(bz, bx);
+      } else { bz = pw.clone().normalize().negate(); by = new THREE.Vector3().crossVectors(bz, vw).normalize(); bx = new THREE.Vector3().crossVectors(by, bz); }
+      o.basis = (o.basis || new THREE.Matrix4()).makeBasis(bx, by, bz);
+      const sd = pw.dot(sun); o.lit = sd > 0 || pw.lengthSq() - sd * sd > R * R;   // Erdschatten als Zylinder
+    }
+    this.satDate = date;
+  }
+  // je Satellit ein Umlauf, gezeichnet um die Erde (relativ zu ihr, damit die Linie genau bleibt)
+  buildSatLines(date) {
+    for (const l of this.satLines.children) { l.geometry.dispose(); l.material.dispose(); }
+    this.satLines.clear();
+    for (const o of this.sats) {
+      if (o.gone) continue;
+      const pts = satOrbit(o.sat, date).map(e => this.ecefToIcrf(e).map(x => x / AU)); if (pts.length < 3) continue;
+      if (o.sat.rec.ecco < 0.2) pts.push(pts[0]);
+      const on = o.id === this.focusId, l = fatLine(pts, on ? 0xffb547 : 0xd4f3f6, on ? 2 : 1.1, on ? 0.9 : 0.38); l.userData.sat = o.id; this.satLines.add(l);
+    }
+    this.satLineT = +date;
   }
   // prog(Anteil 0…1, geladene Bytes, erwartete Bytes) während des Herunterladens
   async loadBelts(prog) {
@@ -332,6 +379,7 @@ export class SolarView {
     const tj = this.byId.get('belt:trojan'), J = this.byId.get('Jupiter').pos;
     if (tj) { const v = new THREE.Vector3(...J).applyAxisAngle(ECL_N, 60 * D2R); tj.pos = [v.x, v.y, v.z]; }
     this.jd = jd;
+    if (this.sats && this.sats.length) { this.placeSats(date); if (this.satLineT != null && Math.abs(+date - this.satLineT) > 864e5) this.satLineT = null; }
     for (const o of this.probes || []) {
       const p = o.probe, st = probeState(p, jd); o.st = st; o.gone = !st;
       if (!st) {
@@ -384,7 +432,7 @@ export class SolarView {
   // Abstand, aus dem eine Kugel mit Radius r (AE) ganz ins Bild passt
   fitDist(r) { return r / Math.tan(this.camera.fov * D2R / 2) / Math.min(1, this.camera.aspect); }
   focusDist(o) {
-    if (o.kind === 'probe' && o.model) return o.model.view / (AU * 1000);   // nah am Modell; die ganze Bahn zeigt pathView()
+    if ((o.kind === 'probe' || o.kind === 'sat') && o.model) return o.model.view / (AU * 1000);   // nah am Modell; die ganze Bahn zeigt pathView()
     if (o.kind === 'region' || o.kind === 'probe') return this.fitDist(o.view);
     if (o.kind === 'sun') return this.fitDist(1.75);
     if (o.kind === 'planet' || o.id === 'Pluto') {
@@ -399,12 +447,17 @@ export class SolarView {
     const prev = this.origin.slice(), cam = this.camera;
     const d0 = cam.position.length(), d1 = opt.dist ?? this.focusDist(o);
     this.focusId = id;
-    this.controls.minDistance = o.kind === 'probe' ? o.rA * 1.15 : Math.max(o.rA * 1.25, 1e-8);
+    this.controls.minDistance = o.kind === 'probe' || o.kind === 'sat' ? o.rA * 1.15 : Math.max(o.rA * 1.25, 1e-8);
     if (opt.instant) { this.fly = null; cam.position.setLength(d1); this.origin = (o.center || o.pos).slice(); }
     else {
       // weiter Weg: erst heraus-, dann hineinzoomen, damit Start und Ziel im Blick bleiben
       const L = dist3(prev, o.center || o.pos), hump = Math.max(0, Math.log(L * 1.4 / Math.max(d0, d1)));
       this.fly = { t0: performance.now(), dur: 1300 + 900 * Math.min(1, hump / 8), from: prev, d0, d1, hump };
+      // Satelliten von der Sonnenseite und leicht von oben anfliegen (sonst sieht man sie oft nur im Gegenlicht)
+      if (o.kind === 'sat' && o.rel) {
+        const sun = new THREE.Vector3(-o.pos[0], -o.pos[1], -o.pos[2]).normalize();
+        this.fly.dirFrom = cam.position.clone().normalize(); this.fly.dirTo = sun.multiplyScalar(0.75).addScaledVector(v3(o.rel).normalize(), 0.45).addScaledVector(ECL_N, 0.3).normalize();
+      }
     }
     this.highlight();
     this.onFocus && this.onFocus(o);
@@ -445,6 +498,25 @@ export class SolarView {
       this.pSun.position.set(-o.pos[0], -o.pos[1], -o.pos[2]).normalize().multiplyScalar(100); this.pSun.updateMatrixWorld();
       md.group.visible = true; r.autoClear = false; r.clearDepth(); r.render(this.pScene, pc); r.autoClear = true; md.group.visible = false;
     }
+    // Satelliten: Fluglage aus placeSats, Solarflügel zur Sonne, im Erdschatten ohne Sonnenlicht
+    if (this.opts.sats === false) return;
+    for (const o of this.sats || []) {
+      const md = o.model; if (!md || o.gone || o.occ || !o.scr || o.scr.pr < 0.25) continue;
+      const rel = this._v1 || (this._v1 = new THREE.Vector3()); rel.copy(cam.position).sub(o.node.position).multiplyScalar(M);
+      const d = rel.length(); if (d > 5e5) continue;
+      pc.fov = cam.fov; pc.aspect = cam.aspect; pc.near = Math.max(0.01, d * 0.004); pc.far = d * 40 + 60; pc.updateProjectionMatrix();
+      pc.position.copy(rel); pc.quaternion.copy(cam.quaternion); pc.updateMatrixWorld();
+      md.group.quaternion.setFromRotationMatrix(o.basis);
+      const sl = (this._v3 || (this._v3 = new THREE.Vector3())).set(-o.pos[0], -o.pos[1], -o.pos[2]).normalize().applyQuaternion(md.group.quaternion.clone().invert());
+      for (const w of md.wings || []) {
+        const sp = sl.clone().addScaledVector(w.axis, -w.axis.dot(sl)); if (sp.lengthSq() < 1e-6) continue;
+        sp.normalize(); w.pivot.quaternion.setFromAxisAngle(w.axis, Math.atan2(w.axis.dot(new THREE.Vector3().crossVectors(w.n0, sp)), w.n0.dot(sp)));
+      }
+      md.group.updateMatrixWorld(true);
+      this.pSun.position.set(-o.pos[0], -o.pos[1], -o.pos[2]).normalize().multiplyScalar(100); this.pSun.intensity = o.lit ? 2.8 : 0; this.pSun.updateMatrixWorld();
+      md.group.visible = true; r.autoClear = false; r.clearDepth(); r.render(this.pScene, pc); r.autoClear = true; md.group.visible = false;
+    }
+    this.pSun.intensity = 2.8;
   }
   highlight() {
     for (const o of this.objs) {
@@ -457,6 +529,7 @@ export class SolarView {
     }
     for (const o of this.objs) o.el.classList.toggle('focus', o.id === this.focusId);
     for (const o of this.probes || []) this.probeTrail(o);
+    if (this.satLines) for (const l of this.satLines.children) { const on = l.userData.sat === this.focusId, m = l.material; m.color.set(on ? 0xffb547 : 0xd4f3f6); m.linewidth = on ? 2 : 1.1; m.opacity = on ? 0.9 : 0.38; }
   }
   tap(x, y) {
     const lab = labelAt(this.labelsEl, this.renderer.domElement, x, y);   // Tipp auf den Namen
@@ -484,10 +557,20 @@ export class SolarView {
       const d1 = Math.min(c.maxDistance, Math.max(c.minDistance, d0 * Math.exp(st)));
       cam.position.setLength(d1); this.zoomV = d1 === d0 * Math.exp(st) ? this.zoomV - st : 0;
     } else if (f) this.zoomV = 0;
+    // Satelliten und Erddrehung laufen in Echtzeit mit, solange die Erde nah ist (alles andere ändert sich in Sekunden nicht sichtbar)
+    if (this.sats && this.sats.length && this.clock && this.opts.sats !== false) {
+      const E = this.byId.get('Earth');
+      if ((E.scr && E.scr.depth < 0.05) || (fo && fo.kind === 'sat')) {
+        const d = this.clock();
+        if (Math.abs(d - this.satDate) > 100) { this.orient(E, A.MakeTime(d)); this.placeSats(d); }
+        if (this.satLineT == null || (Math.abs(d - this.satLineT) > 300e3 && now - (this.satLineW || 0) > 250)) { this.buildSatLines(d); this.satLineW = now; }
+      }
+    }
     if (f) {
       const t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t);
       this.origin = lerp3(f.from, fo.center || fo.pos, e);
       const ld = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
+      if (f.dirTo) cam.position.copy(f.dirFrom).lerp(f.dirTo, e).normalize();
       cam.position.setLength(Math.exp(ld));
       if (t >= 1) this.fly = null;
     } else if (fo) this.origin = (fo.center || fo.pos).slice();
@@ -507,7 +590,8 @@ export class SolarView {
     if (this.helio) this.helio.update(O, cam, this.opts.helio, Math.max(dist, Math.hypot(...O)));
     // Bahn des fokussierten Objekts aus der Nähe ausblenden (sie liefe sonst als Strich durch die Kugel)
     const close = fo && dist < fo.rA * 60;
-    for (const o of this.objs) if (o.orbit) o.orbit.visible = (!o.minorOrbit || this.opts.minor) && !(close && o === fo);
+    const satF = fo && fo.kind === 'sat';
+    for (const o of this.objs) if (o.orbit) o.orbit.visible = (!o.minorOrbit || this.opts.minor) && !(close && o === fo) && !(satF && o.id === 'Earth');
     // Bildschirmlage, Ringgröße, Sichtbarkeit
     const w = this.w || 1, h = this.h || 1, kPx = h / 2 / Math.tan(cam.fov * D2R / 2), placed = [], camPos = cam.position;
     // Bildschirmlage je Objekt; die Objekte für scr werden wiederverwendet (weniger Speicherbereinigung beim Bewegen)
@@ -528,6 +612,21 @@ export class SolarView {
     }
     if (this.focusId && this.byId.get(this.focusId).kind === 'moon' && this.opts.moonOrbits && this.opts.moons) activeMoonSys.add(this.byId.get(this.focusId).parent);
     for (const o of this.objs) if (o.kind === 'minor') { o.scr.vis = o.scr.vis && this.opts.minor; o.node.visible = this.opts.minor; }
+    // Satelliten: erst beschriften, wenn die Erde groß genug ist oder sie weit genug neben ihr stehen; hinter der Erde ausblenden
+    if (this.sats && this.sats.length) {
+      const E = this.byId.get('Earth'), ep = E.node.position, satOn = this.opts.sats !== false, nearE = E.scr.depth < 0.05;
+      const d = this._v4 || (this._v4 = new THREE.Vector3()), q = this._v5 || (this._v5 = new THREE.Vector3());
+      for (const o of this.sats) {
+        d.copy(o.node.position).sub(camPos); q.copy(ep).sub(camPos);
+        const tt = Math.max(0, Math.min(1, q.dot(d) / Math.max(1e-30, d.lengthSq())));
+        o.occ = tt > 0 && tt < 1 && q.sub(d.multiplyScalar(tt)).length() < E.rA;
+        const sep = Math.hypot(o.scr.x - E.scr.x, o.scr.y - E.scr.y);
+        o.scr.vis = o.scr.vis && satOn && !o.gone && (o.id === this.focusId || (nearE && !o.occ && (E.scr.pr > 45 || sep > E.scr.pr * 1.5 + 14)));
+      }
+      this.satLines.position.copy(E.node.position);
+      this.satLines.visible = satOn && this.opts.orbits && (nearE || (fo && fo.kind === 'sat'));
+      if (this.satLines.visible) for (const l of this.satLines.children) l.visible = !(fo && l.userData.sat === fo.id && dist < fo.rA * 400);
+    }
     // Gürtel und Heliosphäre nur im passenden Maßstab beschriften; Sonden nur nach dem Start
     const camR = dist + Math.hypot(...O) * 0.3;
     for (const o of this.objs) {

@@ -14,20 +14,20 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.39.0';
+export const APP_VERSION = '1.40.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
 const STORE = 'billionSUNS', OLD_STORE = 'sternenhimmel';
 try { const old = localStorage.getItem(OLD_STORE); if (old != null) { if (localStorage.getItem(STORE) == null) localStorage.setItem(STORE, old); localStorage.removeItem(OLD_STORE); } } catch (e) { /* privat */ }
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
-S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.sol = { ...DEFAULTS.sol, ...S.sol }; S.or = { ...DEFAULTS.or, ...S.or }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
 if (S.music.v !== 2) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum', mode: S.music.mode === 'music' ? 'music' : 'mix' };
 S.music = { ...DEFAULTS.music, ...S.music };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* privat */ } };
@@ -300,7 +300,8 @@ function archivePlan(d) {
     queries = al.slice(0, 3);
     for (const s of on) if (s.suffix) queries.push(`${al[0]} ${s.suffix}`);
   }
-  return { aliases: al, queries: [...new Set(queries)], con: d.kind === 'con', on: new Set(on.map(s => s.id)) };
+  const key = d.kind === 'dso' ? d.id : d.kind === 'star' && catalog.stars[d.idx][7] ? 'star:' + catalog.stars[d.idx][7] : null;
+  return { aliases: al, queries: [...new Set(queries)], con: d.kind === 'con', on: new Set(on.map(s => s.id)), key };
 }
 // Abdeckung hochauflösender Aufnahmen über den MocServer des CDS abfragen
 let cover = null, coverReq = null;
@@ -892,7 +893,7 @@ async function openWiki(q, fresh, label) {
 function closeWiki() { $('wiki').hidden = true; wikiTok++; wikiHist = []; }
 
 // ---------- 3D-Modell (Planet + Monde) ----------
-const MODEL_IDS = new Set(['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'minor:1']);
+const MODEL_IDS = new Set(['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'minor:1']);
 const hasModel = id => MODEL_IDS.has(id);
 let p3d = null, p3dLoading = null, orrery = null, orSys = null, orOffset = 0, skyPR = null;
 function ensure3D() {
@@ -1017,15 +1018,38 @@ function renderOrInfo() {
     tl(`„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.`, `“From Earth”: viewing direction as seen from Earth, planet’s pole up; light and shadow from the Sun’s position. Swipe to rotate around the axis, pinch to zoom, tap a moon to fly there, double-tap empty space to return.`) + `</p></div>`;
 }
 // Infoblock eines Satelliten in der Erdansicht
-function satFocusHtml(f) {
-  const s = f.sat, r = s.rec, P = satMod.satPeriodMin(s), age = (now().getTime() + orOffset * 3600000 - s.epoch.getTime()) / 864e5;
-  const ad = Math.round(Math.abs(age)), ageT = Math.abs(age) < 1 ? tl('weniger als einem Tag', 'less than a day') : ad === 1 ? tl('einem Tag', 'one day') : ad.toLocaleString(LOC) + tl(' Tagen', ' days');
+// Herkunft der Lage (Alter der Bahnelemente zur gezeigten Zeit t) und Modell
+function satSrc(s, t) {
+  const age = (t - s.epoch.getTime()) / 864e5, ad = Math.round(Math.abs(age));
+  const ageT = Math.abs(age) < 1 ? tl('weniger als einem Tag', 'less than a day') : ad === 1 ? tl('einem Tag', 'one day') : ad.toLocaleString(LOC) + tl(' Tagen', ' days');
   const src = s.src === 'live' ? tl('frisch von CelesTrak', 'fresh from CelesTrak') : tl('Vorrat der App', 'bundled with the app');
+  return tl(`Lage aus Bahnelementen (CelesTrak, Daten der US Space Force; ${src}, Epoche ${age < 0 ? 'in' : 'vor'} ${ageT}) nach dem Bahnmodell SGP4; Abweichung meist unter wenigen Kilometern, mit dem Alter der Elemente wachsend. 3D-Modell selbst gebaut aus veröffentlichten Maßen, Kleinteile angenähert; Solarflügel zur Sonne gedreht.`,
+    `Position from orbital elements (CelesTrak, US Space Force data; ${src}, epoch ${age < 0 ? 'in ' + ageT : ageT + ' ago'}) with the SGP4 orbit model; error usually below a few kilometers, growing with the age of the elements. 3D model built by us from published dimensions, small parts approximated; solar arrays turned toward the Sun.`);
+}
+const satRange = r => r.ecco > 0.01 ? `${Math.round(Math.max(0, r.altp * 6378.135)).toLocaleString(LOC)}–${Math.round(r.alta * 6378.135).toLocaleString(LOC)} km` : '';
+const satPer = s => { const P = satMod.satPeriodMin(s); return P < 600 ? fmtNum(P, 1) + ' min' : fmtNum(P / 60, 1) + ' h'; };
+function renderSolSat(o) {
+  const s = o.sat, st = o.st, facts = [], open = !!S.sol.infoOpen;
+  if (st) {
+    const g = satMod.geodetic(st.ecef), la = g.lat / D2R, lo = g.lon / D2R;
+    facts.push([tl('Höhe', 'Altitude'), Math.round(g.h).toLocaleString(LOC) + ' km'], [tl('Tempo', 'Speed'), fmtNum(st.speed, 2) + ' km/s'],
+      [tl('Über', 'Above'), `${fmtNum(Math.abs(la), 1)}°${Math.abs(la) < 0.05 ? '' : la >= 0 ? ' N' : ' S'}, ${fmtNum(Math.abs(lo), 1)}° ${lo >= 0 ? tl('O', 'E') : 'W'}`],
+      [tl('Licht', 'Light'), o.lit ? tl('in der Sonne', 'in sunlight') : tl('im Erdschatten', 'in Earth’s shadow')]);
+  } else facts.push(['Status', tl('keine Bahndaten für diese Zeit', 'no orbital data for this time')]);
+  facts.push([tl('Umlauf', 'Orbit'), satPer(s)], [tl('Bahnneigung', 'Inclination'), fmtNum(s.rec.inclo / D2R, 1) + '°']);
+  if (satRange(s.rec)) facts.push([tl('Bahnhöhe', 'Orbit altitude'), satRange(s.rec)]);
+  $('solInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(o.name)}</h4><span>${esc(solType(o))}</span><b class="cosMore" data-sa="model" title="${tl('Im Modell der Erde', 'In the Earth model')}">${tl('Modell', 'Model')}</b><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(satMod.satText(s))} <a data-wiki="${esc(satMod.satWiki(s))}" role="link">Wikipedia</a></p>` +
+    `<p class="muted small">${esc(satSrc(s, solDate().getTime()))} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere zeigt die Übersicht.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space for the overview.')}</p></div>`;
+  $('solInfo').dataset.id = o.id; $('solInfo').classList.toggle('open', open);
+}
+function satFocusHtml(f) {
+  const s = f.sat, r = s.rec;
   return `<div class="orFocus"><h4>${esc(f.label)} <span class="muted small">${esc(satMod.satType(s))}</span></h4><p class="cosBody">${esc(satMod.satText(s))}</p>
     <p class="small" id="satLive">${satLiveHtml(f)}</p>
-    <p class="muted small">${tl('Umlauf', 'Orbit')} ${P < 600 ? fmtNum(P, 1) + ' min' : fmtNum(P / 60, 1) + ' h'} · ${tl('Bahnneigung', 'Inclination')} ${fmtNum(r.inclo / D2R, 1)}°${r.ecco > 0.01 ? ` · ${tl('Bahnhöhe', 'Orbit altitude')} ${Math.round(Math.max(0, r.altp * 6378.135)).toLocaleString(LOC)}–${Math.round(r.alta * 6378.135).toLocaleString(LOC)} km` : ''} · <a data-wiki="${esc(satMod.satWiki(s))}" role="link">Wikipedia</a></p>
-    <p class="muted small">${tl(`Lage aus Bahnelementen (CelesTrak, Daten der US Space Force; ${src}, Epoche vor ${ageT}) nach dem Bahnmodell SGP4; Abweichung meist unter wenigen Kilometern, mit dem Alter der Elemente wachsend. 3D-Modell selbst gebaut aus veröffentlichten Maßen, Kleinteile angenähert; Solarflügel zur Sonne gedreht.`,
-      `Position from orbital elements (CelesTrak, US Space Force data; ${src}, epoch ${ageT} ago) with the SGP4 orbit model; error usually below a few kilometers, growing with the age of the elements. 3D model built by us from published dimensions, small parts approximated; solar arrays turned toward the Sun.`)}</p></div>`;
+    <p class="muted small">${tl('Umlauf', 'Orbit')} ${satPer(s)} · ${tl('Bahnneigung', 'Inclination')} ${fmtNum(r.inclo / D2R, 1)}°${satRange(r) ? ` · ${tl('Bahnhöhe', 'Orbit altitude')} ${satRange(r)}` : ''} · <a data-wiki="${esc(satMod.satWiki(s))}" role="link">Wikipedia</a></p>
+    <p class="muted small">${esc(satSrc(s, now().getTime() + orOffset * 3600000))}</p></div>`;
 }
 // Herkunft der Oberfläche eines Mondes in der 3D-Ansicht
 function moonSurface(n) {
@@ -1055,23 +1079,26 @@ function bindOrrery() {
 }
 // ---------- Sonnensystem ----------
 let solMod = null, solar = null, solOffset = 0, solPlay = false, solLastT = 0, solInfoT = 0, solHudT = 0;
-const SOL_CHIPS = EN ? [['overview', 'Overview'], ['Sun', 'Sun'], ['Mercury', 'Mercury'], ['Venus', 'Venus'], ['Earth', 'Earth'], ['Moon', 'Moon'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptune'], ['Pluto', 'Pluto']]
-  : [['overview', 'Übersicht'], ['Sun', 'Sonne'], ['Mercury', 'Merkur'], ['Venus', 'Venus'], ['Earth', 'Erde'], ['Moon', 'Mond'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptun'], ['Pluto', 'Pluto']];
+const SOL_CHIPS = EN ? [['overview', 'Overview'], ['Sun', 'Sun'], ['Mercury', 'Mercury'], ['Venus', 'Venus'], ['Earth', 'Earth'], ['Moon', 'Moon'], ['sat:25544', 'ISS'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptune'], ['Pluto', 'Pluto']]
+  : [['overview', 'Übersicht'], ['Sun', 'Sonne'], ['Mercury', 'Merkur'], ['Venus', 'Venus'], ['Earth', 'Erde'], ['Moon', 'Mond'], ['sat:25544', 'ISS'], ['Mars', 'Mars'], ['Jupiter', 'Jupiter'], ['Saturn', 'Saturn'], ['Uranus', 'Uranus'], ['Neptune', 'Neptun'], ['Pluto', 'Pluto']];
 const solDays = v => Math.sign(v) * Math.pow(Math.abs(v) / 1000, 3) * 3650;   // Regler: fein um „jetzt“, ±10 Jahre am Rand
 const solSlider = d => Math.sign(d) * Math.cbrt(Math.min(1, Math.abs(d) / 3650)) * 1000;
 const solDate = () => new Date(now().getTime() + solOffset * 86400000);
 let solLoading = null;
 // Ladeanzeige mittig in der Ansicht: f = Anteil 0…1 (nur vorwärts), null blendet aus
-let solLoadF = 0;
-function solLoadUi(f, txt) {
-  const el = $('solLoad'); if (!el) return;
-  if (f == null) { el.classList.add('done'); setTimeout(() => { if (el.classList.contains('done')) el.hidden = true; }, 450); solLoadF = 0; return; }
-  if (el.hidden) { el.hidden = false; el.querySelector('.lbTitle').textContent = tl('Sonnensystem', 'Solar System'); }
-  el.classList.remove('done');
-  solLoadF = Math.max(solLoadF, Math.min(1, f)); const p = Math.round(solLoadF * 100);
-  el.querySelector('.lbBar i').style.width = p + '%'; el.querySelector('.lbPct').textContent = p + ' %'; el.setAttribute('aria-valuenow', p);
-  if (txt) el.querySelector('.lbStep').textContent = txt;
+function loadBox(id, title) {
+  let F = 0;
+  return (f, txt) => {
+    const el = $(id); if (!el) return;
+    if (f == null) { el.classList.add('done'); setTimeout(() => { if (el.classList.contains('done')) el.hidden = true; }, 450); F = 0; return; }
+    if (el.hidden) { el.hidden = false; el.querySelector('.lbTitle').textContent = title; }
+    el.classList.remove('done');
+    F = Math.max(F, Math.min(1, f)); const p = Math.round(F * 100);
+    el.querySelector('.lbBar i').style.width = p + '%'; el.querySelector('.lbPct').textContent = p + ' %'; el.setAttribute('aria-valuenow', p);
+    if (txt) el.querySelector('.lbStep').textContent = txt;
+  };
 }
+const solLoadUi = loadBox('solLoad', tl('Sonnensystem', 'Solar System')), cosLoadUi = loadBox('cosLoad', tl('Kosmos', 'Cosmos'));
 function loadSolar() {
   if (!solLoading) solLoading = (async () => {
     solLoadUi(0.03, tl('Grafik-Engine', 'Graphics engine'));
@@ -1081,6 +1108,8 @@ function loadSolar() {
     v.onFocus = o => { renderSolInfo(o); document.querySelectorAll('#solChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === o.id && !(o.id === 'Sun' && v.overview))); };
     v.onEmptyDouble = () => solOverview();
     v.onFrame = solTick;
+    v.clock = solDate; v.onSatsFresh = () => { if (solar) { solar.setTime(solDate()); renderSolInfo(solar.byId.get(solar.focusId)); } };
+    satMod = satMod || await import('./sats.js');
     buildSolChips();
     try { await v.init(solDate(), solLoadUi); } catch (e) { v.renderer.domElement.remove(); $('solLabels').innerHTML = ''; solLoadUi(null); throw e; }
     solLoadUi(null);
@@ -1099,7 +1128,8 @@ async function openSolar(focusId) {
   if (focusId && solar.byId.has(focusId)) solar.focus(focusId);
   solar.start(); renderSolInfo(solar.byId.get(solar.focusId));
 }
-if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, openCosmos, getSolar: () => solar, getSky: () => sky, getSel: () => selected, getOrrery: () => orrery, pickMoon });   // nur für Tests
+if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, openCosmos, getSolar: () => solar, getSky: () => sky, getSel: () => selected, getOrrery: () => orrery, pickMoon,
+  selectByName: n => { const i = catalog.stars.findIndex(s => s[7] === n || s[4] === n); if (i >= 0) return select({ kind: 'star', idx: i }, true); if (catalog.dso.some(d => d.id === n)) return select({ kind: 'dso', id: n }, true); } });   // nur für Tests
 // Test: zu jedem Objekt aller Ansichten den verlinkten Wikipedia-Artikel so auslesen, wie die Info-Tafel ihn zeigt
 if (/[?&]debug\b/.test(location.search)) window.wikiAudit = async () => {
   const out = [], link = sel => { const a = document.querySelector(sel + ' [data-wiki]'); return a ? a.dataset.wiki : null; };
@@ -1142,16 +1172,18 @@ function solTick(dist, fo) {
     solSetOffset(solOffset + rate * dt);
     if (Math.abs(solOffset) >= 3650) { solPlay = false; $('solPlay').classList.remove('on'); $('solPlay').textContent = '▶'; }
   }
+  if (fo && fo.kind === 'sat' && t - solInfoT > 1000) { solInfoT = t; renderSolInfo(fo); }
   if (t - solHudT > 150 && fo) {
     solHudT = t;
     const km = dist * 149597870.7;
     $('solHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${km < 2 ? Math.round(km * 1000).toLocaleString(LOC) + ' m' : dist < 0.02 ? Math.round(km).toLocaleString(LOC) + ' km' : fmtNum(dist, dist < 1 ? 3 : 1) + tl(' AE', ' AU')}`;
   }
 }
-const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
+const solType = o => o.kind === 'sat' ? satMod.satType(o.sat) : o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
   : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : o.el0 && o.el0.tde ? tl(o.el0.tde, o.el0.ten) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor', asteroid: 'Asteroid' } : { dwarf: 'Zwergplanet', asteroid: 'Asteroid', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
 function renderSolInfo(o) {
   if (!o || !solar) return;
+  if (o.kind === 'sat') return renderSolSat(o);
   if (o.kind === 'region' || o.kind === 'probe') return renderSolRegion(o);
   const f = solar.facts(o), kmFmt = x => Math.round(x).toLocaleString(LOC) + ' km';
   const au = x => fmtNum(x, x < 10 ? 3 : 1) + tl(' AE', ' AU');
@@ -1299,6 +1331,7 @@ function bindSolar() {
     if (a.dataset.sa === 'sky') { closeSolar(); select({ kind: 'body', id: o.id }, true); }
     if (a.dataset.sa === 'pnear') { solar.overview = false; solar.focus(o.id); }
     if (a.dataset.sa === 'ppath') { solar.overview = false; solar.pathView(o.id); }
+    if (a.dataset.sa === 'model' && o.kind === 'sat') { closeSolar(); openOrrery('Earth', o.id); return; }
     if (a.dataset.sa === 'model') { const id = o.kind === 'moon' ? (o.id === 'Moon' ? 'Moon' : o.parent) : o.id; closeSolar(); openOrrery(id, o.kind === 'moon' && o.id !== 'Moon' ? (o.key || o.name) : null); }
   };
 }
@@ -1313,6 +1346,7 @@ const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Ce
 let cosLoading = null;
 function loadCosmos() {
   if (!cosLoading) cosLoading = (async () => {
+    cosLoadUi(0.01, tl('Kosmos-Modul', 'Cosmos module'));
     const m = cosMod || (cosMod = await import('./cosmos.js'));
     cosText = cosText || (await import('./cosmostext.js')).COS_TEXT;
     const v = new m.CosmosView($('cosHost'), $('cosLabels'));
@@ -1320,15 +1354,16 @@ function loadCosmos() {
     v.onEmptyDouble = () => { const p = v.parentOf(v.focusId); if (p) v.focus(p); };
     v.onFrame = cosTick;
     $('cosChips').innerHTML = COS_CHIPS.map(([id, n]) => `<button data-cf="${esc(id)}">${esc(EN ? COS_CHIPS_EN[id] || n : n)}</button>`).join('');
-    try { await v.init('./'); } catch (e) { v.renderer.domElement.remove(); $('cosLabels').innerHTML = ''; throw e; }
+    try { await v.init('./', cosLoadUi); } catch (e) { v.renderer.domElement.remove(); $('cosLabels').innerHTML = ''; cosLoadUi(null); throw e; }
+    cosLoadUi(null);
     cosmos = v; return v;
-  })().catch(e => { cosLoading = null; throw e; });
+  })().catch(e => { cosLoading = null; cosLoadUi(null); throw e; });
   return cosLoading;
 }
 async function openCosmos(focusId) {
   closeViews('cosmos');
   $('cosmos').hidden = false; $('cosMenu').hidden = true; $('btnCosmos').classList.add('on');
-  if (!cosmos) $('cosHud').textContent = tl('Lade Kosmos-Daten …', 'Loading cosmos data …');
+  if (!cosmos) $('cosHud').textContent = '';
   try { await loadCosmos(); } catch (e) { console.error(e); toast(tl('Kosmos konnte nicht geladen werden.', 'Could not load the Cosmos view.')); closeCosmos(); return; }
   if ($('cosmos').hidden) return;   // inzwischen geschlossen
   cosmos.setOpts(S.cos); syncCosMenu();

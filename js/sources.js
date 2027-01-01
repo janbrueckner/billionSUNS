@@ -106,10 +106,21 @@ function missionOf(it) {
   }
   return null;
 }
-// plan: { aliases: [Namen], queries: [Suchbegriffe], con: Sternbild?, on: Set der eingeschalteten Quellen }
+// Ausgewählte Aufnahmen für Objekte, die die Volltextsuche nicht findet (Hubble-Messier-Katalog, Sirius …):
+// data/archive.json aus tools/archive_curated.py, Bilder von NASA Science mit ihrer Bildnennung
+let curatedP = null;
+const curated = () => curatedP || (curatedP = fetch('data/archive.json').then(r => r.ok ? r.json() : { items: {} }).then(j => j.items || {}).catch(() => { curatedP = null; return {}; }));
+const TEL_SRC = { Hubble: 'hubble', Chandra: 'chandra', Webb: 'webb', Spitzer: 'spitzer' };
+// plan: { aliases: [Namen], queries: [Suchbegriffe], con: Sternbild?, on: Set der eingeschalteten Quellen, key: Schlüssel in data/archive.json }
 export async function archiveImages(plan) {
   const rx = plan.aliases.map(aliasRx), seen = new Set(), titles = new Set(), out = []; let errors = 0;
-  const res = await Promise.all(plan.queries.map(q => nasaSearch(q).catch(() => { errors++; return []; })));
+  const [cur, res] = await Promise.all([plan.key ? curated() : {}, Promise.all(plan.queries.map(q => nasaSearch(q).catch(() => { errors++; return []; })))]);
+  for (const c of (plan.key && cur[plan.key]) || []) {
+    const src = TEL_SRC[c.tel] || 'nasa'; if (!plan.on.has(src) && !plan.on.has('nasa')) continue;
+    const S_ = SOURCES.find(s => s.id === src);
+    seen.add(c.link + c.thumb); titles.add((c.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ''));
+    out.push({ thumb: c.thumb, large: c.large, title: c.title, desc: '', credit: c.credit, date: '', link: c.link, nasaId: '', kw: [], tag: c.tel, src: S_ ? S_.name : c.tel, score: 5 });
+  }
   for (const list of res) for (const it of list) {
     const tk = (it.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     if (seen.has(it.nasaId || it.link) || (tk.length > 8 && titles.has(tk))) continue; seen.add(it.nasaId || it.link); titles.add(tk);
@@ -125,7 +136,7 @@ export async function archiveImages(plan) {
     out.push({ ...it, tag: illu ? tl('Illustration', 'Illustration') : m ? m[0] : 'NASA', src: m ? (src !== 'nasa' ? S_.name : m[0]) : 'NASA', score: (illu ? 0 : 2) + (inTitle ? 1 : 0) - (/^History of\b/i.test(it.title || '') ? 2 : 0) });
   }
   out.sort((a, b) => b.score - a.score);
-  return { items: out.slice(0, 18), errors: errors === plan.queries.length ? errors : 0 };
+  return { items: out.slice(0, 18), errors: errors === plan.queries.length && !out.length ? errors : 0 };
 }
 
 export async function apod(key, date) {

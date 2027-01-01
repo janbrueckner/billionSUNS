@@ -156,6 +156,7 @@
       <label class="frow"><input type="checkbox" data-so="orbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Planeten</span></label>
       <label class="frow"><input type="checkbox" data-so="moonOrbits"><span class="sw" style="background:#46d6e6"></span><span>Bahnen der Monde</span></label>
       <label class="frow"><input type="checkbox" data-so="moons"><span class="sw" style="background:#46d6e6"></span><span>Monde</span></label>
+      <label class="frow"><input type="checkbox" data-so="sats"><span class="sw" style="background:#d4f3f6"></span><span>Satelliten</span></label>
       <label class="frow"><input type="checkbox" data-so="minor"><span class="sw" style="background:#e8975a"></span><span>Zwergplaneten &amp; Kleinkörper</span></label>
       <label class="frow"><input type="checkbox" data-so="belts"><span class="sw" style="background:#c3b39c"></span><span>Asteroiden- &amp; Kuipergürtel</span></label>
       <label class="frow"><input type="checkbox" data-so="helio"><span class="sw" style="background:#46d6e6"></span><span>Heliosphäre &amp; Raumsonden</span></label>
@@ -175,6 +176,7 @@
     <button class="close" data-close="cosmos" aria-label="Schließen">✕</button>
   </div>
   <div id="cosStage"><div id="cosHost"></div><div id="cosLabels"></div>
+    <div id="cosLoad" class="loadbox" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lbHead"><b class="lbTitle"></b><span class="lbPct">0 %</span></div><div class="lbBar"><i></i></div><div class="lbStep"></div></div>
     <div id="cosChips"></div>
     <button id="cosMenuBtn" aria-label="Anzeige-Optionen">☰</button>
     <div id="cosMenu" class="pop" hidden>

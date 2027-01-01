@@ -234,28 +234,61 @@ export class CosmosView {
     this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true };
     this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
   }
-  async init(base) {
-    const lv = await fetch(base + 'data/cosmos/lv.json').then(r => r.json());
-    let lss = null;
-    try { lss = await fetch(base + 'data/cosmos/lss.json').then(r => r.ok ? r.json() : null); } catch { lss = null; }
-    let exo = null;
-    try { exo = await fetch(base + 'data/cosmos/exo.json').then(r => r.ok ? r.json() : null); } catch { exo = null; }
-    let gm = null, gt = null, gx = null, cl = null;
-    try { [gm, gt, gx, cl] = await Promise.all(['galmod', 'galtex', 'galx', 'clusters'].map(f => fetch(base + `data/cosmos/${f}.json`).then(r => r.ok ? r.json() : null).catch(() => null))); } catch { gm = null; }
+  // Datei mit Fortschritt laden (Bytes je Datei in this.got; für die Ladeanzeige)
+  async getBuf(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url);
+    const k = url.split('/').pop(), got = this.got || (this.got = {});
+    if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); got[k] = b.byteLength; this.onBytes && this.onBytes(); return b; }
+    const rd = r.body.getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got[k] = n; this.onBytes && this.onBytes(); }
+    const u = new Uint8Array(n); let o = 0; for (const x of parts) { u.set(x, o); o += x.length; } return u.buffer;
+  }
+  getJson(url) { return this.getBuf(url).then(b => JSON.parse(new TextDecoder().decode(b))); }
+  // prog(Anteil 0…1, Text): Fortschritt für die Ladeanzeige. Alle Daten laden gleichzeitig; zwischen den Bauschritten
+  // bekommt der Browser ein Bild, damit die Anzeige sich bewegt. Am Ende sind die Shader übersetzt (kein Haken beim ersten Flug).
+  async init(base, prog = () => {}) {
+    const step = async (f, txt) => { prog(f, txt); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
+    // erwartete Größen (Bytes), falls der Server keine Länge nennt; nur für die Anzeige
+    const EXP = { 'lv.json': 171100, 'lss.json': 634, 'exo.json': 691728, 'galmod.json': 6592, 'galtex.json': 2435, 'galx.json': 47496, 'clusters.json': 147008, 'struct.json': 4273, 'struct.bin': 832074, 'lss.bin': 563381 };
+    const mb = x => (x / 1048576).toLocaleString(tl('de-DE', 'en-GB'), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const keys = ks => { let g = 0, e = 0; for (const k of ks) { g += Math.min(EXP[k], (this.got || {})[k] || 0); e += EXP[k]; } return [g, e]; };
+    const J = ['lv.json', 'lss.json', 'exo.json', 'galmod.json', 'galtex.json', 'galx.json', 'clusters.json'], B = ['struct.json', 'struct.bin', 'lss.bin'];
+    let phase = 'json';
+    this.onBytes = () => {
+      if (phase === 'json') { const [g, e] = keys(J); prog(0.04 + 0.4 * g / e, tl(`Galaxien, Haufen, Exoplaneten · ${mb(g)} von ${mb(e)} MB`, `Galaxies, clusters, exoplanets · ${mb(g)} of ${mb(e)} MB`)); }
+      else if (phase === 'bin') { const [g, e] = keys(B); prog(0.62 + 0.28 * g / e, tl(`Großstrukturen und kosmisches Netz · ${mb(g)} von ${mb(e)} MB`, `Large-scale structure and cosmic web · ${mb(g)} of ${mb(e)} MB`)); }
+    };
+    await step(0.04, tl('Galaxien, Haufen, Exoplaneten', 'Galaxies, clusters, exoplanets'));
+    const opt = f => this.getJson(base + 'data/cosmos/' + f).catch(() => null);
+    const [lv, lss, exo, gm, gt, gx, cl] = await Promise.all([this.getJson(base + 'data/cosmos/lv.json'), ...J.slice(1).map(opt)]);
     this.lv = lv; this.lss = lss;
     // NGC 5195 wechselwirkt mit M51 (Gezeitenbrücke). Ihre LVDB-Entfernungen (7,59 bzw. 7,66 Mpc) unterscheiden sich nur
     // im Rahmen der Messfehler; beide daher auf die Entfernung von M51 gesetzt, Himmelslage unverändert.
     const g51 = lv.gal.find(g => g.k === 'ngc_5194'), g95 = lv.gal.find(g => g.k === 'ngc_5195');
     if (g51 && g95) { const d51 = dist3(g51.p, SUN), v = g95.p.map((x, i) => x - SUN[i]), l = Math.hypot(...v); g95.p = v.map((x, i) => SUN[i] + x / l * d51); }
+    await step(0.45, tl('Milchstraße', 'Milky Way'));
     this.buildMilkyWay();
+    await step(0.48, tl('Exoplaneten', 'Exoplanets'));
     if (exo) this.buildExo(exo);
+    await step(0.51, tl('Lokale Gruppe und Galaxienmodelle', 'Local Group and galaxy models'));
     this.buildLocal(lv);
     if (gm) this.buildModels(gm, gt, base);
     this.buildDwarfs(lv);
+    await step(0.55, tl('Galaxien und Galaxienhaufen', 'Galaxies and galaxy clusters'));
     this.buildImpostors(lv, gx, cl, lss);
+    await step(0.59, tl('Großstrukturen', 'Large-scale structure'));
+    this.pending = [];
     this.buildLarge(lss, base, cl);
     if (cl) this.buildIcm(cl);
     this.buildScale();
+    phase = 'bin'; this.onBytes();
+    await Promise.all(this.pending);
+    phase = 'done'; this.onBytes = null;
+    await step(0.92, tl('Grafik vorbereiten', 'Preparing graphics'));
+    try { const hid = []; this.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+      if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera);
+      for (const o of hid) o.visible = false; } catch (e) { console.warn(e); }
+    prog(1, tl('Fertig', 'Done'));
     this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
     for (const o of this.objs) o.lw = (o.el.querySelector('span').offsetWidth || o.name.length * 7) + 24;
     this.resize();
@@ -696,11 +729,11 @@ export class CosmosView {
     const lan = this.add({ id: 'lan', name: 'Laniakea', kind: 'scl', pos: norma.pos.slice(), r: 80000, view: 120000, parent: 'web', color: COL.scl, labR: 200000, prio: 94, wiki: 'Laniakea', up: 'sg' });
     lan.ring = fatLine(circlePts(lan.pos, 80000, SG_N.toArray(), 200), LINE, 1.3, 0.5, true); lan.ring.material.dashSize = 5000; lan.ring.material.gapSize = 3500; this.rings.add(lan.ring);
     // Modelle der Großstrukturen (tools/cosmos_basins.py) ersetzen die Näherungskreise, sobald geladen
-    this.loadStruct(base);
+    this.pending.push(this.loadStruct(base));
     // 2MRS: Galaxien im Rotverschiebungsraum
     const R = lss ? lss.depth || 300000 : 300000;
     this.add({ id: 'web', name: tl('Kosmisches Netz', 'Cosmic web'), kind: 'web', pos: SUN.slice(), r: R, view: R * 1.05, parent: 'univ', color: COL.web, labR: 1e6, prio: 92, up: 'sg', n: lss ? lss.n : 0 });
-    if (lss && lss.bin) this.loadLss(base + 'data/cosmos/' + lss.bin, lss);
+    if (lss && lss.bin) this.pending.push(this.loadLss(base + 'data/cosmos/' + lss.bin, lss));
     // Hintergrundstrahlung (Planck PR3), mitbewegte Entfernung der letzten Streuung ≈ 13,9 Gpc
     const RC = 1.39e7;
     this.add({ id: 'univ', name: tl('Beobachtbares Universum', 'Observable universe'), kind: 'univ', pos: SUN.slice(), r: RC, view: RC * 1.25, parent: null, color: COL.univ, labR: 1e9, prio: 91, wiki: 'Beobachtbares Universum', up: 'sg' });
@@ -719,8 +752,7 @@ export class CosmosView {
   async loadStruct(base) {
     let meta, buf;
     try {
-      meta = await fetch(base + 'data/cosmos/struct.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-      buf = await fetch(base + 'data/cosmos/struct.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      [meta, buf] = await Promise.all([this.getJson(base + 'data/cosmos/struct.json'), this.getBuf(base + 'data/cosmos/struct.bin')]);
     } catch (e) { console.warn('Großstrukturen nicht geladen', e); return; }
     const u = meta.unit, V = new Int16Array(buf, meta.off[0], meta.nv * 3), I = new Uint16Array(buf, meta.off[1], meta.ni);
     const g = this.struct = new THREE.Group(); g.position.set(...SUN); this.scene.add(g);
@@ -803,7 +835,7 @@ export class CosmosView {
   }
   async loadLss(url, meta) {
     try {
-      const buf = await fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      const buf = await this.getBuf(url);
       const n = meta.n, q = new Int16Array(buf, 0, n * 3), k = new Uint8Array(buf, n * 6, n), s = meta.unit;
       const XS = meta.ext || 0, ex = XS >= 6 && buf.byteLength >= n * (7 + XS) ? new Uint8Array(buf, n * 7, n * XS) : null, arad = new Float32Array(n);
       const pos = new Float32Array(n * 3), size = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color();
