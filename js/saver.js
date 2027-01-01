@@ -424,11 +424,13 @@ export class Saver {
     if (dt > 250) return;   // Hänger (z. B. Tab im Hintergrund) nicht mitzählen
     this.glAcc += dt; this.glN++;
     const t = performance.now(); if (t < this.glT || this.glN < 30) return;
-    const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 1500;
+    const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 2000;
+    // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: schnell herunter, nur selten und
+    // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt
     const min = Math.min(g.base, Math.max(0.6, g.base * 0.5));
     let k = g.k;
-    if (avg > 21 && g.base * k > min + 1e-3) k = Math.max(min / g.base, k * 0.82);
-    else if (avg < 17.5 && k < 1) k = Math.min(1, k * 1.08);
+    if (avg > 21 && g.base * k > min + 1e-3) { k = Math.max(min / g.base, k * 0.8); g.upT = t + 20000; }
+    else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }
     if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); }
   }
   frame() {
