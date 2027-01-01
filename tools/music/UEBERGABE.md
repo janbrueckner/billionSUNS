@@ -269,7 +269,7 @@ python3 misch6.py <ordner> synth3.wav erde_6.mp3        # bzw. misch_drift.py <o
 
 ## Stand der App
 
-Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben. Seit v1.34.0 auch die fünf neu komponierten Stücke (Fassung 1). Jan wollte sie gleich in der App haben und hört sie später durch, Änderungswünsche können also noch kommen. Seit v1.36.0 sind auch Lichtminuten, Langsamer Orbit, Kleine Welt, Sternwarte und Leuchtfeuer neu komponiert, dazu das rein elektronische „Pulsar“. Alte Stücke gibt es in der App nicht mehr. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
+Die App (js/music.js, PIECES) enthält seit v1.32.0 „Drift“ (Fassung 2) und seit v1.33.0 „Erde“ (Fassung 7), beide von Jan freigegeben. Seit v1.34.0 auch die fünf neu komponierten Stücke (Fassung 1). Jan wollte sie gleich in der App haben und hört sie später durch, Änderungswünsche können also noch kommen. Seit v1.36.0 sind auch Lichtminuten, Langsamer Orbit, Kleine Welt, Sternwarte und Leuchtfeuer neu komponiert, dazu das rein elektronische „Pulsar“. Seit v1.62.0 sind neun Stücke als Fassung 2 in der App (Leuchtfeuer, Lichtminuten, Sternwarte, Ferne Station, Langsamer Orbit, Erdlicht, Weißer Zwerg, Europa, Heliopause), von Jan freigegeben. Alte Stücke gibt es in der App nicht mehr. Neue Fassungen kommen erst hinein, wenn Jan sie freigibt. Dann:
 - MP3 nach `music/<id>.mp3`
 - Dauer in PIECES eintragen
 - neue Stücke in PIECES ergänzen
