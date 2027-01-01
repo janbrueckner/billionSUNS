@@ -93,6 +93,14 @@ Pauken gibt es in Discover nicht.
 - Liegenbleibende Töne in Flächen verschmelzen, sonst schneidet das Ende des alten Tons den neuen ab.
 - Quellenangabe steht in App und README: „Lea Bertucci – Acoustic Shadows“ (SA Recordings, Spitfire Audio).
 
+**„Resonanz“** (`resonanz.py`, 1.1.2027, 7:37, Hörprobe `resonanz_1.mp3`, NICHT in der App, Rückmeldung steht aus):
+
+- Jans Auftrag: ruhiges Klavierstück mit starken Momenten und den neuen Klängen, Orientierung an Philip Glass. Übernommen ist nur die Arbeitsweise (kleine Muster, langsame Verschiebung), Akkorde und Melodie sind eigen.
+- b-Moll → Des-Dur, 3/4, Hände 3 : 2, 4 : 3 und Fünfergruppen. Höhepunkte 2:20 und 5:31. Zeiten in Sekunden, das Tempo steckt in `TAKTE`.
+- **Filzklavier-Anschlag:** Lautstärke hängt nur bis etwa 45 stark am Anschlag (15 → −45 dB, 30 → −37 dB, 45 → −28 dB), darüber kaum noch (125 → −23 dB). Klangfarbe ändert sich kaum: Steigerungen aus Dichte, Oktaven und Filter bauen.
+- **Northern Sky nicht neben Klavier:** Der lauteste Teil liegt je nach Taste bis 77 Cent daneben (Tasten 42–46, 54–66, 80–81), dazu viel Halbton-Schwebung. Dark Dream ist sauber (36–76).
+- Ein notierter Melodietakt hat hier sechs Schläge = zwei Takte = ein Akkord.
+
 ## Lizenzen (geprüft)
 
 - **Spitfire (EULA):** Nutzung nur in eigenen Kompositionen. Keine Proben einzeln weitergeben, keine Einzelspuren veröffentlichen, keine Klangbibliothek daraus machen.
