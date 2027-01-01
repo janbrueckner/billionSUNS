@@ -467,7 +467,7 @@ export class CosmosView {
         }
       }
     }
-    // Vergleichsringe: Planetenbahnen (große Halbachsen, IAU/JPL), um die Sonne in der Ekliptik, um andere Sterne zum Vergleich
+    // Planetenbahnen der Sonne (große Halbachsen, JPL) in der Ekliptik; nur um die Sonne, andere Sterne haben diese Planeten nicht
     this.orbitG = new THREE.Group(); this.orbitG.visible = false; this.scene.add(this.orbitG); this.orbits = [];
     for (const [de, en, a] of [['Merkur', 'Mercury', 0.387], ['Venus', 'Venus', 0.723], ['Erde', 'Earth', 1], ['Mars', 'Mars', 1.524], ['Jupiter', 'Jupiter', 5.203], ['Saturn', 'Saturn', 9.537], ['Uranus', 'Uranus', 19.19], ['Neptun', 'Neptune', 30.07]]) {
       const r = a / AU_KPC, l = fatLine(circlePts([0, 0, 0], r, [0, 0, 1], 200), 0xffb547, 0.9, 0.38); this.orbitG.add(l);
@@ -1159,11 +1159,10 @@ export class CosmosView {
         const op = st === this.sunStar ? sunOp : starA, M = st.m.mesh; M.visible = op > 0.01; if (!M.visible) continue;
         st.m.uni.uOp.value = op; st.m.update(cam, tS, pxA, mk);
       }
-      const fs = fo0 && (fo0.kind === 'sun' ? this.sunStar : fo0.kind === 'star' ? this.stars.find(x => x.o === fo0) : null), P = fs && fs.m.mesh.visible ? fs.pos : null;
+      const fs = fo0 && fo0.kind === 'sun' ? this.sunStar : null, P = fs && fs.m.mesh.visible ? fs.pos : null;
       const dS = P ? Math.hypot(cam.position.x - P[0], cam.position.y - P[1], cam.position.z - P[2]) : 1, ringsOn = !!P && this.opts.scale && fs.R / dS * kPx > 2;
-      // um die Sonne die echten Bahnen (Ekliptik), um andere Sterne zum Betrachter gedreht: Größenvergleich als Kreise
-      const isSun = fs === this.sunStar; this.orbitG.visible = ringsOn; if (P) { this.orbitG.position.set(...P); this.orbitG.quaternion.copy(isSun ? this.eclQ : cam.quaternion); }
-      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), n = isSun ? this.eclN : new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2);
+      this.orbitG.visible = ringsOn; if (P) { this.orbitG.position.set(...P); this.orbitG.quaternion.copy(this.eclQ); }
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), n = this.eclN;
       right.addScaledVector(n, -right.dot(n)); if (right.lengthSq() < 1e-8) right.set(1, 0, 0); right.normalize();
       const used = [];
       for (let k = this.orbits.length - 1; k >= 0; k--) {   // von außen nach innen; Namen, die sich überdecken würden, entfallen (die Erde zuerst)
@@ -1190,9 +1189,11 @@ export class CosmosView {
     const placed = []; let nGc = 0, nExo = 0;
     const fo = this.byId.get(this.focusId), seq = fo ? [fo, ...this.order.filter(x => x !== fo)] : this.order;   // Fokus zuerst
     const exoFoc = !!fo && (((fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible)) || ((fo.kind === 'star' || fo.kind === 'sun') && dist < 0.05));
+    // Sternscheibe im Fokus verdeckt, was dahinter liegt: keine Namen auf der Scheibe
+    const disc = fo && (fo.kind === 'star' || fo.kind === 'sun') && fo.scr.pr > 6 ? fo.scr : null;
     for (const o of seq) {
       const s = o.scr, foc = o === fo;
-      let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42));
+      let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42)) && !(disc && !foc && s.depth > disc.depth && Math.hypot(s.x - disc.x, s.y - disc.y) < disc.pr * 1.05);
       if (show && !foc) {
         if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
         else if (o.kind === 'gc') show = this.gcs.visible && nGc < 14;

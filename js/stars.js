@@ -138,7 +138,7 @@ const VERT = `uniform float uR, uExt, uPx, uMkS; uniform vec2 uMk; varying vec3 
 const FRAG = `precision highp float;
   varying vec3 vP, vC; varying vec2 vQ; varying float vM, vA, vB, vDp;
   uniform vec3 uMkCol;
-  uniform float uR, uQ, uLd, uFine, uGiant, uConv, uEnv, uCorona, uWind, uSpots, uFlare, uGd, uTime, uOp, uPx, uSeed, uGlow;
+  uniform float uExt, uR, uQ, uLd, uFine, uGiant, uConv, uEnv, uCorona, uWind, uSpots, uFlare, uGd, uTime, uOp, uPx, uSeed, uGlow;
   uniform vec3 uCol, uHot, uCold, uColP, uAxis; uniform mat3 uCamRot;
   vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -208,6 +208,7 @@ const FRAG = `precision highp float;
       float w = exp(-x / (0.55 * uEnv)) * (0.55 + 0.9 * e * e2);
       vec3 ec = mix(vec3(0.9, 0.32, 0.12), vec3(1.0, 0.6, 0.3), e2);
       halo += ec * w * uEnv * 0.35; }
+    halo *= 1.0 - smoothstep(0.5 * uExt, 0.92 * uExt, q);                  // Schein endet sicher vor dem Rand der Bildtafel (kein Rechteck)
     col += (1.0 - exp(-halo * 2.0)) * (1.0 - alpha);
     col = col * vB + uMkCol * mk * (1.0 - vB); alpha *= vB;
     gl_FragColor = vec4(col * uOp, alpha * uOp);
