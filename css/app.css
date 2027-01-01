@@ -221,6 +221,12 @@ body:has(#scopeStatus:not([hidden])) #hud{top:calc(var(--safe-t) + 96px)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none;border-color:var(--accent)}}
 
+/* Nachführung: neonroter Knopf */
+#zoomBtns #btnHold{color:#ff2b45;border-color:rgba(255,43,69,.75);background:rgba(40,4,10,.7);box-shadow:0 0 8px rgba(255,43,69,.45),inset 0 0 6px rgba(255,43,69,.25)}
+#zoomBtns #btnHold svg{fill:currentColor;filter:drop-shadow(0 0 3px #ff2b45)}
+#zoomBtns #btnHold.on{color:#fff;background:#ff1f3d;border-color:#ff6b7d;box-shadow:0 0 14px #ff1f3d,0 0 28px rgba(255,31,61,.6);animation:holdGlow 2.4s ease-in-out infinite}
+@keyframes holdGlow{50%{box-shadow:0 0 8px #ff1f3d,0 0 16px rgba(255,31,61,.4)}}
+@media (prefers-reduced-motion:reduce){#zoomBtns #btnHold.on{animation:none}}
 /* Fixiert */
 #freezeChip{max-width:calc(100% - 124px);position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 14px);z-index:7;
   background:rgba(40,26,4,.85);border-color:var(--accent2);color:var(--accent2);font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;min-height:34px}

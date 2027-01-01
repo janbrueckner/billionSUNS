@@ -2,6 +2,11 @@
 // kind: 'search'  -> Bildersuche zu einem Objekt (NASA-Bildarchiv)
 //       'survey'  -> Himmelsdurchmusterung (HiPS beim CDS Straßburg), Ausschnitt über hips2fits
 //       'feed'    -> eigene Rubrik unter „Entdecken"
+// com (Durchmusterungen): kommerzielle Nutzung laut Lizenz der Quelle erlaubt (true), ausgeschlossen (false), ungeklärt (null).
+//   Stand 01.01.2027: DSS CC BY-NC-SA (archive.stsci.edu/dss/copyright.html), Mellinger „All rights reserved“;
+//   SDSS „any purpose“ mit Bildnennung; Legacy Surveys CC BY 4.0; ESA/Hubble, ESA/Webb CC BY 4.0; Gaia „open and free to use“ mit Nennung ESA/Gaia/DPAC;
+//   ESO-Archivdaten (VISTA, VST) CC BY 4.0 laut Metadaten der HiPS; SPHEREx „Courtesy NASA/JPL-Caltech“ nach JPL Image Use Policy („any purpose“).
+// Die HiPS-Kacheln selbst (Aufbereitung CDS) stehen unter ODbL 1.0 (Nennung CDS/Universität Straßburg).
 import { tl } from './i18n.js';
 const G_NASA = tl('NASA-Bildarchiv', 'NASA image library'), G_HR = tl('Hochauflösend (nur einzelne Himmelsregionen)', 'High resolution (selected sky regions only)'),
   G_SV = tl('Himmelsdurchmusterungen (Universitäten & Observatorien)', 'Sky surveys (universities & observatories)'), G_FD = tl('Rubriken unter „Entdecken"', 'Sections under “Explore”');
@@ -17,28 +22,40 @@ export const SOURCES = [
   { id: 'spitzer', tag: 'Spitzer', kind: 'search', group: G_NASA, name: tl('Spitzer-Weltraumteleskop', 'Spitzer Space Telescope'), suffix: 'Spitzer',
     org: 'NASA / JPL-Caltech', desc: tl('Infrarotaufnahmen, Datenzentrum am California Institute of Technology.', 'Infrared images, data center at the California Institute of Technology.'), url: 'https://www.spitzer.caltech.edu', on: false },
 
-  { id: 'jwst', kind: 'survey', group: G_HR, name: tl('James Webb (JWST) – Pressebilder', 'James Webb (JWST) – press images'), hips: 'CDS/P/JWST/EPO',
+  { id: 'jwst', kind: 'survey', com: true, group: G_HR, name: tl('James Webb (JWST) – Pressebilder', 'James Webb (JWST) – press images'), hips: 'CDS/P/JWST/EPO',
     pref: 1, res: 0.06, maxFov: 0.25, org: tl('NASA / ESA / CSA, als HiPS beim CDS Straßburg', 'NASA / ESA / CSA, as HiPS at CDS Strasbourg'), desc: tl('Veröffentlichte Webb-Aufnahmen, lagerichtig in den Himmel eingepasst. Erscheint beim tiefen Zoom automatisch, wo vorhanden.', 'Published Webb images, fitted into the sky in the correct position. Appears automatically when zooming in deeply, where available.'), url: 'https://science.nasa.gov/mission/webb/', on: true },
-  { id: 'hstepo', kind: 'survey', group: G_HR, name: tl('Hubble (HST) – Pressebilder', 'Hubble (HST) – press images'), hips: 'CDS/P/HST/EPO',
+  { id: 'hstepo', kind: 'survey', com: true, group: G_HR, name: tl('Hubble (HST) – Pressebilder', 'Hubble (HST) – press images'), hips: 'CDS/P/HST/EPO',
     pref: 2, res: 0.08, maxFov: 0.4, org: tl('NASA / ESA, als HiPS beim CDS Straßburg', 'NASA / ESA, as HiPS at CDS Strasbourg'), desc: tl('Veröffentlichte Hubble-Aufnahmen, lagerichtig eingepasst.', 'Published Hubble images, fitted in the correct position.'), url: 'https://science.nasa.gov/mission/hubble/', on: true },
-  { id: 'legacy', kind: 'survey', group: G_HR, name: 'DESI Legacy Surveys DR10', hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color',
-    pref: 4, res: 0.26, maxFov: 2, org: tl('Lawrence Berkeley National Laboratory / NOIRLab, Universität Arizona u. a.', 'Lawrence Berkeley National Laboratory / NOIRLab, University of Arizona and others'), desc: tl('Sehr tiefe Aufnahmen großer Teile des Himmels.', 'Very deep images of large parts of the sky.'), url: 'https://www.legacysurvey.org', on: true },
-  { id: 'dss2', kind: 'survey', allSky: true, pref: 7, res: 1.0, maxFov: 25, group: G_SV, name: tl('DSS2 Farbe', 'DSS2 color'), hips: 'CDS/P/DSS2/color',
+  { id: 'legacy', kind: 'survey', com: true, group: G_HR, name: 'DESI Legacy Surveys DR10', hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color',
+    pref: 4, res: 0.26, maxFov: 2, org: 'Legacy Surveys / D. Lang (Perimeter Institute)', desc: tl('Sehr tiefe Aufnahmen großer Teile des Himmels.', 'Very deep images of large parts of the sky.'), url: 'https://www.legacysurvey.org', on: true },
+  { id: 'dss2', kind: 'survey', com: false, allSky: true, pref: 7, res: 1.0, maxFov: 25, group: G_SV, name: tl('DSS2 Farbe', 'DSS2 color'), hips: 'CDS/P/DSS2/color',
     org: tl('STScI, Palomar-Observatorium (Caltech), UK-Schmidt', 'STScI, Palomar Observatory (Caltech), UK Schmidt'), desc: tl('Digitized Sky Survey – fotografische Durchmusterung des ganzen Himmels.', 'Digitized Sky Survey – photographic survey of the whole sky.'), url: 'https://archive.stsci.edu/cgi-bin/dss_form', on: true },
-  { id: 'sdss', kind: 'survey', pref: 6, res: 0.4, maxFov: 3, group: G_SV, name: 'SDSS DR9', hips: 'CDS/P/SDSS9/color',
+  { id: 'sdss', kind: 'survey', com: true, pref: 6, res: 0.4, maxFov: 3, group: G_SV, name: 'SDSS DR9', hips: 'CDS/P/SDSS9/color',
     org: tl('Sloan Digital Sky Survey – Konsortium u. a. der Universitäten Chicago, Princeton, Johns Hopkins', 'Sloan Digital Sky Survey – consortium including the universities of Chicago, Princeton, Johns Hopkins'), desc: tl('Sehr tiefe Farbaufnahmen, nur nördlicher und äquatornaher Himmel.', 'Very deep color images, northern and equatorial sky only.'), url: 'https://www.sdss.org', on: true },
-  { id: 'panstarrs', kind: 'survey', allSky: true, dec: -29, pref: 3.5, res: 0.25, maxFov: 4, group: G_SV, name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
+  { id: 'panstarrs', kind: 'survey', com: null, allSky: true, dec: -29, pref: 3.5, res: 0.25, maxFov: 4, group: G_SV, name: 'Pan-STARRS DR1', hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g',
     org: 'Institute for Astronomy, University of Hawaii', desc: tl('Durchmusterung vom Haleakalā, Himmel nördlich von −30° Deklination.', 'Survey from Haleakalā, sky north of −30° declination.'), url: 'https://panstarrs.stsci.edu', on: true },
-  { id: '2mass', kind: 'survey', allSky: true, pref: 8, res: 1.0, maxFov: 25, group: G_SV, name: tl('2MASS Infrarot', '2MASS infrared'), hips: 'CDS/P/2MASS/color',
+  { id: '2mass', kind: 'survey', com: null, allSky: true, pref: 8, res: 1.0, maxFov: 25, group: G_SV, name: tl('2MASS Infrarot', '2MASS infrared'), hips: 'CDS/P/2MASS/color',
     org: 'University of Massachusetts / IPAC (Caltech)', desc: tl('Two Micron All Sky Survey – Nahinfrarot, durchdringt Staub.', 'Two Micron All Sky Survey – near infrared, penetrates dust.'), url: 'https://irsa.ipac.caltech.edu/Missions/2mass.html', on: false },
-  { id: 'wise', kind: 'survey', allSky: true, pref: 9, res: 1.4, maxFov: 25, group: G_SV, name: tl('AllWISE Infrarot', 'AllWISE infrared'), hips: 'CDS/P/allWISE/color',
+  { id: 'wise', kind: 'survey', com: null, allSky: true, pref: 9, res: 1.4, maxFov: 25, group: G_SV, name: tl('AllWISE Infrarot', 'AllWISE infrared'), hips: 'CDS/P/allWISE/color',
     org: 'NASA / University of California, Los Angeles', desc: tl('Mittleres Infrarot des ganzen Himmels.', 'Mid-infrared of the whole sky.'), url: 'https://wise2.ipac.caltech.edu/docs/release/allwise/', on: false },
-  { id: 'mellinger', kind: 'survey', allSky: true, pref: 0, minF: 6, res: 36, maxFov: 200, group: G_SV, name: tl('Mellinger Milchstraßen-Panorama', 'Mellinger Milky Way panorama'), hips: 'CDS/P/Mellinger/color',
+  { id: 'mellinger', kind: 'survey', com: false, allSky: true, pref: 0, minF: 6, res: 36, maxFov: 200, group: G_SV, name: tl('Mellinger Milchstraßen-Panorama', 'Mellinger Milky Way panorama'), hips: 'CDS/P/Mellinger/color',
     org: 'Axel Mellinger, Central Michigan University', desc: tl('Farbmosaik des ganzen Himmels, ideal für große Bildfelder.', 'Color mosaic of the whole sky, ideal for wide fields of view.'), url: 'https://galaxy.phy.cmich.edu/~axel/mwpan2/', on: true },
-  { id: 'halpha', kind: 'survey', allSky: true, pref: 10, res: 60, maxFov: 200, group: G_SV, name: 'H-alpha (Finkbeiner)', hips: 'CDS/P/Finkbeiner',
+  { id: 'halpha', kind: 'survey', com: null, allSky: true, pref: 10, res: 60, maxFov: 200, group: G_SV, name: 'H-alpha (Finkbeiner)', hips: 'CDS/P/Finkbeiner',
     org: 'Douglas Finkbeiner, Princeton/Harvard University', desc: tl('Leuchtendes Wasserstoffgas der Milchstraße.', 'Glowing hydrogen gas of the Milky Way.'), url: 'https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/', on: false },
-  { id: 'fermi', kind: 'survey', allSky: true, pref: 11, res: 400, maxFov: 200, group: G_SV, name: tl('Fermi Gammastrahlung', 'Fermi gamma rays'), hips: 'CDS/P/Fermi/color',
+  { id: 'fermi', kind: 'survey', com: true, allSky: true, pref: 11, res: 400, maxFov: 200, group: G_SV, name: tl('Fermi Gammastrahlung', 'Fermi gamma rays'), hips: 'CDS/P/Fermi/color',
     org: tl('NASA / Fermi-LAT-Kollaboration', 'NASA / Fermi LAT Collaboration'), desc: tl('Der Himmel im Gammalicht.', 'The sky in gamma rays.'), url: 'https://fermi.gsfc.nasa.gov', on: false },
+  { id: 'orion', kind: 'survey', com: true, pref: 3.8, res: 0.8, maxFov: 2, group: G_HR, name: tl('VISTA Orion (VISION)', 'VISTA Orion (VISION)'), hips: 'CDS/P/VistaOrion/color',
+    org: tl('ESO / Universität Wien (VISION), CC BY 4.0', 'ESO / University of Vienna (VISION), CC BY 4.0'), desc: tl('Nahinfrarot-Aufnahme der Orion-A-Wolke mit dem 4-m-Teleskop VISTA der ESO in Chile.', 'Near-infrared image of the Orion A cloud with ESO’s 4 m VISTA telescope in Chile.'), url: 'https://www.eso.org/sci/observing/phase3/data_releases.html', on: true },
+  { id: 'kids', kind: 'survey', com: true, pref: 4.5, res: 0.2, maxFov: 2, group: G_HR, name: 'KiDS DR5', hips: 'CDS/P/KiDS/DR5/color-gri',
+    org: tl('ESO / Kilo-Degree Survey (VST, Chile), CC BY 4.0', 'ESO / Kilo-Degree Survey (VST, Chile), CC BY 4.0'), desc: tl('Sehr scharfe Farbaufnahmen von rund 1350 Quadratgrad mit dem VLT Survey Telescope der ESO.', 'Very sharp color images of about 1350 square degrees with ESO’s VLT Survey Telescope.'), url: 'https://kids.strw.leidenuniv.nl/', on: true },
+  { id: 'vvv', kind: 'survey', com: true, pref: 5, res: 0.2, maxFov: 3, group: G_HR, name: tl('VISTA VVV – Milchstraßenzentrum', 'VISTA VVV – Milky Way center'), hips: 'CDS/P/VISTA/VVV/DR4/ColorJYZ',
+    org: tl('ESO / VISTA Variables in the Vía Láctea, CC BY 4.0', 'ESO / VISTA Variables in the Vía Láctea, CC BY 4.0'), desc: tl('Nahinfrarot-Durchmusterung von Bulge und südlicher Milchstraßenscheibe, durchdringt den Staub.', 'Near-infrared survey of the bulge and southern Milky Way disk, penetrating the dust.'), url: 'https://vvvsurvey.org/', on: true },
+  { id: 'vhs', kind: 'survey', com: true, pref: 7.5, res: 0.2, maxFov: 3, group: G_SV, name: tl('VISTA Hemisphere Survey (Infrarot)', 'VISTA Hemisphere Survey (infrared)'), hips: 'VOXASTRO/P/VHS/JKs/color',
+    org: tl('ESO / VISTA (Chile), CC BY 4.0', 'ESO / VISTA (Chile), CC BY 4.0'), desc: tl('Nahinfrarot-Aufnahmen fast des ganzen Südhimmels (J und Ks), sehr scharf.', 'Near-infrared images of almost the whole southern sky (J and Ks), very sharp.'), url: 'https://www.eso.org/sci/observing/phase3/data_releases.html', on: true },
+  { id: 'spherex', kind: 'survey', com: true, allSky: true, pref: 8.5, res: 3.2, maxFov: 6, group: G_SV, name: tl('SPHEREx Infrarot (NASA)', 'SPHEREx infrared (NASA)'), hips: 'CDS/P/SPHEREx/QR2/color',
+    org: 'NASA/JPL-Caltech', desc: tl('Infrarot-Durchmusterung des ganzen Himmels durch das NASA-Weltraumteleskop SPHEREx (seit 2025).', 'Infrared survey of the whole sky by NASA’s SPHEREx space telescope (since 2025).'), url: 'https://spherex.caltech.edu/', on: true },
+  { id: 'gaia', kind: 'survey', com: true, allSky: true, pref: 12, res: 3.2, maxFov: 200, group: G_SV, name: tl('Gaia-Sternkarte (ESA)', 'Gaia star map (ESA)'), hips: 'CDS/P/DM/flux-color-Rp-G-Bp/I/355/gaiadr3',
+    org: 'ESA/Gaia/DPAC', desc: tl('Aus den Helligkeiten und Farben von 1,8 Milliarden Sternen des Gaia-Katalogs (DR3) berechnete Karte des ganzen Himmels, erstellt vom CDS Straßburg. Nebel und Galaxien fehlen, die Milchstraße mit ihren Staubbändern tritt deutlich hervor.', 'Whole-sky map computed by CDS Strasbourg from the brightness and colors of 1.8 billion stars in the Gaia catalog (DR3). Nebulae and galaxies are missing; the Milky Way with its dust lanes stands out clearly.'), url: 'https://www.cosmos.esa.int/web/gaia/dr3', on: true },
 
   { id: 'apod', kind: 'feed', group: G_FD, name: 'Astronomy Picture of the Day', tab: 'apod',
     org: 'NASA / Michigan Technological University', desc: tl('Täglich ein Astrobild mit Erklärung (englisch).', 'An astronomy picture every day, with explanation.'), url: 'https://apod.nasa.gov', on: true },
@@ -50,6 +67,8 @@ export const SOURCES = [
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export { esc };
+// Nur Bildquellen, deren Lizenz kommerzielle Nutzung erlaubt (Schalter in den Einstellungen)
+export const comOk = s => s.kind !== 'survey' || s.com === true;
 
 export function hips2fits(hips, ra, dec, fovDeg, size = 400, format = 'jpg') {
   const u = new URL('https://alasky.cds.unistra.fr/hips-image-services/hips2fits');

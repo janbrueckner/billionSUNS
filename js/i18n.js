@@ -27,7 +27,7 @@ const HTML_EN = {
   'Zeitreise': 'Time travel', 'Jetzt': 'Now',
   'billionSUNS als Programm installieren': 'Install billionSUNS as an app', 'Installieren': 'Install',
   'Fixiert · wischen & zoomen · tippen löst': 'Locked · swipe & zoom · tap to release',
-  'Filter': 'Filter', 'Hineinzoomen': 'Zoom in', 'Herauszoomen': 'Zoom out',
+  'Filter': 'Filter', 'Hineinzoomen': 'Zoom in', 'Herauszoomen': 'Zoom out', 'Nachführung: Bild am Himmel festhalten': 'Tracking: hold the image fixed on the sky',
   'Bedienelemente aus-/einblenden': 'Hide/show controls', 'Bedienelemente aus- oder einblenden': 'Hide or show controls',
   'Details': 'Details',
   '−1 T': '−1 d', '+1 T': '+1 d', 'Zeit verschieben': 'Shift time',

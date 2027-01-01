@@ -5,7 +5,7 @@ import { SkyView, DSO_DE } from './sky.js';
 import { frameable, SRC_WIKI, nasaDetail, translateDe, zoomable } from './links.js';
 import { describe, wikiLink, moonWiki, wikiUrl, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
-import { SOURCES, esc, hips2fits, nasaSearch, apod, epic, archiveImages } from './sources.js';
+import { SOURCES, esc, hips2fits, nasaSearch, apod, epic, archiveImages, comOk } from './sources.js';
 import { minorPositions } from './minor.js';
 import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.44.0';
+export const APP_VERSION = '1.45.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -141,6 +141,7 @@ function recompute() {
   const phase = sun.alt > 0 ? tl('Tag', 'Day') : sun.alt > -6 ? tl('Bürgerliche Dämmerung', 'Civil twilight') : sun.alt > -12 ? tl('Nautische Dämmerung', 'Nautical twilight') : sun.alt > -18 ? tl('Astronomische Dämmerung', 'Astronomical twilight') : tl('Astronomische Nacht', 'Astronomical night');
   $('sunInfo').textContent = `${phase} · ${tl('Mond', 'Moon')}: ${moon.name} (${Math.round(moon.fraction * 100)} %)`;
   $('timeLabel').textContent = live ? tl('Jetzt', 'Now') : fmtDate(tm);
+  applyHold();
   if (scene && !$('scene3d').hidden) scene.setSky(frame, catalog, bodies.filter(b => S.filter[b.cat] !== false));
   dirty = true;
 }
@@ -169,7 +170,7 @@ function bindSky() {
   fixIosGap();
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, basis: sky.basis, moved: false };
+    if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, az: sky.view.az, alt: sky.view.alt, basis: sky.basis, hold, moved: false };
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), fov: sky.view.fov }; drag = null; }
   });
   cv.addEventListener('pointermove', e => {
@@ -179,7 +180,11 @@ function bindSky() {
     } else if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.hypot(dx, dy) > 6) drag.moved = true;
-      if (drag.moved && !arOn) {
+      if (drag.moved && hold && drag.hold) {
+        // Nachgeführtes Bild verschieben: Drehung in Himmelskoordinaten, damit die Nachführung weiterläuft
+        const k = sky.view.fov / Math.min(sky.W, sky.H) * Math.PI / 180;
+        hold = panBasis(drag.hold, dx * k, dy * k); applyHold();
+      } else if (drag.moved && !arOn) {
         const k = sky.view.fov / Math.min(sky.W, sky.H);
         sky.view.az = ((drag.az - dx * k) % 360 + 360) % 360;
         sky.view.alt = Math.max(-89, Math.min(89, drag.alt + dy * k));
@@ -204,7 +209,8 @@ function bindSky() {
   window.addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea')) return;
     const k = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
-    if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
+    if (k && hold) { const a = sky.view.fov / 60 * Math.PI / 180; hold = panBasis(hold, -k[0] * a, k[1] * a); applyHold(); }
+    else if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
     if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); if (!$('solar').hidden) return closeSolar(); if (!$('cosmos').hidden) return closeCosmos(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
@@ -230,9 +236,35 @@ function panBasis({ f, r, u }, a, b) {
   return { f: f2, r: r1, u: u2 };
 }
 // ---------- Fixieren per Antippen (AR) ----------
+// ---------- Nachführung: Bild am Himmel festhalten ----------
+// Die Karte steht sonst fest in Himmelsrichtung (Azimut/Höhe); durch die Erddrehung wandert der Himmel
+// beim starken Zoom sichtbar durchs Bild (bis 15″ je Sekunde). Mit Nachführung bleiben Blickrichtung und
+// Bildlage in Himmelskoordinaten (J2000) fest – wie bei einer nachgeführten Montierung.
+let hold = null;
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function applyHold() {
+  if (!hold || !frame || saverSky) return;
+  const f = frame.eqjToEnu(hold.f), u = frame.eqjToEnu(hold.u);
+  sky.basis = { f, r: cross(f, u), u }; dirty = true;
+}
+function setHold(on) {
+  if (on) {
+    const b = sky.getBasis(); hold = { f: frame.enuToEqj(b.f), r: frame.enuToEqj(b.r), u: frame.enuToEqj(b.u) };
+    if (arOn && !frozen) setFrozen(true);
+    applyHold();
+    toast(tl('Nachführung an: Das Bild folgt dem Himmel und steht still.', 'Tracking on: the image follows the sky and stays still.'), 2600);
+  } else if (hold) {
+    hold = null;
+    if (!arOn) { const c = sky.centerDir(); sky.basis = null; sky.view.az = c.az; sky.view.alt = Math.max(-89, Math.min(89, c.alt)); }
+    dirty = true;
+  }
+  const btn = $('btnHold'); btn.classList.toggle('on', !!hold); btn.setAttribute('aria-pressed', hold ? 'true' : 'false');
+  updateStatus();
+}
 let frozen = false;
 function setFrozen(on) {
   frozen = on; if (orient) orient.frozen = on;
+  if (!on && hold) setHold(false);
   document.body.classList.toggle('frozen', on);
   if (!on && orient && orient.basis) sky.basis = orient.basis;
   dirty = true; updateStatus();
@@ -244,7 +276,7 @@ function updateStatus() {
   if (!sky) return;
   const el = $('scopeStatus'), fov = sky.view.fov;
   const inScope = S.autoScope && fov <= 25 && !$('sky').hidden;
-  if (!arOn && !inScope) { el.hidden = true; return; }
+  if (!arOn && !inScope) { el.hidden = true; $('btnHold').hidden = !hold; $('freezeChip').hidden = !frozen && !hold; return; }
   let line1 = '';
   if (inScope) {
     const L = scopeState.layer;
@@ -255,7 +287,10 @@ function updateStatus() {
   const line2 = `${tl('Vergrößerung', 'Magnification')} <b>${fmtMag(fov)}</b> · ${tl('Feld', 'Field')} ${fmtFov(fov)}`;
   el.innerHTML = (line1 ? `<div class="l1">${line1}</div>` : '') + `<div>${line2}</div>`;
   el.hidden = false;
-  $('freezeChip').hidden = !frozen;
+  $('freezeChip').hidden = !frozen && !hold;
+  $('freezeChip').textContent = hold ? tl('Nachgeführt · wischen & zoomen · tippen löst', 'Tracking · swipe & zoom · tap to release')
+    : tl('Fixiert · wischen & zoomen · tippen löst', 'Locked · swipe & zoom · tap to release');
+  $('btnHold').hidden = !hold && !arOn && !inScope;
 }
 
 // ---------- Teleskop-Modus (automatisch beim Heranzoomen) ----------
@@ -321,7 +356,7 @@ async function checkCoverage(rd, fov) {
   })();
 }
 function candidates(rd, fov) {
-  const on = SOURCES.filter(s => s.kind === 'survey' && S.sources[s.id]);
+  const on = SOURCES.filter(s => s.kind === 'survey' && srcOn(s));
   const ids = cover && angDist(rd.ra, rd.dec, cover.ra, cover.dec) < Math.max(0.3, fov * 2) ? cover.ids : null;
   return on.filter(s => {
     if (s.dec && rd.dec < s.dec) return false;
@@ -331,10 +366,11 @@ function candidates(rd, fov) {
 }
 function pickLayer(rd, fov) {
   const by = id => SOURCES.find(s => s.id === id);
-  if (S.scopeLayer !== 'auto') return { layer: by(S.scopeLayer), best: by(S.scopeLayer) };
+  if (S.scopeLayer !== 'auto' && by(S.scopeLayer) && (!S.comOnly || comOk(by(S.scopeLayer)))) return { layer: by(S.scopeLayer), best: by(S.scopeLayer) };
   const c = candidates(rd, fov).sort((a, b) => (a.pref ?? 99) - (b.pref ?? 99));
-  const best = c.reduce((m, s) => (!m || s.res < m.res ? s : m), null) || by('dss2');
-  const layer = c.find(s => fov <= (s.maxFov ?? 200) && fov >= (s.minF ?? 0)) || by('dss2');
+  const fb = by(S.comOnly ? 'gaia' : 'dss2');
+  const best = c.reduce((m, s) => (!m || s.res < m.res ? s : m), null) || fb;
+  const layer = c.find(s => fov <= (s.maxFov ?? 200) && fov >= (s.minF ?? 0)) || fb;
   return { layer, best };
 }
 function scopeTick() {
@@ -436,7 +472,7 @@ function tapSelect(o) {
 }
 function select(o, center) {
   selected = { ref: o, ...objData(o) }; sky.selected = selected; sky.track = null; updateTrack(); dirty = true;
-  if (center && !arOn) { sky.view.az = selected.az; sky.view.alt = Math.max(-89, Math.min(89, selected.alt)); if (o.kind === 'dso') setFov(Math.min(sky.view.fov, 40)); }
+  if (center && !arOn) { sky.view.az = selected.az; sky.view.alt = Math.max(-89, Math.min(89, selected.alt)); if (hold) { sky.basis = null; setHold(true); } if (o.kind === 'dso') setFov(Math.min(sky.view.fov, 40)); }
   showInfo();
 }
 
@@ -487,9 +523,9 @@ async function loadGallery(o) {
   // Durchmusterungen (nur für feste Himmelsobjekte)
   if (o.kind !== 'body') {
     const base = o.kind === 'dso' ? Math.max(0.15, Math.min(4, (parseFloat(o.dim) || 10) * 2.2 / 60)) : o.kind === 'con' ? 30 : 0.35;
-    for (const s of SOURCES.filter(s => s.kind === 'survey' && s.allSky && S.sources[s.id])) {
-      const fov = s.id === 'mellinger' || s.id === 'fermi' || s.id === 'halpha' ? Math.max(base, 3) : Math.min(base, 10);
-      if (o.kind === 'con' && !['mellinger', 'halpha', 'fermi', 'wise'].includes(s.id)) continue;
+    for (const s of SOURCES.filter(s => s.kind === 'survey' && s.allSky && srcOn(s))) {
+      const fov = ['mellinger', 'fermi', 'halpha', 'gaia'].includes(s.id) ? Math.max(base, 3) : Math.min(base, 10);
+      if (o.kind === 'con' && !['mellinger', 'halpha', 'fermi', 'wise', 'gaia'].includes(s.id)) continue;
       items.push({ thumb: hips2fits(s.hips, o.ra, o.dec, fov, 300), large: hips2fits(s.hips, o.ra, o.dec, fov, 1000), title: s.name,
         desc: `${s.desc} ${tl('Bildfeld', 'Field of view')} ${fmtNum(fov, 2)}°. ${s.org}.`, credit: s.org, link: s.url, src: s.name, srcId: s.id, survey: s.hips });
     }
@@ -747,7 +783,8 @@ function bindUI() {
 (window.requestIdleCallback || (f => setTimeout(f, 4000)))(() => import('./saver.js').catch(() => {}), { timeout: 8000 });
   $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
-  $('freezeChip').onclick = () => setFrozen(false);
+  $('freezeChip').onclick = () => { setHold(false); setFrozen(false); };
+  $('btnHold').onclick = () => setHold(!hold);
   $('zIn').onclick = () => setFov(sky.view.fov / 1.6);
   $('zOut').onclick = () => setFov(sky.view.fov * 1.6);
   $('scStrip').addEventListener('click', e => { const f = e.target.closest('figure[data-i]'); if (f) openLightbox($('scStrip')._items[+f.dataset.i]); });
@@ -1680,9 +1717,9 @@ async function loadEarth() {
 // ---------- Einstellungen ----------
 function buildSettings() {
   const groups = [...new Set(SOURCES.map(s => s.group))];
-  $('sourceList').innerHTML = groups.map(g => `<div class="srcgroup">${esc(g)}</div>` + SOURCES.filter(s => s.group === g).map(s =>
+  $('sourceList').innerHTML = `<label class="src"><input type="checkbox" id="comOnly" ${S.comOnly ? 'checked' : ''}><div><b>${tl('Nur kommerziell nutzbare Teleskopbilder', 'Commercially usable telescope images only')}</b><span>${tl('Zeigt nur Durchmusterungen, deren Lizenz auch kommerzielle Nutzung erlaubt (z. B. NASA, ESO und ESA unter CC BY 4.0, SDSS, Legacy Surveys, Gaia). DSS2, Mellinger, Pan-STARRS, 2MASS, WISE und H-alpha bleiben dann aus.', 'Shows only surveys whose licence also allows commercial use (e.g. NASA, ESO and ESA under CC BY 4.0, SDSS, Legacy Surveys, Gaia). DSS2, Mellinger, Pan-STARRS, 2MASS, WISE and H-alpha stay off.')}</span></div></label>` + groups.map(g => `<div class="srcgroup">${esc(g)}</div>` + SOURCES.filter(s => s.group === g).map(s =>
     `<label class="src"><input type="checkbox" data-src="${s.id}" ${S.sources[s.id] ? 'checked' : ''}><div><b>${esc(s.name)}</b><span>${esc(s.desc)} ${esc(s.org)}. ${srcLinks(s.id, s.url)}</span></div></label>`).join('')).join('');
-  $('sourceList').addEventListener('change', e => { const id = e.target.dataset.src; if (id) { S.sources[id] = e.target.checked; save(); fillSurveySelect(); } });
+  $('sourceList').addEventListener('change', e => { if (e.target.id === 'comOnly') { S.comOnly = e.target.checked; save(); fillSurveySelect(); sky.overlay = sky.base = null; dirty = true; scopeTick(); return; } const id = e.target.dataset.src; if (id) { S.sources[id] = e.target.checked; save(); fillSurveySelect(); } });
   $('autoScope').checked = S.autoScope;
   $('autoScope').onchange = e => { S.autoScope = e.target.checked; save(); dirty = true; scopeTick(); };
   $('scopeLayer').innerHTML += SOURCES.filter(s => s.kind === 'survey').map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -1787,6 +1824,7 @@ async function toggleAR() {
     if (scene && scene.first && !$('scene3d').hidden) { scene.extLook = true; scene.setLook(b); }
   });
   orient.offset = S.compassOffset;
+  setHold(false);
   try {
     await orient.start(); arOn = true; sky.view.fov = Math.min(sky.view.fov, 80); orient.fov = sky.view.fov; updateStatus();
     toast(tl('AR aktiv. Tippe auf den Bildschirm, um das Bild zu fixieren – erneut tippen löst es wieder.', 'AR active. Tap the screen to lock the view – tap again to release it.'), 6000);
@@ -1806,7 +1844,8 @@ function loadAladin() {
   });
   return aladinLoading;
 }
-function surveys() { const on = SOURCES.filter(s => s.kind === 'survey' && S.sources[s.id]); return on.length ? on : SOURCES.filter(s => s.kind === 'survey'); }
+function srcOn(s) { return S.sources[s.id] && (!S.comOnly || comOk(s)); }
+function surveys() { const on = SOURCES.filter(s => s.kind === 'survey' && srcOn(s)); return on.length ? on : SOURCES.filter(s => s.kind === 'survey'); }
 function fillSurveySelect() {
   const sel = $('scopeSurvey'), cur = sel.value;
   sel.innerHTML = surveys().map(s => `<option value="${esc(s.hips)}">${esc(s.name)}</option>`).join('');
