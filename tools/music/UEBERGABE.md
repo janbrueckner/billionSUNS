@@ -101,6 +101,14 @@ Pauken gibt es in Discover nicht.
 - **Northern Sky nicht neben Klavier:** Der lauteste Teil liegt je nach Taste bis 77 Cent daneben (Tasten 42–46, 54–66, 80–81), dazu viel Halbton-Schwebung. Dark Dream ist sauber (36–76).
 - Ein notierter Melodietakt hat hier sechs Schläge = zwei Takte = ein Akkord.
 
+**„Kleine Welt“ Fassung 2** (`welt.py`, 1.1.2027, 6:30, Hörprobe `welt_2.mp3`, in der App noch Fassung 1, Rückmeldung steht aus):
+
+- Jan zu Fassung 1: „furchtbar billig“, Glocken weglassen oder reduzieren. Ursachen: Metallophon als Spieldose, Zupfbass, Marimba, Fingertippen, `csl`-Streicher. Diese Klänge nicht wieder als Hauptstimmen verwenden.
+- Jede Runde dauert genau 60 Sekunden (`RUNDEN`, `TAKTE`), F-Dur, Nacht in Des-Dur mit der echten Cello-Phrase `vc_wist` 65 (f, ges, as, des).
+- **Go Easy** (Acoustic Shadows): weicher, kurzer, fast reiner Ton, guter Ersatz für Zupfbass und Marimba. Liegt 12–30 Cent zu hoch (`cent=-18`), Tasten 40 und ab 62 sind stark verstimmt.
+- **Trompete und Posaune:** Zeit bis zum Höhepunkt je Taste steht in `GIPFEL`, `blas()` setzt den Höhepunkt auf den Takt. Stumm oder zu leise: Virile ab 48, Harmon Mute.
+- Alte Spuren gesichert in `render/mac/wav_alt/welt_1` und `render/midi_alt/welt_1`, alte Partitur in Git (819bc97).
+
 ## Lizenzen (geprüft)
 
 - **Spitfire (EULA):** Nutzung nur in eigenen Kompositionen. Keine Proben einzeln weitergeben, keine Einzelspuren veröffentlichen, keine Klangbibliothek daraus machen.
