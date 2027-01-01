@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.45.0';
+export const APP_VERSION = '1.46.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -816,11 +816,6 @@ function drawSaverSky() {
     magLimit: Math.max(S.magLimit, 5.8), moonFraction: moonInfo(st.time).fraction, scopeAlpha: 0, reticle: 0 });
   gapColor(saverBodies[0].alt);
 }
-function hipsUrl(hips, ra, dec, fov, w, h, format) {
-  const u = new URL('https://alasky.cds.unistra.fr/hips-image-services/hips2fits');
-  u.search = new URLSearchParams({ hips, width: w, height: h, fov: fov.toFixed(4), projection: 'TAN', coordsys: 'icrs', ra: ra.toFixed(5), dec: dec.toFixed(5), format, stretch: 'linear' }).toString();
-  return u.toString();
-}
 async function startSaver() {
   if (saver && saver.active) return;
   const { Saver } = await import('./saver.js');
@@ -849,7 +844,7 @@ async function startSaver() {
     sky: st => { if (st) { closeViews(); saverBodies = null; } saverSky = st; dirty = true; },
     blank: () => closeViews(),
     done: endSaver,
-    stream: STREAM, now, loc: () => ({ lat: S.lat, lon: S.lon }), sources: SOURCES, hipsUrl,
+    stream: STREAM, now, loc: () => ({ lat: S.lat, lon: S.lon }),
     bodyName: id => (p3d && p3d.BODIES[id] ? p3d.BODIES[id].de : id),
     distUnit: x => cosMod.distUnit(x), lyText: x => cosMod.lyText(x),
     // Himmel der Reise: liegt eine Richtung (ENU) im Bild?

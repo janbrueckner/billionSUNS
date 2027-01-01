@@ -66,50 +66,6 @@ function pushIn(p) {
   return t => lerpLog(1, k, smooth(clamp01((t - t0) / (1 - t0))));
 }
 
-// ---------- Teleskopaufnahmen (J2000, Grad) ----------
-// fov: Bildfeld in Grad. dist: nur wo gut belegt.
-const IMAGES = [
-  { n: 'Andromedagalaxie · M31', ra: 10.6847, dec: 41.2690, fov: 3.4, dist: 'rund 2,5 Mio. Lichtjahre', k: 'Galaxie' },
-  { n: 'Dreiecksgalaxie · M33', ra: 23.4621, dec: 30.6599, fov: 1.1, dist: 'rund 2,7 Mio. Lichtjahre', k: 'Galaxie' },
-  { n: 'Whirlpool-Galaxie · M51', ra: 202.4696, dec: 47.1952, fov: 0.24, k: 'Galaxie' },
-  { n: 'Bodes Galaxie · M81 und Zigarrengalaxie · M82', ra: 148.93, dec: 69.37, fov: 1.0, dist: 'rund 12 Mio. Lichtjahre', k: 'Galaxienpaar' },
-  { n: 'Zigarrengalaxie · M82', ra: 148.9685, dec: 69.6797, fov: 0.16, dist: 'rund 12 Mio. Lichtjahre', k: 'Galaxie' },
-  { n: 'Sombrerogalaxie · M104', ra: 189.9976, dec: -11.6231, fov: 0.16, k: 'Galaxie' },
-  { n: 'Feuerradgalaxie · M101', ra: 210.8024, dec: 54.3488, fov: 0.42, dist: 'rund 21 Mio. Lichtjahre', k: 'Galaxie' },
-  { n: 'Sculptor-Galaxie · NGC 253', ra: 11.888, dec: -25.2883, fov: 0.6, k: 'Galaxie' },
-  { n: 'Centaurus A · NGC 5128', ra: 201.3651, dec: -43.0191, fov: 0.42, k: 'Radiogalaxie' },
-  { n: 'M87 im Virgo-Haufen', ra: 187.7059, dec: 12.3911, fov: 0.5, dist: 'rund 53 Mio. Lichtjahre', k: 'Riesengalaxie' },
-  { n: 'Stephans Quintett', ra: 339.0125, dec: 33.9600, fov: 0.07, k: 'Galaxiengruppe' },
-  { n: 'Große Magellansche Wolke', ra: 80.8942, dec: -69.7561, fov: 9, dist: 'rund 160 000 Lichtjahre', k: 'Begleitgalaxie' },
-  { n: 'Tarantelnebel', ra: 84.6766, dec: -69.1009, fov: 0.6, dist: 'rund 160 000 Lichtjahre', k: 'Sternentstehung' },
-  { n: 'Orionnebel · M42', ra: 83.8221, dec: -5.3911, fov: 1.2, dist: 'rund 1350 Lichtjahre', k: 'Sternentstehung' },
-  { n: 'Pferdekopf- und Flammennebel', ra: 85.30, dec: -2.20, fov: 1.5, dist: 'rund 1400 Lichtjahre', k: 'Dunkelwolke' },
-  { n: 'Plejaden · M45', ra: 56.75, dec: 24.1167, fov: 2.2, dist: 'rund 440 Lichtjahre', k: 'Sternhaufen' },
-  { n: 'Krebsnebel · M1', ra: 83.6331, dec: 22.0145, fov: 0.12, dist: 'rund 6500 Lichtjahre', k: 'Supernova-Überrest' },
-  { n: 'Adlernebel · M16', ra: 274.70, dec: -13.80, fov: 0.9, dist: 'rund 7000 Lichtjahre', k: 'Sternentstehung' },
-  { n: 'Säulen der Schöpfung · M16', ra: 274.7125, dec: -13.8333, fov: 0.05, dist: 'rund 7000 Lichtjahre', k: 'Sternentstehung' },
-  { n: 'Lagunennebel · M8', ra: 270.925, dec: -24.38, fov: 1.2, k: 'Sternentstehung' },
-  { n: 'Trifidnebel · M20', ra: 270.6208, dec: -23.0333, fov: 0.5, k: 'Sternentstehung' },
-  { n: 'Carinanebel', ra: 161.265, dec: -59.8667, fov: 2.6, dist: 'rund 7500 Lichtjahre', k: 'Sternentstehung' },
-  { n: 'Rosettennebel', ra: 98.0, dec: 5.0, fov: 1.6, k: 'Sternentstehung' },
-  { n: 'Nordamerikanebel', ra: 314.75, dec: 44.33, fov: 3.4, k: 'Emissionsnebel' },
-  { n: 'Herznebel', ra: 38.2, dec: 61.45, fov: 1.6, k: 'Emissionsnebel' },
-  { n: 'Cirrusnebel', ra: 312.75, dec: 30.7, fov: 3.6, k: 'Supernova-Überrest' },
-  { n: 'Ringnebel · M57', ra: 283.3963, dec: 33.0292, fov: 0.06, k: 'Planetarischer Nebel' },
-  { n: 'Hantelnebel · M27', ra: 299.9017, dec: 22.7211, fov: 0.26, k: 'Planetarischer Nebel' },
-  { n: 'Helixnebel', ra: 337.4108, dec: -20.8372, fov: 0.45, dist: 'rund 650 Lichtjahre', k: 'Planetarischer Nebel' },
-  { n: 'Südlicher Ringnebel · NGC 3132', ra: 151.7571, dec: -40.4364, fov: 0.03, k: 'Planetarischer Nebel' },
-  { n: 'Herkuleshaufen · M13', ra: 250.4235, dec: 36.4613, fov: 0.32, dist: 'rund 22 000 Lichtjahre', k: 'Kugelsternhaufen' },
-  { n: 'Omega Centauri', ra: 201.6970, dec: -47.4795, fov: 0.8, dist: 'rund 17 000 Lichtjahre', k: 'Kugelsternhaufen' },
-  { n: '47 Tucanae', ra: 6.0236, dec: -72.0813, fov: 0.7, dist: 'rund 15 000 Lichtjahre', k: 'Kugelsternhaufen' },
-  // Weitwinkel: die Milchstraße als Band (Mellinger-Panorama)
-  { n: 'Zentrum der Milchstraße · Schütze', ra: 266.405, dec: -28.936, fov: 48, dist: 'rund 26 000 Lichtjahre', k: 'Milchstraße' },
-  { n: 'Milchstraße im Schwan', ra: 305.0, dec: 40.0, fov: 42, k: 'Milchstraße' },
-  { n: 'Milchstraße bei Kiel des Schiffs und Kreuz des Südens', ra: 175.0, dec: -60.0, fov: 46, k: 'Milchstraße' },
-  { n: 'Orion und Wintermilchstraße', ra: 86.0, dec: 2.0, fov: 40, k: 'Milchstraße' },
-  { n: 'Milchstraße in Kassiopeia und Perseus', ra: 30.0, dec: 60.0, fov: 44, k: 'Milchstraße' },
-  { n: 'Rho Ophiuchi und Antares', ra: 247.0, dec: -25.0, fov: 22, k: 'Milchstraße' },
-];
 // Pressebilder aus dem NASA-Bildarchiv (images.nasa.gov), nur hochauflösende Originale: aus der Originaldatei
 // verkleinert auf höchstens das Doppelte von 1920 × 1080 (data/photos, siehe tools/photos.py). NASA-Material ist
 // gemeinfrei; Hubble-Bilder sind gemeinsame Veröffentlichungen von NASA und ESA. Diese Bilder darf auch die Sendung zeigen.
@@ -209,15 +165,8 @@ const svEn = s => {
   if (m) return `${m[1] === 'rund' ? 'about' : 'over'} ${m[2].replace(/ /g, ',').replace(/,(\d)$/, '.$1').replace(/(\d),(\d)\b(?!\d)/, '$1.$2')} ${m[3] ? 'million ' : ''}light-years`;
   return s;
 };
-if (EN) for (const o of [...IMAGES, ...PHOTOS]) { o.n = svEn(o.n); o.k = svEn(o.k); o.dist = svEn(o.dist); if (o.more) o.more = o.more.map(svEn); }
+if (EN) for (const o of PHOTOS) { o.n = svEn(o.n); o.k = svEn(o.k); o.dist = svEn(o.dist); if (o.more) o.more = o.more.map(svEn); }
 const PHOTO_DIR = new URL('../data/photos/', import.meta.url);
-// Reihenfolge der Ebenen: feinste zuerst
-// Pan-STARRS, SDSS und Legacy zeigen Sättigungsflecken und Kachelkanten: für ruhige Bilder nur Webb, Hubble, DSS2 und Mellinger
-const LAYER_ORDER = ['jwst', 'hstepo', 'dss2', 'mellinger'];
-// Bildnachweis je Ebene. Die Himmelsaufnahmen erscheinen nur in der App, nicht in der Sendung: DSS2 ist nur
-// nicht-kommerziell freigegeben, das Mellinger-Panorama urheberrechtlich geschützt, und die Webb-/Hubble-Ebenen des CDS
-// sind Mosaike aus vielen Pressebildern über Bodenaufnahmen.
-const CREDIT = { jwst: 'NASA, ESA, CSA, STScI (Webb)', hstepo: 'NASA, ESA, STScI (Hubble)', dss2: 'DSS2 · STScI, Caltech, UKSTU/AAO', mellinger: 'Axel Mellinger' };
 
 
 export class Saver {
@@ -234,7 +183,6 @@ export class Saver {
     // über der nächsten auf; dazu läuft eine türkise Abtastlinie über den Schirm
     this.snap = document.createElement('canvas'); this.snap.className = 'svSnap'; this.imgBox.after(this.snap);
     this.sweep = document.createElement('div'); this.sweep.className = 'svSweep'; this.snap.after(this.sweep);
-    // In der Sendung nur Pressebilder (photo), in der App zusätzlich lagerichtige Himmelsaufnahmen (image)
     // Nur frei verwendbare, hochauflösende Bilder (NASA, ESA): in App und Sendung dieselben Teleskopbilder
     this.types = new Bag(['photo', 'cosmos', 'planet', 'photo', 'galaxy', 'solar', 'photo', 'cosmosTrip', 'planet', 'photo', 'galaxy', 'sky']);
     this.bags = {
@@ -245,10 +193,8 @@ export class Saver {
       // Erde und Mond sind aus der Ferne fast nur Schwarz mit Linien: in der Sendung weglassen
       solar: new Bag(env.stream ? ['inner', 'outer'] : ['inner', 'outer', 'earthMoon', 'inner', 'outer']),
       // Sendung: nur Aufnahmen mit freien Rechten (Webb, Hubble); die passen zu kleinen Bildfeldern
-      image: new Bag(IMAGES),
       photo: new Bag(PHOTOS),
     };
-    this.coverCache = new Map();
     // Maus, Taste oder Berührung beenden die Reise nicht, sondern blenden oben rechts Player und X ein
     this.ctl = this.el.querySelector('.svCtl');
     this.onKey = e => { e.stopPropagation(); if (e.key === 'Tab' && !this.el.classList.contains('ctl')) e.preventDefault(); this.wake(); };
@@ -442,7 +388,6 @@ export class Saver {
       case 'galaxy': return this.galaxyShot();
       case 'planet': return this.planetShot(this.bags.planet.next(), this.bags.planetMode.next());
       case 'solar': return this.solarShot(this.bags.solar.next());
-      case 'image': return this.env.stream ? null : this.imageShot(this.bags.image.next(), tok);
       case 'photo': return this.photoShot(this.bags.photo.next(), tok);
       case 'sky': return this.skyShot();
     }
@@ -824,55 +769,7 @@ export class Saver {
     };
   }
 
-  // ---------- Teleskopaufnahme ----------
-  async layersFor(it) {
-    const S = this.env.sources, by = id => S.find(s => s.id === id);
-    if (it.fov > 25) return [by('mellinger')];
-    let ids = this.coverCache.get(it.n);
-    if (ids === undefined) {
-      try {
-        const u = new URL('https://alasky.cds.unistra.fr/MocServer/query');
-        u.search = new URLSearchParams({ RA: it.ra.toFixed(5), DEC: it.dec.toFixed(5), SR: Math.max(0.002, Math.min(0.5, it.fov / 8)).toFixed(4), dataproduct_type: 'image', fmt: 'json', get: 'id' }).toString();
-        const r = await fetch(u); const j = await r.json();
-        ids = new Set((Array.isArray(j) ? j : []).map(x => typeof x === 'string' ? x : (x.ID || x.id || '')).map(x => x.replace(/^ivo:\/\//, '')));
-      } catch { ids = null; }
-      this.coverCache.set(it.n, ids);
-    }
-    const out = [];
-    for (const id of LAYER_ORDER) {
-      const s = by(id); if (!s || id === 'mellinger') continue;
-      if (s.dec && it.dec < s.dec) continue;
-      if (it.fov > (s.maxFov ?? 200)) continue;
-      if (!s.allSky && !(ids && ids.has(s.hips))) continue;
-      out.push(s); if (s.allSky) break;
-    }
-    if (!out.some(s => s.allSky)) out.push(by('dss2'));
-    return out;
-  }
-  async imageShot(it, tok) {
-    const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    const k = Math.min(1, 2048 / (Math.max(W, H) * dpr * 1.25));
-    const w = Math.round(W * dpr * 1.25 * k), h = Math.round(H * dpr * 1.25 * k);
-    // Bildfeld so, dass das Objekt auf der kürzeren Seite Platz hat
-    const fovW = it.fov * 1.25 * Math.max(1, W / H);
-    let layer = null, img = null;
-    for (const L of await this.layersFor(it)) {
-      if (tok !== this.token) return null;
-      // nur hochauflösend: kein Bild, das feiner abgerufen wird, als die Aufnahme Bildpunkte hat
-      if (L.res && fovW * 3600 / w < L.res * 0.8) continue;
-      const im = new Image(); im.decoding = 'async'; im.alt = ''; im.crossOrigin = 'anonymous';
-      const url = this.env.hipsUrl(L.hips, it.ra, it.dec, fovW, w, h, L.allSky ? 'jpg' : 'png');
-      const ok = await new Promise(r => { const tm = setTimeout(() => r(false), 25000); im.onload = () => { clearTimeout(tm); r(true); }; im.onerror = () => { clearTimeout(tm); r(false); }; im.src = url; });
-      if (!ok) continue;
-      try { await im.decode(); } catch { /* geladen */ }
-      // Teilaufnahmen (Webb, Hubble …) sind außerhalb ihres Ausschnitts durchsichtig: nur fast vollständige nehmen
-      if (!L.allSky && !filled(im)) continue;
-      layer = L; img = im; break;
-    }
-    if (!img || tok !== this.token) return null;
-    return this.kenBurns(img, rnd(38, 52), it.k, it.n,
-      () => [it.dist, `${tl('Aufnahme', 'image')} ${CREDIT[layer.id] || layer.name}`, `${tl('Bildfeld', 'field')} ${fovText(it.fov)}`, this.altText(it.ra, it.dec)].filter(Boolean).join(' · '), 'image');
-  }
+  // ---------- Teleskopaufnahme (nur die Pressebilder aus data/photos) ----------
   async photoShot(it, tok) {
     // räumlich (WebGL, Ebenen aus tools/parallax.py); sonst als flaches Bild
     if (this.deep === undefined) { try { this.deep = DeepImage.ok() ? new DeepImage() : null; } catch (e) { console.warn(e); this.deep = null; } }
@@ -1117,16 +1014,4 @@ const SOL_REF = new THREE.Vector3(1, 0, 0);
 function slerp(a, b, t) { const q = new THREE.Quaternion().setFromUnitVectors(a, b); return a.clone().applyQuaternion(new THREE.Quaternion().slerp(q, t)).normalize(); }
 const DIR_LONG = EN ? { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest' } : { N: 'Norden', NO: 'Nordosten', O: 'Osten', SO: 'Südosten', S: 'Süden', SW: 'Südwesten', W: 'Westen', NW: 'Nordwesten' };
 const dirLong = d => DIR_LONG[d] || d;
-const fovText = f => f >= 1 ? de(f, f < 10 ? 1 : 0) + '°' : de(f * 60, f * 60 < 10 ? 1 : 0) + '′';
-// Anteil deckender Bildpunkte im inneren Bildbereich
-function filled(img) {
-  try {
-    const c = document.createElement('canvas'); c.width = 40; c.height = 40;
-    const x = c.getContext('2d'), W = img.naturalWidth, H = img.naturalHeight;
-    x.drawImage(img, W * 0.1, H * 0.1, W * 0.8, H * 0.8, 0, 0, 40, 40);
-    const d = x.getImageData(0, 0, 40, 40).data; let n = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
-    return n / 1600 > 0.97;
-  } catch { return false; }
-}
 export { LY_KPC };
