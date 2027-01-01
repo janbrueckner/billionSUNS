@@ -22,6 +22,7 @@ export const SHAPES = {
     src: 'Haumea: Ortiz et al. 2017; dunkelroter Fleck (Lacerda et al. 2008)' },
   'minor:136472': { abc: [717, 717, 710], col: [0.8, 0.62, 0.48], rough: 0.004, cr: 0.15, mottle: 0.18, src: 'Makemake: Brown 2013; rötlich, Albedo 0,82' },
   'minor:90377': { abc: [500, 500, 500], col: [0.72, 0.36, 0.24], rough: 0.01, cr: 0.4, mottle: 0.12, src: 'Sedna: sehr rot (Barucci et al. 2005)' },
+  'minor:308933': { abc: [60, 54, 48], col: [0.6, 0.47, 0.4], rough: 0.02, cr: 0.5, mottle: 0.12, src: '2006 SQ372: Größe aus H = 7,9 bei angenommener Albedo 0,1 (≈ 110 km); Form und Farbe nicht gemessen' },
   'minor:50000': { abc: [555, 555, 535], col: [0.56, 0.4, 0.32], rough: 0.01, cr: 0.5, mottle: 0.12, src: 'Quaoar: Braga-Ribas et al. 2013' },
   'minor:225088': { abc: [615, 615, 615], col: [0.66, 0.4, 0.3], rough: 0.01, cr: 0.4, mottle: 0.12, src: 'Gonggong: rot (Boehnhardt et al. 2014)' },
   'minor:90482': { abc: [455, 455, 455], col: [0.6, 0.6, 0.62], rough: 0.01, cr: 0.5, mottle: 0.1, src: 'Orcus: neutral grau, Wassereis' },
@@ -34,7 +35,8 @@ export const SHAPES = {
 // Englische Fassung der Quellenangaben
 if (EN) for (const k in SHAPES) SHAPES[k].src = SHAPES[k].src.replace(/(\d),(\d)/g, '$1.$2').replace('Albedo', 'albedo').replace('rötester Körper des Sonnensystems', 'reddest body in the Solar System')
   .replace('schwammartig', 'sponge-like').replace('dunkelroter Fleck', 'dark red spot').replace('rötlich', 'reddish').replace('sehr rot', 'very red').replace(': rot (', ': red (')
-  .replace('neutral grau, Wassereis', 'neutral gray, water ice').replace(' und Veneneia', ' and Veneneia').replace(' am Südpol', ' at the south pole').replace('zwei Teilkörper', 'two lobes').replace('Kern', 'nucleus');
+  .replace('neutral grau, Wassereis', 'neutral gray, water ice').replace(' und Veneneia', ' and Veneneia').replace(' am Südpol', ' at the south pole').replace('zwei Teilkörper', 'two lobes').replace('Kern', 'nucleus')
+  .replace('Größe aus H = 7.9 bei angenommener albedo 0.1', 'size from H = 7.9 with an assumed albedo of 0.1').replace('Form und Farbe nicht gemessen', 'shape and color not measured');
 
 // --- 3D-Wertrauschen ---
 function hash3(x, y, z, s) { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }

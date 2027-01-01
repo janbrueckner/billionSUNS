@@ -613,3 +613,252 @@ const BUILD = { '-31': voyager, '-32': voyager, '-23': pioneer, '-24': pioneer, 
 export const hasProbeModel = id => !!BUILD[id];
 // Modell für eine Sonde (Horizons-Kennung): { group, r (Ausdehnung in m), view (Betrachtungsabstand in m) }
 export function probeModel(id) { const f = BUILD[id]; return f ? f() : null; }
+
+// =====================================================================================================================
+// Satelliten im Erdorbit. Bezugssystem der Modelle: +X Flugrichtung (bei Teleskopen die Blickrichtung), +Y quer (Steuerbord),
+// +Z zur Erde (Nadir). Einheiten Meter. Drehbare Solarflügel als wings (Achse, Zellennormale) wie bei den Sonden.
+// Maße nach NASA/ESA/CMSA-Angaben und de.wikipedia; Kleinteile und die genaue Lage der Anbauten nach Abbildungen angenähert.
+let smats = null;
+function satMats() {
+  if (smats) return smats;
+  const m = materials(), P = o => new THREE.MeshPhongMaterial(o), fb = m.gold.bumpMap;
+  const cells = (a, b, line) => {
+    const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, N, N); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    g.strokeStyle = line; g.lineWidth = 1;
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(0, i * 8 + 0.5); g.lineTo(N, i * 8 + 0.5); g.stroke(); }
+    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 16 + 0.5, 0); g.lineTo(i * 16 + 0.5, N); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  };
+  smats = {
+    mli: P({ color: 0xe4dfd2, specular: 0x1c1c1c, shininess: 8, bumpMap: fb, bumpScale: 0.35 }),
+    silver: P({ color: 0xd3d7dc, specular: 0xa0a6ad, shininess: 70, bumpMap: fb, bumpScale: 0.5 }),
+    rad: P({ color: 0xf1f1ee, specular: 0x111111, shininess: 6, side: THREE.DoubleSide }),
+    truss: P({ color: 0x8c9298, specular: 0x555555, shininess: 40 }),
+    amber: P({ color: 0xd59a52, specular: 0x5a3a18, shininess: 50, map: cells('#8a5424', '#5a3214', 'rgba(230,190,130,0.55)') }),   // Solarzellen der US-Flügel (kupferfarben)
+    blue: P({ color: 0x8a96b4, specular: 0x2e3a52, shininess: 55, map: cells('#1c2d58', '#0c1733', 'rgba(150,170,205,0.5)') }),
+    black: P({ color: 0x3a3d44, specular: 0x333333, shininess: 30 }),
+    nozzle: P({ color: 0x6d6a66, specular: 0x444444, shininess: 30, side: THREE.DoubleSide }),
+    glass: P({ color: 0x1a2230, specular: 0xb0c0d0, shininess: 120 }),
+  };
+  return smats;
+}
+const X_ = V(1, 0, 0), Y_ = V(0, 1, 0), Z_ = V(0, 0, 1);
+// Zylinder entlang einer Achse: Mitte c, Achse u, Länge L, Radius r
+const cyl = (k, mat, c, u, L, r, r2 = r, seg = 24) => k.rod(mat, c.clone().addScaledVector(u, -L / 2), c.clone().addScaledVector(u, L / 2), r, r2, seg);
+// Solarflügel mit zwei Zellbahnen links und rechts eines Mastes (ISS, Tiangong): vom Gelenk entlang out, Zellen in Richtung n
+function blanketWing(out, n, len, w, gap, mat, { start = 1.2, extra = null } = {}) {
+  const k = new Kit(), s = satMats(), u = out.clone().normalize(), v = new THREE.Vector3().crossVectors(n, u).normalize();
+  k.rod(s.truss, V(0, 0, 0), u.clone().multiplyScalar(start + len), 0.14, 0.1, 8);
+  k.box(s.truss, u.clone().multiplyScalar(start * 0.5), 0.8, 0.8, start, u, v);
+  for (const sg of [1, -1]) {
+    const c = u.clone().multiplyScalar(start + len / 2).addScaledVector(v, sg * (gap + w) / 2);
+    panel(k, c, u, v, len, w, mat);
+    k.box(s.truss, u.clone().multiplyScalar(start + len + 0.15).addScaledVector(v, sg * (gap + w) / 2), 0.3, w, 0.3, u, v);
+  }
+  if (extra) extra(k, u, v);
+  return k;
+}
+// Parabolantenne an beliebiger Stelle: Mitte c, Öffnung in Richtung n
+function dishAt2(k, mat, c, n, D) {
+  const pts = []; for (let i = 0; i <= 10; i++) { const r = D / 2 * i / 10; pts.push(new THREE.Vector2(Math.max(r, 1e-3), 0.12 * D * (r / (D / 2)) ** 2)); }
+  const g = new THREE.LatheGeometry(pts, 24); g.rotateX(Math.PI / 2);
+  k.put(mat, g, new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromUnitVectors(Z_, n.clone().normalize()), V(1, 1, 1)));
+}
+
+// ---------- Internationale Raumstation ----------
+// Gitterträger 94 m (S6–P6) mit vier Solarmodulen: je zwei Flügel 34 m × 11,6 m, zusammen 73 m quer (NASA „ISS Facts and Figures“);
+// iROSA-Zusatzflügel 19 m × 6 m (seit 2021) auf sechs der acht Flügel. Module: Destiny 8,5 m, Harmony 7,2 m, Columbus 7 m, Kibo 11,2 m,
+// Unity 5,5 m, Zarya 12,6 m, Zvezda 13,1 m, Nauka 13 m.
+function iss() {
+  const k = new Kit(), s = satMats(), m = materials();
+  const mod = (c, u, L, r, mat = s.mli) => { cyl(k, mat, c, u, L, r, r, 28); for (const e of [-1, 1]) cyl(k, s.silver, c.clone().addScaledVector(u, e * (L / 2 - 0.15)), u, 0.3, r * 1.02, r * 1.02, 28); };
+  // US-Teil (vorn)
+  mod(V(0, 0, 0), X_, 8.5, 2.15);                       // Destiny
+  mod(V(7.9, 0, 0), X_, 7.2, 2.2);                      // Harmony
+  cyl(k, s.silver, V(12.3, 0, 0), X_, 1.6, 0.95);       // PMA-2 / Andockadapter
+  mod(V(7.9, 5.7, 0), Y_, 7, 2.25);                     // Columbus
+  mod(V(7.9, -7.8, 0), Y_, 11.2, 2.2);                  // Kibo
+  mod(V(7.9, -8.5, -4.3), Z_, 4.2, 2.2);                // Kibo-Logistikmodul (oben)
+  k.box(s.silver, V(7.9, -16.2, 0), 5.0, 5.6, 1.2);     // Kibo-Außenplattform
+  mod(V(-7.2, 0, 0), X_, 5.5, 2.3);                     // Unity
+  mod(V(-7.2, -5.6, 0), Y_, 6.7, 2.25);                 // Tranquility
+  k.put(s.glass, new THREE.SphereGeometry(1.45, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Matrix4().compose(V(-7.2, -5.6, 2.3), new THREE.Quaternion().setFromUnitVectors(Y_, Z_), V(1, 1, 0.7)));   // Cupola
+  mod(V(-7.2, 0, 5.6), Z_, 6.6, 2.25);                  // PMM Leonardo
+  mod(V(-7.2, 4.9, 0), Y_, 5.5, 2.0);                   // Quest
+  // Russischer Teil (hinten)
+  cyl(k, s.silver, V(-11, 0, 0), X_, 2.0, 0.95);        // PMA-1
+  mod(V(-18.3, 0, 0), X_, 12.6, 2.05);                  // Zarya
+  mod(V(-18.3, 0, 4.9), Z_, 6, 1.18);                   // Rassvet
+  k.put(s.mli, new THREE.SphereGeometry(1.3, 20, 12), new THREE.Matrix4().makeTranslation(-25.5, 0, 0));   // Zvezda-Knoten
+  mod(V(-29, 0, 0), X_, 5.4, 1.45);                     // Zvezda, schmaler Teil
+  mod(V(-34, 0, 0), X_, 4.6, 2.08);                     // Zvezda, breiter Teil
+  cyl(k, s.silver, V(-36.9, 0, 0), X_, 1.2, 1.0);
+  mod(V(-25.5, 0, 7.8), Z_, 13, 2.12);                  // Nauka
+  k.put(s.mli, new THREE.SphereGeometry(1.65, 20, 12), new THREE.Matrix4().makeTranslation(-25.5, 0, 15.9));   // Prichal
+  mod(V(-25.5, 0, -3.3), Z_, 4, 1.27);                  // Poisk
+  // Progress am Heck: Rumpf mit zwei kleinen Flügeln
+  cyl(k, s.mli, V(-41, 0, 0), X_, 6.6, 1.36, 1.36, 20); cyl(k, s.silver, V(-40, 0, 0), X_, 0.8, 1.38, 1.38, 20);
+  for (const sg of [1, -1]) panel(k, V(-42.5, sg * 3.9, 0), Y_, X_, 5.0, 1.1, s.blue);
+  // Zvezda-Solarflügel (29,7 m Spannweite)
+  for (const sg of [1, -1]) panel(k, V(-33, sg * 8.6, 0), V(0, sg, 0), V(sg, 0, 0), 12.4, 3.0, s.blue);
+  // Gitterträger über Destiny (Zenitseite): vier Längsholme, Querstreben als feine Linien, Kästen für Geräte
+  const tz = -4.2, H = 2.25, YE = 48.5;
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.rod(s.truss, V(a * H, -YE, tz + b * H), V(a * H, YE, tz + b * H), 0.16, 0.16, 6);
+  for (let y = -YE; y <= YE + 0.1; y += 4.5) {
+    const c = [[H, H], [H, -H], [-H, -H], [-H, H]];
+    for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; k.line(m.line, V(p[0], y, tz + p[1]), V(q[0], y, tz + q[1])); if (y + 4.5 <= YE + 0.1) k.line(m.line, V(p[0], y, tz + p[1]), V(q[0], y + 4.5, tz + q[1])); }
+  }
+  k.box(s.truss, V(0, 0, -2.6), 3.0, 5.0, 1.4);                                   // S0-Anbindung
+  for (const y of [-21, -14, -9, 9, 14, 21]) k.box(s.mli, V(0, y, tz), 3.6, 3.2, 3.6);   // Geräteträger S1/P1, S3/P3
+  for (const sg of [1, -1]) {
+    cyl(k, s.silver, V(0, sg * 26.5, tz), Y_, 1.6, 2.6, 2.6, 24);            // Drehgelenk (SARJ)
+    for (const y of [32, 38.5, 45]) k.box(s.truss, V(0, sg * y, tz), 3.8, 4.4, 3.8);
+    // Radiatoren des Kühlsystems (S1/P1): drei Bahnen 23 m × 3,4 m nach hinten
+    for (let j = 0; j < 3; j++) { const c = V(-13.5, sg * (10.2 + j * 3.7), tz + 0.5 + j * 0.35); k.box(s.rad, c, 23, 3.4, 0.12); k.rod(s.truss, V(-1.8, sg * (10.2 + j * 3.7), tz + 0.5), V(-2.2, sg * (10.2 + j * 3.7), tz + 0.5 + j * 0.35), 0.15, 0.15, 6); }
+    // Radiatoren der Solarmodule: nach unten
+    k.box(s.rad, V(0, sg * 38.5, tz + 9.5), 3.4, 0.12, 13);
+  }
+  // Solarflügel: vier Module je zwei Flügel; iROSA auf den inneren Bahnen (Drehachse Y = Träger, Zellen zur Sonne)
+  const wingList = [];
+  [[-45, true], [-32, true], [32, true], [45, false]].forEach(([y, ro], i) => {
+    for (const sg of [1, -1]) {
+      const out = V(0, 0, sg);
+      const kit = blanketWing(out, X_, 33.5, 4.6, 1.4, s.amber, { start: 2.2, extra: ro && !(i === 0 && sg < 0) ? (kk, u, v) => {
+        for (const e of [1, -1]) { const c = u.clone().multiplyScalar(2.2 + 9.5).addScaledVector(v, e * 3.0).addScaledVector(X_, 0.7); panel(kk, c, u, v, 18.3, 3.0, s.blue); kk.rod(s.truss, c.clone().addScaledVector(u, -9.2).addScaledVector(X_, -0.35), c.clone().addScaledVector(u, -9.2), 0.06, 0.06, 5); }
+      } : null });
+      wingList.push({ kit, at: V(0, y, tz), axis: Y_, n0: X_ });
+    }
+  });
+  // Roboterarm Canadarm2 (17,6 m) angewinkelt am Träger
+  k.rod(s.mli, V(0, 4, tz + 2.3), V(6, 8, tz + 8), 0.2, 0.2, 10); k.rod(s.mli, V(6, 8, tz + 8), V(13, 6, tz + 5), 0.2, 0.2, 10);
+  return assemble(k, { wingList, r: 55, view: 160 });
+}
+
+// ---------- Tiangong ----------
+// Tianhe 16,6 m (Ø 4,2 m), Wentian und Mengtian je 17,9 m (Ø 4,2 m), quer am Knoten: T-Form. Große Flügel der Labormodule je etwa 27 m;
+// Tianzhou-Frachter (10,6 m, Ø 3,35 m) am Heck, Shenzhou (9 m) vorn (CMSA, de.wikipedia „Chinesische Raumstation“).
+function css() {
+  const k = new Kit(), s = satMats();
+  k.put(s.mli, new THREE.SphereGeometry(1.4, 22, 14), new THREE.Matrix4().makeTranslation(4.6, 0, 0));   // Knoten
+  cyl(k, s.mli, V(1.6, 0, 0), X_, 3.2, 1.4, 1.4, 28);
+  cyl(k, s.mli, V(-0.4, 0, 0), X_, 0.8, 2.1, 1.4, 28);
+  cyl(k, s.mli, V(-4.6, 0, 0), X_, 7.6, 2.1, 2.1, 28);
+  cyl(k, s.silver, V(-10.2, 0, 0), X_, 3.6, 2.1, 2.1, 28);                                    // Versorgungsteil
+  for (const sg of [1, -1]) {   // Labormodule: schmaler Hals am Knoten, dann breit
+    cyl(k, s.mli, V(4.6, sg * 3.2, 0), Y_, 3.6, 1.4, 1.4, 24);
+    cyl(k, s.mli, V(4.6, sg * 5.4, 0), Y_, 0.8, 1.4, 2.1, 24);
+    cyl(k, s.mli, V(4.6, sg * 11.7, 0), Y_, 11.8, 2.1, 2.1, 28);
+    cyl(k, s.silver, V(4.6, sg * 18.6, 0), Y_, 2, 1.6, 1.6, 20);
+    for (let j = 0; j < 2; j++) k.box(s.rad, V(4.6 + (j ? 2.3 : -2.3), sg * 13, 0), 0.1, 6, 3.4);
+  }
+  cyl(k, s.mli, V(-17.4, 0, 0), X_, 10.6, 1.67, 1.67, 22); cyl(k, s.silver, V(-14.2, 0, 0), X_, 0.6, 1.7, 1.7, 22);   // Tianzhou
+  for (const sg of [1, -1]) panel(k, V(-19, sg * 5.2, 0), Y_, X_, 7, 1.8, s.blue);
+  // Shenzhou: Orbitalmodul, Rückkehrkapsel, Servicemodul mit Flügeln
+  k.put(s.mli, new THREE.SphereGeometry(1.1, 18, 12), new THREE.Matrix4().compose(V(6.9, 0, 0), new THREE.Quaternion(), V(1.35, 1, 1)));
+  cyl(k, s.black, V(9.2, 0, 0), X_, 2.1, 1.0, 1.25, 20); cyl(k, s.mli, V(11.5, 0, 0), X_, 2.9, 1.4, 1.4, 20);
+  for (const sg of [1, -1]) panel(k, V(11.5, sg * 5.6, 0), Y_, X_, 8, 1.9, s.blue);
+  // Flügel: Tianhe (zwei, eingekürzt) und je zwei große an den Enden der Labormodule; drehbar um Y
+  const wingList = [];
+  for (const sg of [1, -1]) wingList.push({ kit: blanketWing(V(0, sg, 0), X_, 8, 1.9, 0.5, s.blue, { start: 1.4 }), at: V(-7.2, sg * 2.1, 0), axis: Y_, n0: X_ });
+  for (const sy of [1, -1]) for (const sz of [1, -1]) wingList.push({ kit: blanketWing(V(0, 0, sz), X_, 26, 2.0, 0.5, s.blue, { start: 1.2 }), at: V(4.6, sy * 19.2, 0), axis: Y_, n0: X_ });
+  return assemble(k, { wingList, r: 28, view: 90 });
+}
+
+// ---------- Hubble ----------
+// 13,2 m lang, Ø 4,2 m am Geräteteil, Tubus Ø 3,1 m, Aperturklappe geöffnet; zwei starre Solarflügel 7,1 m × 2,6 m (seit 2002),
+// zwei Hochgewinnantennen an Auslegern (NASA „Hubble Fact Sheet“).
+function hst() {
+  const k = new Kit(), s = satMats(), m = materials();
+  const P = (z0, z1, R, mat = s.silver, n = 12) => { const kk = new Kit(); prism(kk, mat, mat, mat, n, R, z0, z1); for (const [mt, list] of kk.parts) for (const g of list) k.put(mt, g, new THREE.Matrix4().makeBasis(Y_, Z_, X_)); };
+  P(-6.6, -3.1, 2.12, s.silver, 16);                  // Achterschale (Instrumente)
+  P(-3.1, -1.4, 2.16, s.silver, 10);                  // Geräteteil, zehn Fächer
+  cyl(k, s.silver, V(2.0, 0, 0), X_, 6.8, 1.55, 1.55, 32);   // Vorderteil und Lichtschutz
+  cyl(k, s.black, V(5.35, 0, 0), X_, 0.1, 1.5, 1.5, 32);
+  for (const x of [-0.2, 1.8, 3.9]) cyl(k, s.rad, V(x, 0, 0), X_, 0.9, 1.57, 1.57, 32);   // neue Außenhaut-Felder (NOBL), hell
+  // Aperturklappe geöffnet, um das obere Scharnier nach vorn geklappt
+  k.put(s.silver, new THREE.CylinderGeometry(1.62, 1.62, 0.12, 32), new THREE.Matrix4().compose(V(6.55, 0, -1.9), new THREE.Quaternion().setFromAxisAngle(Y_, -0.5), V(1, 1, 1)));
+  k.rod(s.truss, V(5.4, 0, -1.55), V(6.2, 0, -2.5), 0.06, 0.06, 6);
+  // Hochgewinnantennen an Auslegern (oben und unten)
+  for (const sg of [1, -1]) { k.rod(s.truss, V(0.4, 0, sg * 1.55), V(0.4, 0, sg * 4.6), 0.07, 0.07, 6); dishAt2(k, m.white, V(0.4, 0, sg * 4.7), V(0, 0, sg), 1.3); }
+  const wingList = [];
+  for (const sg of [1, -1]) wingList.push({ kit: wingKit(V(0, sg, 0), X_, 1, 7.1, 2.6, { yoke: 1.0 }), at: V(-0.8, sg * 1.6, 0), axis: Y_, n0: X_ });
+  return assemble(k, { wingList, r: 7, view: 30 });
+}
+
+// ---------- Chandra ----------
+// 13,8 m lang, Solarflügel 19,5 m Spannweite (NASA/CXC „Chandra Facts“); Sonnenschutzklappe vorn geöffnet, Instrumentenmodul am Heck.
+function cxo() {
+  const k = new Kit(), s = satMats(), m = materials();
+  cyl(k, s.silver, V(-1.9, 0, 0), X_, 8.6, 0.62, 0.62, 24);      // optische Bank
+  const kk = new Kit(); prism(kk, m.gold, m.gold, m.gold, 8, 1.55, 2.4, 5.0);   // Raumfahrzeugmodul um den Spiegel
+  for (const [mt, list] of kk.parts) for (const g of list) k.put(mt, g, new THREE.Matrix4().makeBasis(Y_, Z_, X_));
+  cyl(k, s.silver, V(6.0, 0, 0), X_, 2.0, 0.95, 0.95, 24);       // Sonnenschutz
+  k.box(s.silver, V(7.05, 0, -1.55), 0.1, 1.8, 1.4, X_, Z_);      // geöffnete Klappe
+  k.box(s.silver, V(-6.5, 0, 0), 1.1, 1.6, 1.6);                  // Instrumentenmodul (ACIS, HRC)
+  cyl(k, s.black, V(-7.0, 0, 0), X_, 0.15, 0.5, 0.5, 16);
+  const wingList = [];
+  for (const sg of [1, -1]) wingList.push({ kit: wingKit(V(0, sg, 0), Z_, 3, 2.3, 1.55, { yoke: 0.9 }), at: V(3.6, sg * 1.5, 0), axis: Y_, n0: Z_ });
+  return assemble(k, { wingList, r: 9.8, view: 36 });
+}
+
+// ---------- Fermi ----------
+// Large Area Telescope 1,8 m × 1,8 m × 0,72 m oben auf dem Bus, darunter die 14 Detektoren des Burst Monitor (zwölf NaI-Scheiben,
+// zwei BGO-Zylinder), zwei Solarflügel (NASA „Fermi Spacecraft“).
+function fermi() {
+  const k = new Kit(), s = satMats(), m = materials();
+  k.box(m.gold, V(0, 0, 0.4), 2.2, 2.2, 1.6);                        // Bus
+  k.box(s.rad, V(0, 0, -0.78), 1.85, 1.85, 0.72);                    // LAT (weiße Thermalhülle)
+  for (let i = -2; i <= 2; i++) for (const a of [0, 1]) { const p = i * 0.37; k.line(m.line, a ? V(p, -0.93, -1.15) : V(-0.93, p, -1.15), a ? V(p, 0.93, -1.15) : V(0.93, p, -1.15)); }
+  for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let j = 0; j < 3; j++) cyl(k, s.silver, V(x * 1.16, y * (0.6 + j * 0.22), 0.2), X_.clone().multiplyScalar(x), 0.15, 0.08, 0.08, 12);
+  for (const sg of [1, -1]) cyl(k, s.silver, V(0, sg * 1.2, 0.9), Y_, 0.35, 0.09, 0.09, 12);
+  k.rod(s.truss, V(0, 0, 1.2), V(-0.6, 0, 2.6), 0.05, 0.05, 6); dishAt2(k, m.white, V(-0.7, 0, 2.7), V(0, 0, 1), 1.0);
+  const wingList = [];
+  for (const sg of [1, -1]) wingList.push({ kit: wingKit(V(0, sg, 0), X_, 2, 1.6, 1.5, { yoke: 0.5 }), at: V(0, sg * 1.1, 0.5), axis: Y_, n0: X_ });
+  return assemble(k, { wingList, r: 4.5, view: 16 });
+}
+
+// ---------- Erdbeobachtung und Wetter (vereinfachte Busse, Instrumente zur Erde) ----------
+// Terra: Bus 6,8 m × 3,5 m × 3,5 m, ein großer Solarflügel, Instrumente MODIS, ASTER, MISR, CERES, MOPITT (NASA „Terra Spacecraft“).
+function terra() {
+  const k = new Kit(), s = satMats(), m = materials();
+  k.box(m.gold, V(0, 0, 0), 6.8, 3.5, 3.5);
+  k.box(s.silver, V(1.8, 0.6, 2.1), 1.6, 1.2, 0.8); k.box(s.silver, V(-0.4, -0.8, 2.15), 1.4, 1.2, 0.9);   // MODIS, MISR
+  for (const [x, y] of [[2.6, -1.0], [0.9, 1.1], [-1.9, 0.6]]) cyl(k, s.rad, V(x, y, 2.2), Z_, 0.9, 0.35, 0.35, 16);   // ASTER-Teleskope
+  for (const sg of [1, -1]) cyl(k, s.silver, V(-3.0, sg * 1.0, 2.0), Y_, 0.6, 0.4, 0.4, 16);   // CERES
+  k.rod(s.truss, V(-2.8, 0, -1.75), V(-2.8, 0, -3.8), 0.06, 0.06, 6); dishAt2(k, m.white, V(-2.8, 0, -3.9), V(0, 0, -1), 1.2);
+  const wingList = [{ kit: wingKit(V(0, -1, 0), X_, 4, 2.2, 4.6, { yoke: 1.4 }), at: V(-2.0, -1.75, 0), axis: Y_, n0: X_ }];
+  return assemble(k, { wingList, r: 7, view: 26 });
+}
+// Landsat 9: Bus etwa 3 m × 2,4 m × 4,3 m, Instrumente OLI-2 und TIRS-2, ein Solarflügel (NASA „Landsat 9 Spacecraft“).
+function landsat() {
+  const k = new Kit(), s = satMats(), m = materials();
+  const kk = new Kit(); prism(kk, m.gold, m.gold, m.gold, 6, 1.45, -2.0, 1.3);
+  for (const [mt, list] of kk.parts) for (const g of list) k.put(mt, g);
+  k.box(s.silver, V(0.3, 0, 2.0), 1.9, 1.5, 1.2); k.box(s.rad, V(-0.9, 0.2, 1.8), 0.9, 1.2, 0.8);   // OLI-2, TIRS-2
+  cyl(k, s.black, V(0.3, 0, 2.62), Z_, 0.05, 0.4, 0.4, 16);
+  const wingList = [{ kit: wingKit(V(0, 1, 0), X_, 3, 2.0, 1.9, { yoke: 1.2 }), at: V(0, 1.4, -1.2), axis: Y_, n0: X_ }];
+  return assemble(k, { wingList, r: 5, view: 20 });
+}
+// NOAA 21 (JPSS-2): LEOStar-3-Bus, großer Solarflügel an langem Joch; VIIRS, ATMS, CrIS, OMPS (NOAA/NASA „JPSS-2“).
+function jpss() {
+  const k = new Kit(), s = satMats(), m = materials();
+  k.box(m.black, V(0, 0, 0), 3.2, 1.9, 1.9);
+  k.box(s.silver, V(0.9, 0, 1.25), 1.3, 1.1, 0.6); cyl(k, s.rad, V(-0.7, 0.4, 1.25), Y_, 0.7, 0.35, 0.35, 16); k.box(s.rad, V(-0.5, -0.5, 1.2), 0.8, 0.6, 0.5);
+  const wingList = [{ kit: wingKit(V(0, -1, 0), X_, 5, 1.6, 2.1, { yoke: 2.2 }), at: V(-0.6, -0.95, 0), axis: Y_, n0: X_ }];
+  return assemble(k, { wingList, r: 5.5, view: 22 });
+}
+// GOES 19 (GOES-R-Reihe): Bus 6,1 m × 5,6 m × 3,9 m (gestaut), ABI und GLM zur Erde, ein Solarflügel mit fünf Paneelen nach Süden,
+// Magnetometer-Ausleger 8,5 m nach Norden (NOAA/NASA „GOES-R Spacecraft Overview“).
+function goes() {
+  const k = new Kit(), s = satMats(), m = materials();
+  k.box(m.gold, V(0, 0, 0), 3.2, 3.0, 3.9);
+  k.box(s.rad, V(0.5, 0, 2.4), 1.8, 1.6, 0.9); k.box(s.black, V(1.2, 0, 2.86), 0.7, 0.9, 0.05);   // ABI mit Öffnung
+  k.box(s.silver, V(-0.9, 0.6, 2.2), 0.8, 0.8, 0.6); cyl(k, s.glass, V(-0.9, 0.6, 2.55), Z_, 0.1, 0.25, 0.25, 16);   // GLM
+  k.box(s.rad, V(0, 1.55, -0.5), 2.6, 0.08, 2.6);                                               // Radiator
+  k.rod(s.truss, V(-1.0, -1.5, -1.2), V(-1.0, -9.8, -1.2), 0.04, 0.04, 6); k.box(s.silver, V(-1.0, -9.8, -1.2), 0.3, 0.3, 0.3);   // Magnetometer
+  const wingList = [{ kit: wingKit(V(0, 1, 0), X_, 5, 2.4, 3.3, { yoke: 2.2 }), at: V(0, 1.5, 0), axis: Y_, n0: X_ }];
+  return assemble(k, { wingList, r: 11, view: 40 });
+}
+const SAT_BUILD = { iss, css, hst, cxo, fermi, terra, landsat, jpss, goes };
+export function satModel(key) { const f = SAT_BUILD[key]; return f ? f() : null; }

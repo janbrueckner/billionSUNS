@@ -15,6 +15,11 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   Objekte hinter Hindernissen werden als „verdeckt“ gemeldet. Nordrichtung des Scans mit dem Regler ausrichten,
   Beobachtungsplatz per „Standort im Scan setzen“ festlegen. Der Scan bleibt nur auf diesem Gerät gespeichert.
 - **Teleskopaufnahmen**: Antippen eines Objekts lädt Bilder aus den eingeschalteten Quellen; „Teleskop“ öffnet einen zoombaren Ganzhimmel-Viewer.
+- **Erde und Satelliten**: Erdmodell mit Tag-Nacht-Grenze, Stadtlichtern (NASA Black Marble 2016), Relief und Meeresglanz
+  (`tools/earth_maps.py`). Dazu ISS, Tiangong, Hubble, Chandra, Fermi, Terra, Landsat 9, NOAA 21 und GOES 19 an ihrer momentanen Position:
+  Bahnelemente von CelesTrak (Vorrat in `data/sats.json` aus `tools/sats_fetch.py`, in der App höchstens alle 6 h frisch, nach der
+  CelesTrak-Nutzungsregel), Lage nach SGP4 (`vendor/satellite.js`), eigene 3D-Modelle aus veröffentlichten Maßen mit Solarflügeln
+  zur Sonne und Erdschatten. Antippen fliegt hin und folgt dem Satelliten.
 - **Entdecken**: NASA-Bild des Tages, Mars-Rover, Erde (EPIC), freie Archivsuche.
 - **Wikipedia**: jedes Objekt verlinkt einen Artikel, der in der App gelesen wird (deutsch bzw. englisch). Für Titel, die nicht
   direkt passen (Begriffsklärungen wie „Vega“, Katalognamen, fehlende Artikel), führt `data/wikimap.json` zum richtigen Artikel:
@@ -22,7 +27,7 @@ LiDAR-Umgebung und öffentliche Teleskopaufnahmen.
   eigenen gibt, zum allgemeinen (Zwerggalaxie, Galaxienhaufen …) mit Hinweis. Erzeugt und gegen beide Wikipedias geprüft mit
   `tools/wiki_map.py` aus der Objektliste der App (`window.wikiAudit()` mit `?debug`).
 - **Kosmos**: 3D-Flug von der Sonne über die Milchstraße, Lokale Gruppe und Lokales Volumen zu Virgo-Haufen, Großem Attraktor,
-  Laniakea, kosmischem Netz und Hintergrundstrahlung; alle bestätigten Exoplaneten mit Entfernung als Punkte, im Filter abschaltbar. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
+  Laniakea, kosmischem Netz und Hintergrundstrahlung; Laniakea, Virgo- und Hydra-Centaurus-Superhaufen und die Nachbar-Einzugsgebiete als eigene 3D-Modelle mit Strömungslinien (`tools/cosmos_basins.py`: 2MRS-Dichte nach Leuchtkraft, Zone hinter der Milchstraße aufgefüllt, Potential und Strömung nach linearer Theorie, Becken als Wasserscheiden → `data/cosmos/struct.*`); alle bestätigten Exoplaneten mit Entfernung als Punkte, im Filter abschaltbar. Antippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.
   Milchstraße als Modell nach Messungen (Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, R0 GRAVITY 2021);
   Galaxien bis ~12 Mpc mit gemessenen Entfernungen aus der Local Volume Database (Pace 2025);
   60 große Galaxien (Magellansche Wolken, Andromeda, M33, M51, M81, Sombrero, NGC 4631 …) als eigene 3D-Modelle: selbst berechnete
@@ -90,7 +95,7 @@ Standort und Lagesensoren funktionieren nur über HTTPS. Das bietet GitHub Pages
 `python3 -m http.server 8000` im Ordner starten und `http://localhost:8000` öffnen.
 
 ## Lizenzen
-Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), beide in `vendor/`.
+Sterndaten: d3-celestial / HYG (BSD-3). Astronomy Engine (MIT), three.js (MIT), satellite.js (MIT, SGP4), alle in `vendor/`. Satelliten-Bahnelemente: CelesTrak (Daten der US Space Force).
 Schriften: Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1), in `vendor/fonts/`. Bahndaten der Kleinkörper: NASA/JPL Small-Body Database.
 Aladin Lite (CDS, GPLv3) wird zur Laufzeit vom CDS geladen.
 Musik: Komposition, Partitur und Klangbearbeitung eigene Arbeit. Klänge: BBC Symphony Orchestra Discover, Spitfire Originals und LABS (Spitfire Audio). „Pulsar“ kommt ganz ohne Aufnahmen aus.

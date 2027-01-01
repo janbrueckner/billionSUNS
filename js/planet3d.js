@@ -2,6 +2,9 @@
 // Welt-Koordinaten = ICRF/J2000 äquatorial, Einheit = Äquatorradius des Planeten.
 import * as THREE from 'three';
 import { procBody } from './bodies.js';
+import { earthMaterial, atmosphere } from './earth.js';
+import { satState, satOrbit, satPeriodMin, satName } from './sats.js';
+import { satModel } from './probes3d.js';
 export { SHAPES } from './bodies.js';
 import { tl, EN, moonName } from './i18n.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -22,7 +25,7 @@ export const BODIES = {
   Uranus: { de: 'Uranus', r: 25559, rp: 24973, pole: () => [257.311, -15.175], W: [203.81, -501.1600928], proc: 'uranus', rings: 'uranus', map: 'schematisch', mapEn: 'schematic' },
   Neptune: { de: tl('Neptun', 'Neptune'), wde: 'Neptun', r: 24764, rp: 24341, pole: (T) => { const N = (357.85 + 52.316 * T) * D2R; return [299.36 + 0.70 * Math.sin(N), 43.46 - 0.51 * Math.cos(N)]; }, W: [249.978, 541.1397757], tex: 'neptune', map: 'Voyager 2' },
   Pluto: { de: 'Pluto', r: 1188.3, pole: () => [132.993, -6.163], W: [302.695, 56.3625225], tex: 'pluto', map: 'New Horizons' },
-  Earth: { de: tl('Erde', 'Earth'), wde: 'Erde', r: 6378.137, rp: 6356.752, pole: (T) => [0.00 - 0.641 * T, 90.00 - 0.557 * T], W: [190.147, 360.9856235], tex: 'earth', map: 'NASA Blue Marble' },
+  Earth: { de: tl('Erde', 'Earth'), wde: 'Erde', r: 6378.137, rp: 6356.752, pole: (T) => [0.00 - 0.641 * T, 90.00 - 0.557 * T], W: [190.147, 360.9856235], tex: 'earth', map: 'NASA Blue Marble', map2: ['; Stadtlichter: NASA Black Marble 2016 (Suomi NPP/VIIRS)', '; city lights: NASA Black Marble 2016 (Suomi NPP/VIIRS)'] },
   Moon: { de: tl('Mond', 'Moon'), wde: 'Mond', r: 1737.4, pole: (T) => [269.9949 + 0.0031 * T, 66.5392 + 0.0130 * T], W: [38.3213, 13.17635815], tex: 'moon', map: 'LRO WAC' },
   'minor:1': { de: 'Ceres', r: 482.1, rp: 445.9, pole: () => [291.418, 66.764], W: [170.650, 952.1532635], tex: 'ceres', map: 'Dawn FC', helio: true },
 };
@@ -161,12 +164,14 @@ export class SystemScene {
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.08));
     const sun = this.sun = new THREE.DirectionalLight(0xfff6e8, 4);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004;
-    const sc = sun.shadow.camera; sc.left = -2.6; sc.right = 2.6; sc.top = 2.6; sc.bottom = -2.6; sc.near = 1; sc.far = 400;
+    const sc = sun.shadow.camera; sc.left = -2.6; sc.right = 2.6; sc.top = 2.6; sc.bottom = -2.6; sc.near = 1; sc.far = 400; sc.updateProjectionMatrix();
     this.scene.add(sun, sun.target);
     const d = this.def;
-    const mat = new THREE.MeshLambertMaterial({ map: d.tex ? mapTex(d.tex) : procTex(d.proc) });
+    const mat = d.tex === 'earth' ? earthMaterial() : new THREE.MeshLambertMaterial({ map: d.tex ? mapTex(d.tex) : procTex(d.proc) });
+    mat.shadowSide = THREE.FrontSide;   // Tagseite in die Schattenkarte: sonst fehlt der Kernschatten dicht über der Oberfläche (Satelliten)
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 80), mat);
     this.planet.matrixAutoUpdate = false; this.planet.receiveShadow = true; this.planet.castShadow = true;
+    if (d.tex === 'earth') this.planet.add(atmosphere(() => this.sun.position));
     this.scene.add(this.planet);
     if (d.rings) { this.rings = ringMesh(d.rings, d.r); this.scene.add(this.rings); }
     this.moons = new Map(); this.boost = 1; this.showOrbits = false; this.focus = null;
@@ -178,27 +183,28 @@ export class SystemScene {
     const g = this.orbitGroup;
     // Bahnen ändern sich innerhalb eines Tages kaum: nur bei neuer Auswahl oder nach mehr als einem Tag Simulationszeit neu
     // berechnen (sonst rechnet z. B. Jupiter in jedem Bild 800 Mondpositionen und übersetzt den Linien-Shader neu)
-    const key = this.showOrbits && this.moonList ? this.moonList.map(m => m.name).join('|') + '#' + this.focus : '';
+    const all = this.moonList ? this.moonList.concat(this.satList || []) : null;
+    const key = this.showOrbits && all ? all.map(m => m.name).join('|') + '#' + this.focus : '';
     if (key && key === this._orbKey && this.time && Math.abs(this.time.tt - this._orbT) < 1) return;
     this._orbKey = key; this._orbT = this.time ? this.time.tt : 0;
     g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); g.clear();
     this.orbitExt = null;
-    if (!this.showOrbits || !this.moonList) return;
+    if (!this.showOrbits || !all) return;
     const R = this.def.r, gv = this.gdir ? v3(this.gdir) : null, ext = [];
     let ext3 = 0;
-    for (const m of this.moonList) {
-      const raw = moonOrbit(this.id, m.name, this.time);
+    for (const m of all) {
+      const raw = m.sat ? satOrbit(m.sat, this.date).map(e => this.ecefToWorld(e).toArray()) : moonOrbit(this.id, m.name, this.time);
       if (raw.length < 3) continue;
       const flat = [];
       let sep = 0;
       for (const v of [...raw, raw[0]]) {
         const x = v[0] / R, y = v[1] / R, z = v[2] / R; flat.push(x, y, z);
         const l2 = x * x + y * y + z * z, d = gv ? x * gv.x + y * gv.y + z * gv.z : 0;
-        sep = Math.max(sep, Math.sqrt(Math.max(0, l2 - d * d))); ext3 = Math.max(ext3, Math.sqrt(l2));
+        if (!m.sat) { sep = Math.max(sep, Math.sqrt(Math.max(0, l2 - d * d))); ext3 = Math.max(ext3, Math.sqrt(l2)); }
       }
-      ext.push(sep);
+      if (!m.sat) ext.push(sep);
       const on = this.focus === m.name;
-      const mat = new LineMaterial({ color: on ? 0xffb547 : 0x46d6e6, linewidth: on ? 2.4 : 1.4, transparent: true, opacity: on ? 1 : 0.6, depthWrite: false });
+      const mat = new LineMaterial({ color: on ? 0xffb547 : m.sat ? 0xd4f3f6 : 0x46d6e6, linewidth: on ? 2.4 : m.sat ? 1.1 : 1.4, transparent: true, opacity: on ? 1 : m.sat ? 0.38 : 0.6, depthWrite: false });
       const line = new Line2(new LineGeometry().setPositions(flat), mat); line.computeLineDistances();
       line.userData.moon = m.name; g.add(line);
     }
@@ -218,6 +224,7 @@ export class SystemScene {
   update(date, obs) {
     const d = this.def, R = d.r;
     const t0 = A.MakeTime(date);
+    this.date = date;
     let g;
     if (d.helio) g = this.minorState ? { dist: this.minorState.dist, ra: this.minorState.ra / 15, dec: this.minorState.dec } : null;
     else { const e = A.Equator(this.id, t0, obs, false, true); g = { dist: e.dist, ra: e.ra, dec: e.dec }; }
@@ -251,6 +258,8 @@ export class SystemScene {
       return { ...m, p, distR: m.v ? Math.hypot(...m.v) / R : 0 };
     });
     this.extent = Math.max(1.6, ...this.moonList.map(m => m.distR * 1.08));
+    this.satList = this.satDefs && this.showSats !== false ? this.placeSats(date) : [];
+    this.hideSatNodes();
     this.buildOrbits();
     // Ausdehnung im Blick von der Erde (senkrecht zur Sichtlinie); mit Bahnen: ganze Bahnen
     const gv = this.gdir ? v3(this.gdir) : null;
@@ -261,9 +270,59 @@ export class SystemScene {
     let ext = seps.length ? seps[seps.length - 1] : 0;
     if (seps.length > 2 && ext > 2 * seps[seps.length - 2]) ext = seps[seps.length - 2];
     this.extentEarth = Math.max(this.rings ? 2.4 : 1.6, ext * 1.12);
+    this.moonList = this.moonList.concat(this.satList);
     return this;
   }
   setBoost(b) { this.boost = b; }
+  // ---------- Satelliten (nur Erde) ----------
+  setSats(list) { this.satDefs = list; this.satNodes = this.satNodes || new Map(); }
+  ecefToWorld(e) { const a = this.axes; return new THREE.Vector3(a.X[0] * e[0] + a.Y[0] * e[1] + a.Z[0] * e[2], a.X[1] * e[0] + a.Y[1] * e[1] + a.Z[1] * e[2], a.X[2] * e[0] + a.Y[2] * e[1] + a.Z[2] * e[2]); }
+  satNode(s) {
+    let n = this.satNodes.get(s.id);
+    if (n === undefined) {
+      const md = satModel(s.model); n = md ? { md } : null; this.satNodes.set(s.id, n);
+      if (md) { md.group.matrixAutoUpdate = false; md.group.visible = false; md.group.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); this.scene.add(md.group); }
+    }
+    return n;
+  }
+  hideSatNodes() { if (this.satNodes) for (const [id, n] of this.satNodes) if (n && !(this.satList || []).some(m => m.sat.id === id)) n.md.group.visible = false; }
+  // Lage (erdfest aus SGP4, über die Achsen des Erdmodells ins ICRF), Fluglage und Solarflügel zur Sonne
+  placeSats(date) {
+    const R = this.def.r, sun = v3(this.sunDir), out = [], ZE = v3(this.axes.Z);
+    for (const s of this.satDefs) {
+      const st = satState(s, date); if (!st) continue;
+      const pw = this.ecefToWorld(st.ecef), c = Math.cos(st.gst), sn = Math.sin(st.gst), v = st.vel;
+      const vw = this.ecefToWorld([v[0] * c + v[1] * sn, -v[0] * sn + v[1] * c, v[2]]).normalize();   // inertiale Flugrichtung
+      const p = pw.clone().multiplyScalar(1 / R);
+      let bx, by, bz;
+      if (s.att === 'inertial') {   // Teleskop quer zur Sonne, Sonne auf der Flügelseite; je Teleskop ein anderes Ziel
+        bz = sun.clone().negate(); bx = new THREE.Vector3().crossVectors(sun, ZE); if (bx.lengthSq() < 1e-8) bx.set(1, 0, 0);
+        bx.normalize().applyAxisAngle(sun, (s.id % 360) * D2R); by = new THREE.Vector3().crossVectors(bz, bx);
+      } else { bz = pw.clone().normalize().negate(); by = new THREE.Vector3().crossVectors(bz, vw).normalize(); bx = new THREE.Vector3().crossVectors(by, bz); }
+      const n = this.satNode(s);
+      if (n) {
+        const md = n.md, sc = 1 / (R * 1000);
+        md.group.matrix.makeBasis(bx, by, bz).scale(new THREE.Vector3(sc, sc, sc)).setPosition(p); md.group.matrixWorldNeedsUpdate = true;
+        const sl = new THREE.Vector3(sun.dot(bx), sun.dot(by), sun.dot(bz));
+        for (const w of md.wings) {
+          const sp = sl.clone().addScaledVector(w.axis, -w.axis.dot(sl)); if (sp.lengthSq() < 1e-8) continue;
+          sp.normalize(); w.pivot.quaternion.setFromAxisAngle(w.axis, Math.atan2(w.axis.dot(new THREE.Vector3().crossVectors(w.n0, sp)), w.n0.dot(sp)));
+        }
+        n.r = md.r;
+      }
+      out.push({ name: 'sat:' + s.id, label: satName(s), r: (n ? n.r : s.size / 2) / 1000, v: pw.toArray(), p, sat: s, st, period: satPeriodMin(s) / 1440, distR: pw.length() / R, approx: false });
+    }
+    return out;
+  }
+  // Bild für Bild: Erddrehung und Satelliten zur Zeit date (die Monde ändern sich in Sekunden nicht sichtbar)
+  live(date) {
+    if (!this.satDefs || this.showSats === false || !this.axes) return;
+    const time = A.MakeTime(date), ax = bodyAxes(this.def, time), d = this.def;
+    this.planet.matrix.makeBasis(v3(ax.X).negate(), v3(ax.Z), v3(ax.Y)).multiply(new THREE.Matrix4().makeScale(1, (d.rp || d.r) / d.r, 1));
+    this.axes = ax; this.date = date;
+    this.satList = this.placeSats(date);
+    this.moonList = this.moonList.filter(m => !m.sat).concat(this.satList);
+  }
 }
 
 // ---------- Bedienung (gemeinsam für Planeten- und Sonnensystemansicht) ----------
@@ -341,7 +400,7 @@ export class Orrery {
       // nur bei neuem System neu aufbauen (sonst flackert die Markierung beim Zeitregler)
       this.labelsEl.innerHTML = ''; this.labels = new Map();
       for (const m of sys.moonList) {
-        const el = document.createElement('div'); el.className = 'olabel'; el.innerHTML = `<i></i><span>${moonName(m.name)}</span>`;
+        const el = document.createElement('div'); el.className = 'olabel' + (m.sat ? ' sat' : ''); el.innerHTML = `<i></i><span>${m.label || moonName(m.name)}</span>`;
         this.labelsEl.appendChild(el); this.labels.set(m.name, el);
       }
       this.lw = new Map([...this.labels].map(([n, el]) => [n, el.querySelector('span').offsetWidth + 22]));
@@ -386,9 +445,12 @@ export class Orrery {
   // Mond anfliegen und ihm folgen (auch beim Verschieben der Zeit)
   focusMoon(name) {
     const s = this.sys, m = s && s.moonList.find(x => x.name === name); if (!m) return;
-    const sr = (m.r / s.def.r) * s.boost, get = () => this.moonWorld(name);
+    const sr = (m.r / s.def.r) * (m.sat ? 1 : s.boost), get = () => this.moonWorld(name);
     this.controls.minDistance = sr * 1.3;
-    this.flyTo(get, Math.max(sr * 8, 0.002), null, 1200); this.follow = get; this.userMoved = true;
+    // Satelliten von der Sonnenseite und etwas von oben anfliegen, die Erde im Hintergrund
+    let dir = null;
+    if (m.sat) { const up = m.p.clone().normalize(), sun = v3(s.sunDir), side = new THREE.Vector3().crossVectors(up, sun); dir = sun.multiplyScalar(0.8).addScaledVector(up, 0.45).addScaledVector(side, 0.35).normalize(); }
+    this.flyTo(get, m.sat ? sr * 4 : Math.max(sr * 8, 0.002), dir, m.sat ? 1600 : 1200); this.follow = get; this.userMoved = true;
   }
   // zurück zum Planeten, Blickrichtung bleibt
   focusPlanet() {
@@ -417,6 +479,7 @@ export class Orrery {
   }
   frame() {
     const s = this.sys, c = this.controls, cam = this.camera;
+    if (s.satDefs && s.clock) s.live(s.clock());
     if (this.fly) {
       const f = this.fly, t = Math.min(1, (performance.now() - f.t0) / f.dur), e = ease(t), g = f.goal();
       const tgt = f.from.clone().lerp(g, e), d = Math.exp(Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e);
@@ -428,10 +491,12 @@ export class Orrery {
       if (dl.lengthSq() > 0) { c.target.add(dl); cam.position.add(dl); }
     }
     c.update();
-    const dist = cam.position.distanceTo(c.target), near = Math.max(1e-6, dist * 0.004);
+    const dist = cam.position.distanceTo(c.target), near = Math.max(1e-10, dist * 0.004);
     // Bahn des angeflogenen Mondes aus der Nähe ausblenden (liefe sonst als Strich durch die Kugel)
-    const fm = this.follow && s.focus && s.moonList.find(m => m.name === s.focus), fr = fm ? (fm.r / s.def.r) * s.boost : 0;
-    s.orbitGroup.children.forEach(l => { l.visible = !(fm && l.userData.moon === fm.name && dist < fr * 60); });
+    const fm = this.follow && s.focus && s.moonList.find(m => m.name === s.focus), fr = fm ? (fm.r / s.def.r) * (fm.sat ? 1 : s.boost) : 0;
+    s.orbitGroup.children.forEach(l => { l.visible = !(fm && l.userData.moon === fm.name && dist < fr * (fm.sat ? 400 : 60)); });
+    // Satellitenmodelle nur zeichnen, wenn sie mindestens einen halben Bildpunkt groß erscheinen
+    if (s.satNodes) { const kp = 1 / Math.tan(cam.fov * D2R / 2) * (this.h || 1) / 2; for (const m of s.moonList) if (m.sat) { const n = s.satNodes.get(m.sat.id); if (n) n.md.group.visible = m.r / s.def.r / Math.max(1e-12, m.p.distanceTo(cam.position)) * kp > 0.5; } }
     if (Math.abs(cam.near - near) > near * 0.2) { cam.near = near; cam.updateProjectionMatrix(); }
     this.renderer.render(s.scene, cam);
     const w = this.w || 1, h = this.h || 1, camPos = cam.position, placed = [], byName = new Map(s.moonList.map(m => [m.name, m]));
@@ -450,7 +515,7 @@ export class Orrery {
       el.hidden = false; el.classList.toggle('behind', behind);
       const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h;
       // Ring passt sich der sichtbaren Mondscheibe an
-      const pr = off ? 0 : ((m.r / s.def.r) * s.boost / dM) * kPx, ring = Math.min(240, Math.max(14, 2 * pr + 12));
+      const pr = off ? 0 : ((m.r / s.def.r) * (m.sat ? 1 : s.boost) / dM) * kPx, ring = Math.min(240, Math.max(14, 2 * pr + 12));
       el.style.setProperty('--d', ring.toFixed(1) + 'px');
       // Namen nicht übereinander schreiben: verdeckter Name wird ausgeblendet, der Kreis bleibt
       const lw = this.lw.get(name) || 80, r = [x - ring / 2, y - 9, x + ring / 2 + lw - 14, y + 9];

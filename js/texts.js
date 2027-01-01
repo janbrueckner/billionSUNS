@@ -23,6 +23,7 @@ const BODY_TEXT_DE = {
   'minor:50000': 'Großes Kuipergürtel-Objekt mit dem Mond Weywot und einem Ring, der überraschend weit außerhalb der Roche-Grenze liegt.',
   'minor:225088': 'Eines der größten Objekte jenseits von Neptun, auffällig rötlich, mit dem Mond Xiangliu.',
   'minor:90482': 'Kuipergürtel-Objekt in derselben 2:3-Resonanz mit Neptun wie Pluto – steht aber stets auf der gegenüberliegenden Seite seiner Bahn. Mond: Vanth.',
+  'minor:308933': 'Einer der Körper mit den extremsten bekannten Bahnen: Er kommt der Sonne bis auf 24 AE nahe – innerhalb der Neptunbahn – und entfernt sich bis auf rund 1600 AE. Ein Umlauf dauert über 20.000 Jahre. Entdeckt 2006 in Daten des Sloan Digital Sky Survey; er könnte aus der inneren Oortschen Wolke stammen (Becker et al. 2008). Sein Durchmesser ist nur geschätzt, rund 100 km.',
   'minor:486958': 'Ein urtümlicher Körper aus zwei verschmolzenen Teilen. New Horizons flog am 1. Januar 2019 vorbei – das fernste Objekt, das je eine Sonde besucht hat.',
   'minor:1I': 'Der erste bekannte Besucher aus einem anderen Sternsystem, 2017 entdeckt. Auf einer hyperbolischen Bahn verlässt er das Sonnensystem für immer.',
   'minor:2I': 'Der erste bekannte interstellare Komet, 2019 entdeckt; er fliegt auf einer hyperbolischen Bahn wieder hinaus.',
@@ -76,6 +77,7 @@ const BODY_TEXT_EN = {
   'minor:50000': 'A large Kuiper belt object with the moon Weywot and a ring that lies surprisingly far outside the Roche limit.',
   'minor:225088': 'One of the largest objects beyond Neptune, strikingly reddish, with the moon Xiangliu.',
   'minor:90482': 'A Kuiper belt object in the same 2:3 resonance with Neptune as Pluto – but always on the opposite side of its orbit. Moon: Vanth.',
+  'minor:308933': 'One of the bodies with the most extreme known orbits: it comes within 24 AU of the Sun – inside Neptune’s orbit – and recedes to about 1,600 AU. One orbit takes more than 20,000 years. Discovered in 2006 in Sloan Digital Sky Survey data; it may come from the inner Oort cloud (Becker et al. 2008). Its diameter is only estimated, about 100 km.',
   'minor:486958': 'A primordial body made of two merged lobes. New Horizons flew past on 1 January 2019 – the most distant object ever visited by a probe.',
   'minor:1I': 'The first known visitor from another star system, discovered in 2017. On a hyperbolic trajectory it is leaving the Solar System forever.',
   'minor:2I': 'The first known interstellar comet, discovered in 2019; it is flying back out on a hyperbolic trajectory.',
@@ -118,7 +120,7 @@ const WIKI_BODY = {
   Saturn: 'Saturn (Planet)', Uranus: 'Uranus (Planet)', Neptune: 'Neptun (Planet)', Pluto: 'Pluto',
   'minor:1': '(1) Ceres', 'minor:4': '(4) Vesta', 'minor:136199': '(136199) Eris', 'minor:136108': '(136108) Haumea', 'minor:136472': '(136472) Makemake',
   'minor:90377': '(90377) Sedna', 'minor:50000': '(50000) Quaoar', 'minor:225088': '(225088) Gonggong', 'minor:90482': '(90482) Orcus',
-  'minor:486958': '(486958) Arrokoth', 'minor:1I': '1I/ʻOumuamua', 'minor:2I': '2I/Borisov', 'minor:3I': '3I/ATLAS',
+  'minor:308933': '(308933) 2006 SQ372', 'minor:486958': '(486958) Arrokoth', 'minor:1I': '1I/ʻOumuamua', 'minor:2I': '2I/Borisov', 'minor:3I': '3I/ATLAS',
 };
 // Suchbegriff bzw. Artikelname; der Leser in wiki.js fällt auf die Volltextsuche zurück
 const wiki = q => q;

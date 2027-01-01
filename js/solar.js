@@ -9,6 +9,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { BODIES, bodyAxes, mapTex, procTex, ringMesh, MOON_TEX, MOON_COLOR, moonPositions, moonOrbit, loadMoons, setOrbitUp, ease, bindTap, labelAt, v3 } from './planet3d.js';
 import { procBody } from './bodies.js';
+import { earthMaterial, atmosphere } from './earth.js';
 import { helioEqj } from './minor.js';
 import { bvColor } from './astro.js';
 import { tl, moonName } from './i18n.js';
@@ -25,7 +26,7 @@ const ZERO = new THREE.Vector3();
 export const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 export const PERIOD = { Mercury: 87.969, Venus: 224.701, Earth: 365.256, Mars: 686.980, Jupiter: 4332.59, Saturn: 10759.22, Uranus: 30688.5, Neptune: 60182, Pluto: 90560 }; // Tage
 // grobe mittlere Radien (km), nur für die Darstellung der Kugel
-const MINOR_R = { '4': 262.7, '1': 470, '136199': 1163, '136108': 780, '136472': 715, '90377': 500, '50000': 545, '225088': 615, '90482': 455, '486958': 9, '1I': 0.1, '2I': 0.5, '3I': 1 };
+const MINOR_R = { '4': 262.7, '1': 470, '136199': 1163, '136108': 780, '136472': 715, '90377': 500, '308933': 55, '50000': 545, '225088': 615, '90482': 455, '486958': 9, '1I': 0.1, '2I': 0.5, '3I': 1 };
 const COL = { sun: '#ffe3a3', planet: '#ffb547', dwarf: '#e8975a', kbo: '#c98a62', visitor: '#ff5468', moon: '#46d6e6', asteroid: '#b9a58c' };   // wie js/categories.js
 const SUN_R = 695700;
 
@@ -143,8 +144,10 @@ export class SolarView {
   }
   bodyNode(def, segs) {
     const g = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segs, Math.round(segs * 0.65)), new THREE.MeshLambertMaterial({ map: def.tex ? mapTex(def.tex) : procTex(def.proc) }));
+    const earth = def.tex === 'earth';
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, earth ? 96 : segs, Math.round((earth ? 96 : segs) * 0.65)), earth ? earthMaterial() : new THREE.MeshLambertMaterial({ map: def.tex ? mapTex(def.tex) : procTex(def.proc) }));
     mesh.matrixAutoUpdate = false; g.add(mesh); g.userData.mesh = mesh;
+    if (earth) g.add(atmosphere(() => this.light.position));
     if (def.rings) { const rg = ringMesh(def.rings, def.r); g.add(rg); g.userData.rings = rg; }
     g.scale.setScalar(def.r / AU); this.scene.add(g); return g;
   }

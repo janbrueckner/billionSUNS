@@ -5,7 +5,7 @@ import { SkyView, DSO_DE } from './sky.js';
 import { frameable, SRC_WIKI, nasaDetail, translateDe, zoomable } from './links.js';
 import { describe, wikiLink, moonWiki, wikiUrl, BODY_TEXT, MOON_TEXT } from './texts.js';
 import { getPosition, Orientation } from './sensors.js';
-import { SOURCES, esc, hips2fits, nasaSearch, apod, epic, isEventPhoto } from './sources.js';
+import { SOURCES, esc, hips2fits, nasaSearch, apod, epic, archiveImages } from './sources.js';
 import { minorPositions } from './minor.js';
 import { computeTrack } from './track.js';
 import { CATS, CAT, dsoCat } from './categories.js';
@@ -14,13 +14,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.38.1';
+export const APP_VERSION = '1.39.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 2, sound: false, on: true, vol: .7, mode: 'mix' }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
@@ -277,12 +277,30 @@ const MISSIONS = {
   'minor:1': [['Ceres Dawn', 'Dawn']], 'minor:486958': [['Arrokoth New Horizons', 'New Horizons']],
   'minor:3I': [['3I/ATLAS', 'Hubble']], 'minor:2I': [['comet 2I Borisov', 'Hubble']], 'minor:1I': [['Oumuamua', 'NASA']],
 };
-function archiveQueries(d) {
-  const searches = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
-  if (!searches.length) return [];
-  if (d.kind === 'body') return (MISSIONS[d.id] || [[d.en, 'NASA']]).map(([q, tag]) => ({ q, tag, src: tag }));
-  const order = [...searches].sort((a, b) => ['webb', 'hubble'].indexOf(b.id) - ['webb', 'hubble'].indexOf(a.id));
-  return order.map(s => ({ q: s.suffix ? `${d.en} ${s.suffix}` : d.en, tag: s.tag, src: s.name }));
+const GREEK = { α: 'Alpha', β: 'Beta', γ: 'Gamma', δ: 'Delta', ε: 'Epsilon', ζ: 'Zeta', η: 'Eta', θ: 'Theta', ι: 'Iota', κ: 'Kappa', λ: 'Lambda', μ: 'Mu',
+  ν: 'Nu', ξ: 'Xi', ο: 'Omicron', π: 'Pi', ρ: 'Rho', σ: 'Sigma', τ: 'Tau', υ: 'Upsilon', φ: 'Phi', χ: 'Chi', ψ: 'Psi', ω: 'Omega' };
+// 'α Lyr' → 'Alpha Lyrae', '61 Cyg' → '61 Cygni'
+function bayerLatin(b) {
+  const m = (b || '').match(/^([α-ω]|\d+)\S*\s+(\w{3})$/), c = m && catalog.cons.find(x => x.id === m[2]);
+  return c ? `${GREEK[m[1]] || m[1]} ${c.gen}` : null;
+}
+// Namen und Suchbegriffe für die Archivsuche (Treffer zählen nur, wenn einer der Namen darin vorkommt, js/sources.js)
+function archivePlan(d) {
+  const on = SOURCES.filter(s => s.kind === 'search' && S.sources[s.id]);
+  if (!on.length) return null;
+  const al = [], add = x => { if (x && !al.includes(x)) al.push(x); };
+  let queries;
+  if (d.kind === 'body') { add(d.en); queries = (MISSIONS[d.id] || [[d.en]]).map(m => m[0]); }
+  else {
+    if (d.kind === 'dso') { const c = catalog.dso.find(x => x.id === d.id); add(c.en); add('Messier ' + c.id.slice(1)); add(c.ngc); add(c.id); }
+    else if (d.kind === 'star') { const s = catalog.stars[d.idx]; add(s[7]); add(bayerLatin(s[5])); }
+    else if (d.kind === 'con') add(d.la);
+    else add(d.en);
+    if (!al.length) return null;
+    queries = al.slice(0, 3);
+    for (const s of on) if (s.suffix) queries.push(`${al[0]} ${s.suffix}`);
+  }
+  return { aliases: al, queries: [...new Set(queries)], con: d.kind === 'con', on: new Set(on.map(s => s.id)) };
 }
 // Abdeckung hochauflösender Aufnahmen über den MocServer des CDS abfragen
 let cover = null, coverReq = null;
@@ -376,15 +394,10 @@ function scopeTick() {
   const d = objData(o); $('scMore').hidden = false; strip.hidden = false;
   $('scTitle').textContent = d.label; $('scSub').textContent = ` · ${d.type}, ${tl('Höhe', 'alt.')} ${Math.round(d.alt)}°`;
   $('scMore').onclick = () => select(o, false);
-  const queries = archiveQueries({ ...d, kind: o.kind, id: o.id });
-  if (!queries.length) { strip.innerHTML = tl('<p class="muted small">Keine Bildarchive eingeschaltet.</p>', '<p class="muted small">No image archives switched on.</p>'); return; }
+  const plan = archivePlan({ ...d, kind: o.kind, id: o.id });
+  if (!plan) { strip.innerHTML = tl('<p class="muted small">Keine Bildarchive eingeschaltet.</p>', '<p class="muted small">No image archives switched on.</p>'); return; }
   strip.innerHTML = tl('<div class="loading"><span class="spin"></span>Lade Archivaufnahmen …</div>', '<div class="loading"><span class="spin"></span>Loading archive images …</div>');
-  if (!nasaCache.has(key)) nasaCache.set(key, (async () => {
-    const res = await Promise.all(queries.map(s => nasaSearch(s.q).then(r => r.filter(x => !isEventPhoto(x)).map(x => ({ ...x, src: s.src, tag: s.tag }))).catch(() => [])));
-    const seen = new Set(), out = [];
-    for (const r of res) for (const x of r.slice(0, 6)) if (!seen.has(x.link)) { seen.add(x.link); out.push(x); }
-    return out;
-  })());
+  if (!nasaCache.has(key)) nasaCache.set(key, archiveImages(plan).then(r => r.items).catch(() => []));
   nasaCache.get(key).then(items => {
     if (cardKey !== key) return;
     if (!items.length) { strip.innerHTML = tl('<p class="muted small">Keine Archivaufnahmen gefunden.</p>', '<p class="muted small">No archive images found.</p>'); return; }
@@ -481,18 +494,11 @@ async function loadGallery(o) {
     }
   }
   renderGallery(g, items);
-  const searches = archiveQueries({ ...o, id: o.ref ? o.ref.id : o.id });
-  if (!searches.length && !items.length) { note.textContent = tl('Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").', 'All image sources are switched off (settings under “Sources”).'); return; }
+  const plan = archivePlan({ ...o, id: o.ref ? o.ref.id : o.id });
+  if (!plan && !items.length) { note.textContent = tl('Alle Bildquellen sind ausgeschaltet (Einstellungen unter „Quellen").', 'All image sources are switched off (settings under “Sources”).'); return; }
   const loading = document.createElement('div'); loading.className = 'loading'; loading.textContent = tl('Lade Aufnahmen aus den Archiven …', 'Loading images from the archives …'); g.after(loading);
-  const seen = new Set(); let errors = 0;
-  await Promise.all(searches.map(async s => {
-    try {
-      const res = await nasaSearch(s.q);
-      if (tok !== galleryToken) return;
-      const add = res.filter(r => !seen.has(r.link) && !isEventPhoto(r)).slice(0, 6); add.forEach(r => { seen.add(r.link); r.src = s.src; r.tag = s.tag; });
-      items.push(...add); renderGallery(g, items);
-    } catch (e) { errors++; }
-  }));
+  let errors = 0;
+  if (plan) { const r = await archiveImages(plan); if (tok !== galleryToken) return; errors = r.errors; items.push(...r.items); renderGallery(g, items); }
   loading.remove();
   if (tok !== galleryToken) return;
   if (!items.length) note.textContent = tl('Keine Aufnahmen gefunden.', 'No images found.');
@@ -901,7 +907,8 @@ function prepSystem(sys, date) {
 }
 function applyOrOpts() {
   const o = S.or;
-  orSys.showOrbits = o.orbits; orSys.setBoost(o.boost ? 5 : 1);
+  orSys.showOrbits = o.orbits; orSys.setBoost(o.boost ? 5 : 1); orSys.showSats = o.sats !== false;
+  $('orSatRow').hidden = orSys.id !== 'Earth';
   $('orLabels').hidden = !o.labels;
   document.querySelectorAll('#orMenu [data-oo]').forEach(x => { x.checked = !!o[x.dataset.oo]; });
 }
@@ -912,6 +919,7 @@ async function openOrrery(id, moonName) {
   $('orrery').hidden = false; $('orMenu').hidden = true;
   if (!orrery) { orrery = new m.Orrery($('orHost'), $('orLabels')); orrery.onPick = name => pickMoon(name); orrery.onEmptyDouble = () => pickMoon(null); }
   orSys = new m.SystemScene(id); orOffset = 0; $('orTime').value = 0;
+  if (id === 'Earth') await attachSats(orSys);
   applyOrOpts();
   prepSystem(orSys, now()); renderOrInfo(); orrery.resize(); orrery.show(orSys);
   // Start in der Nahansicht: der Planet groß im Bild (aus Erdsicht wäre er nur ein Punkt auf einer Linie)
@@ -919,7 +927,33 @@ async function openOrrery(id, moonName) {
   if (!moonName) orrery.view('planet');
   if (moonName) setTimeout(() => pickMoon(moonName), 350);
 }
-function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); }
+function closeOrrery() { $('orrery').hidden = true; if (orrery) orrery.stop(); clearInterval(satTimer); satTimer = 0; }
+// Satelliten um die Erde (js/sats.js): Bahnelemente laden, die Szene rechnet ihre Lage Bild für Bild zur eingestellten Zeit
+let satMod = null, satTimer = 0;
+const D2R = Math.PI / 180;
+async function attachSats(sys) {
+  try {
+    satMod = satMod || await import('./sats.js');
+    const list = await satMod.loadSats(() => { if (orSys && orSys.id === 'Earth' && !$('orrery').hidden) orUpdate(false); });
+    sys.setSats(list); sys.clock = () => new Date(now().getTime() + orOffset * 3600000);
+    clearInterval(satTimer); satTimer = setInterval(satTick, 1000);
+  } catch (e) { console.warn('Satelliten nicht geladen', e); }
+}
+// Werte des gewählten Satelliten (Höhe, Tempo, Ort) jede Sekunde auffrischen, ohne das Infoblatt neu aufzubauen
+function satTick() {
+  if ($('orrery').hidden || !orSys || !orSys.satList) return;
+  const f = orSys.focus && orSys.satList.find(m => m.name === orSys.focus), el = $('satLive');
+  if (f && el) el.innerHTML = satLiveHtml(f);
+  document.querySelectorAll('#orInfo .mchip[data-moon^="sat:"] i').forEach(i => { const m = orSys.satList.find(x => x.name === i.parentElement.dataset.moon); if (m) i.textContent = satAlt(m); });
+}
+const satAlt = m => Math.round(satMod.geodetic(m.st.ecef).h).toLocaleString(LOC) + ' km';
+function satLiveHtml(f) {
+  const g = satMod.geodetic(f.st.ecef), la = g.lat / D2R, lo = g.lon / D2R;
+  const sun = orSys.sunDir, pw = f.p, s = sun[0] * pw.x + sun[1] * pw.y + sun[2] * pw.z, perp = Math.sqrt(Math.max(0, pw.lengthSq() - s * s));
+  const lit = s > 0 || perp > 1;   // im Erdschatten (Zylindernäherung)?
+  return `${tl('Höhe', 'Altitude')} <b>${Math.round(g.h).toLocaleString(LOC)} km</b> · ${tl('Tempo', 'Speed')} <b>${fmtNum(f.st.speed, 2)} km/s</b> · ` +
+    `${tl('über', 'above')} <b>${fmtNum(Math.abs(la), 1)}°${Math.abs(la) < 0.05 ? '' : la >= 0 ? ' N' : ' S'}, ${fmtNum(Math.abs(lo), 1)}° ${lo >= 0 ? tl('O', 'E') : 'W'}</b> · ${lit ? tl('in der Sonne', 'in sunlight') : tl('im Erdschatten', 'in Earth’s shadow')}`;
+}
 function orUpdate(reframe) {
   const d = new Date(now().getTime() + orOffset * 3600000);
   prepSystem(orSys, d); orrery.show(orSys, !reframe); renderOrInfo();
@@ -955,7 +989,8 @@ function riseText(o) {
 function renderOrInfo() {
   const s = orSys, def = p3d.BODIES[s.id], d = new Date(now().getTime() + orOffset * 3600000);
   const b = bodies.find(x => x.id === s.id);
-  $('orTitle').textContent = `${def.de} · ${s.moonList.length ? s.moonList.length + (s.moonList.length === 1 ? tl(' Mond', ' moon') : tl(' Monde', ' moons')) : tl('ohne Monde', 'no moons')} · ${fmtDate(d)}`;
+  const nM = s.moonList.filter(m => !m.sat).length, nS = s.moonList.length - nM;
+  $('orTitle').textContent = `${def.de} · ${nS ? nS + tl(' Satelliten', ' satellites') : nM ? nM + (nM === 1 ? tl(' Mond', ' moon') : tl(' Monde', ' moons')) : tl('ohne Monde', 'no moons')} · ${fmtDate(d)}`;
   $('orTimeLbl').textContent = orOffset ? (orOffset > 0 ? '+' : '−') + fmtNum(Math.abs(orOffset), 2) + ' h' : tl('jetzt', 'now');
   const g = s.gdir;
   const st = m => {
@@ -964,9 +999,9 @@ function renderOrInfo() {
     return sep < 1 ? (along < 0 ? tl('vor der Scheibe', 'in front of the disk') : tl('verdeckt', 'occulted')) : (along < 0 ? tl('davor', 'in front') : tl('dahinter', 'behind'));
   };
   const moons = s.moonList.slice().sort((a, b2) => a.distR - b2.distR);
-  const chips = moons.map(m => `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(moonName(m.name))}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
+  const chips = moons.map(m => m.sat ? `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(m.label)}</b> <i>${satAlt(m)}</i></button>` : `<button class="mchip${s.focus === m.name ? ' on' : ''}" data-moon="${esc(m.name)}"><b>${esc(moonName(m.name))}</b> ${fmtNum(m.distR, 1)} R · ${st(m)}${m.approx ? ' ≈' : ''}</button>`).join('');
   const f = s.focus && moons.find(m => m.name === s.focus);
-  const focusHtml = f ? `<div class="orFocus"><h4>${esc(moonName(f.name))}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
+  const focusHtml = f && f.sat ? satFocusHtml(f) : f ? `<div class="orFocus"><h4>${esc(moonName(f.name))}</h4><p class="cosBody">${esc(MOON_TEXT[f.name] || '')}</p>
       <p class="muted small">${tl('Durchmesser', 'Diameter')} ${Math.round(f.r * 2).toLocaleString(LOC)} km · ${tl('Umlauf', 'Orbit')} ${f.period < 2 ? fmtNum(f.period * 24, 1) + ' h' : fmtNum(f.period, 2) + tl(' Tage', ' days')} · ${tl('Abstand', 'Distance')} ${Math.round(f.distR * def.r).toLocaleString(LOC)} km · ${st(f)}
       · <a data-wiki="${esc(moonWiki(f.name))}" role="link">Wikipedia</a></p><p class="muted small">${esc(moonSurface(f.name))}</p></div>` : '';
   const obsT = b ? observeText(b) : null, riseT = b ? riseText(b) : '';
@@ -976,10 +1011,21 @@ function renderOrInfo() {
     `<div class="orHead" data-ci role="button" aria-expanded="${open}"><div class="orObs"><span class="k">${tl('Beobachtbar', 'Observable')}</span> <b>${esc(obsT || '–')}</b></div><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     (chips ? `<div class="orMoons">${chips}</div>` : '') + focusHtml +
     `<div class="cosBody"><p class="orObs muted">${esc(riseT)}</p><p class="orText">${esc(BODY_TEXT[s.id] || '')} <a data-wiki="${esc(wikiLink({ kind: 'body', id: s.id, label: def.de }))}" role="link">Wikipedia</a></p>` +
-    `<p class="muted small">${tl('Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche', 'Observable means: at least 10° above the horizon, Sun at least 6° below it. Surface')}: ${esc(tl(def.map, def.mapEn || def.map))}${def.tex ? tl(' (NASA, über CDS Straßburg)', ' (NASA, via CDS Strasbourg)') : ''}. ` +
+    `<p class="muted small">${tl('Beobachtbar heißt: mindestens 10° über dem Horizont, Sonne mindestens 6° darunter. Oberfläche', 'Observable means: at least 10° above the horizon, Sun at least 6° below it. Surface')}: ${esc(tl(def.map, def.mapEn || def.map))}${def.tex ? tl(' (NASA, über CDS Straßburg)', ' (NASA, via CDS Strasbourg)') : ''}${def.map2 ? tl(def.map2[0], def.map2[1]) : ''}. ` +
     (s.moonList.length ? (s.id === 'Jupiter' ? tl('Io, Europa, Ganymed, Kallisto nach L1.2-Theorie; übrige Monde', 'Io, Europa, Ganymede, Callisto from L1.2 theory; other moons') : tl('Monde', 'Moons')) +
       tl(' aus JPL-Horizons-Bahndaten (Abweichung unter 0,3 % des Bahnradius', ' from JPL Horizons orbit data (error below 0.3 % of the orbit radius') + (anyApprox ? tl(', außerhalb 2026–2028 nur genähert', ', only approximate outside 2026–2028') : '') + tl('). Kleinstmonde nicht dargestellt. ', '). Smallest moons not shown. ') : '') +
     tl(`„Von der Erde“: Blickrichtung wie von der Erde, Pol des Planeten oben; Licht und Schatten nach dem Sonnenstand. Wischen dreht um die Achse, zwei Finger zoomen, Tippen auf einen Mond fliegt hin, Doppeltippen ins Leere zurück.`, `“From Earth”: viewing direction as seen from Earth, planet’s pole up; light and shadow from the Sun’s position. Swipe to rotate around the axis, pinch to zoom, tap a moon to fly there, double-tap empty space to return.`) + `</p></div>`;
+}
+// Infoblock eines Satelliten in der Erdansicht
+function satFocusHtml(f) {
+  const s = f.sat, r = s.rec, P = satMod.satPeriodMin(s), age = (now().getTime() + orOffset * 3600000 - s.epoch.getTime()) / 864e5;
+  const ad = Math.round(Math.abs(age)), ageT = Math.abs(age) < 1 ? tl('weniger als einem Tag', 'less than a day') : ad === 1 ? tl('einem Tag', 'one day') : ad.toLocaleString(LOC) + tl(' Tagen', ' days');
+  const src = s.src === 'live' ? tl('frisch von CelesTrak', 'fresh from CelesTrak') : tl('Vorrat der App', 'bundled with the app');
+  return `<div class="orFocus"><h4>${esc(f.label)} <span class="muted small">${esc(satMod.satType(s))}</span></h4><p class="cosBody">${esc(satMod.satText(s))}</p>
+    <p class="small" id="satLive">${satLiveHtml(f)}</p>
+    <p class="muted small">${tl('Umlauf', 'Orbit')} ${P < 600 ? fmtNum(P, 1) + ' min' : fmtNum(P / 60, 1) + ' h'} · ${tl('Bahnneigung', 'Inclination')} ${fmtNum(r.inclo / D2R, 1)}°${r.ecco > 0.01 ? ` · ${tl('Bahnhöhe', 'Orbit altitude')} ${Math.round(Math.max(0, r.altp * 6378.135)).toLocaleString(LOC)}–${Math.round(r.alta * 6378.135).toLocaleString(LOC)} km` : ''} · <a data-wiki="${esc(satMod.satWiki(s))}" role="link">Wikipedia</a></p>
+    <p class="muted small">${tl(`Lage aus Bahnelementen (CelesTrak, Daten der US Space Force; ${src}, Epoche vor ${ageT}) nach dem Bahnmodell SGP4; Abweichung meist unter wenigen Kilometern, mit dem Alter der Elemente wachsend. 3D-Modell selbst gebaut aus veröffentlichten Maßen, Kleinteile angenähert; Solarflügel zur Sonne gedreht.`,
+      `Position from orbital elements (CelesTrak, US Space Force data; ${src}, epoch ${ageT} ago) with the SGP4 orbit model; error usually below a few kilometers, growing with the age of the elements. 3D model built by us from published dimensions, small parts approximated; solar arrays turned toward the Sun.`)}</p></div>`;
 }
 // Herkunft der Oberfläche eines Mondes in der 3D-Ansicht
 function moonSurface(n) {
@@ -1103,7 +1149,7 @@ function solTick(dist, fo) {
   }
 }
 const solType = o => o.kind === 'region' ? (o.id.startsWith('helio') ? tl('Grenze der Heliosphäre', 'Boundary of the heliosphere') : tl('Kleinkörpergürtel', 'Small-body belt')) : o.kind === 'probe' ? tl('Raumsonde', 'Space probe') : o.kind === 'sun' ? tl('Stern', 'Star') : o.kind === 'planet' ? 'Planet' : o.id === 'Pluto' ? tl('Zwergplanet', 'Dwarf planet') : o.id === 'Moon' ? tl('Mond der Erde', 'Earth’s moon')
-  : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor', asteroid: 'Asteroid' } : { dwarf: 'Zwergplanet', asteroid: 'Asteroid', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
+  : o.kind === 'moon' ? tl(`${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}mond`, `Moon of ${o.parent === 'Pluto' ? 'Pluto' : p3d.BODIES[o.parent].de}`) : o.el0 && o.el0.tde ? tl(o.el0.tde, o.el0.ten) : (EN ? { dwarf: 'Dwarf planet', kbo: 'Kuiper belt object', visitor: 'Interstellar visitor', asteroid: 'Asteroid' } : { dwarf: 'Zwergplanet', asteroid: 'Asteroid', kbo: 'Kuipergürtel-Objekt', visitor: 'Interstellarer Besucher' })[o.cat] || '';
 function renderSolInfo(o) {
   if (!o || !solar) return;
   if (o.kind === 'region' || o.kind === 'probe') return renderSolRegion(o);
@@ -1296,13 +1342,13 @@ function cosTick(dist, fo) {
   const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
   $('cosHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj').replace('light-years', 'ly'))}`;
 }
-const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
+const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', basin: 'Basin of attraction', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', basin: 'Einzugsgebiet', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
 function galType(g) {
   const t = g.t || '', base = /^dSph/.test(t) ? tl('Zwerg-Sphäroidalgalaxie', 'Dwarf spheroidal galaxy') : /^(E|cE|cD)/.test(t) ? tl('Elliptische Galaxie', 'Elliptical galaxy') : /^S0/.test(t) ? tl('Linsenförmige Galaxie', 'Lenticular galaxy') : /^SB|^SAB|^\(R\)SAB/.test(t) ? tl('Balkenspiralgalaxie', 'Barred spiral galaxy') : /^S|^\(R\)S/.test(t) ? tl('Spiralgalaxie', 'Spiral galaxy') : /^I/.test(t) ? tl('Irreguläre Galaxie', 'Irregular galaxy') : '';
   if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
   return g.kind === 'host' || (g.m || 0) > 9.3 ? tl('Galaxie', 'Galaxy') : tl('Zwerggalaxie', 'Dwarf galaxy');
 }
-function solarMass(lg) { const x = Math.pow(10, lg); return x >= 1e12 ? fmtNum(x / 1e12, 1) + tl(' Billionen', ' trillion') : x >= 1e9 ? fmtNum(x / 1e9, x < 1e10 ? 1 : 0) + tl(' Milliarden', ' billion') : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + tl(' Millionen', ' million') : Math.round(x).toLocaleString(LOC); }
+function solarMass(lg) { const x = Math.pow(10, lg); return x >= 1e15 ? fmtNum(x / 1e15, x < 1e16 ? 1 : 0) + tl(' Billiarden', ' quadrillion') : x >= 1e12 ? fmtNum(x / 1e12, 1) + tl(' Billionen', ' trillion') : x >= 1e9 ? fmtNum(x / 1e9, x < 1e10 ? 1 : 0) + tl(' Milliarden', ' billion') : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + tl(' Millionen', ' million') : Math.round(x).toLocaleString(LOC); }
 function cosDso(o) {
   const names = [];
   if (o.gal) { const k = o.gal.k, mm = /^m_0*(\d+)$/.exec(k), nn = /^ngc_0*(\d+)$/.exec(k); if (mm) names.push('M' + mm[1]); if (nn) names.push('NGC ' + nn[1]); names.push(o.gal.n); }
@@ -1316,6 +1362,7 @@ function cosSrcEn(o) {
       + (o.id === 'virgo' ? 'Plus 1137 members of the Virgo Cluster Catalog (Binggeli et al. 1985) with measured type and brightness; distance 16.5 Mpc (Mei et al. 2007), depth modeled.'
         : o.id === 'fornax' ? 'Plus 564 dwarf galaxies from the Fornax Deep Survey (Venhola et al. 2018) with measured shape, size and brightness; distance 20.0 Mpc (Blakeslee et al. 2009), depth modeled.'
         : 'Faint members below the 2MRS limit modeled down to M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': number from the mass (Lin et al. 2004), brightnesses from a Schechter function with more dwarf galaxies at the faint end (Popesso et al. 2006), types from the morphology–density relation, positions random within the NFW profile.') + ' All galaxies are 3D disks by type, size and axis ratio; spiral arms, bar orientation and unknown orientations are modeled.'
+    : o.model3 ? 'Model: computed by us from the galaxy distribution of the 2MASS Redshift Survey (Huchra et al. 2012) and the X-ray catalog MCXC; density weighted by luminosity, the zone behind the Milky Way filled in, flow from linear theory (as in 2M++, Lavaux & Hudson 2011), basins of attraction as watersheds of the potential (smoothing 6 Mpc), superclusters as regions with more than 2.8 times the mean density (smoothing 4 Mpc). Tully et al. (2014) determined Laniakea from measured peculiar velocities instead (Cosmicflows-2); the shape here is an independent recalculation, not a copy. Tool: tools/cosmos_basins.py.'
     : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxies: 2MASS Redshift Survey (Huchra et al. 2012). Distances from redshift with H₀ = 70 km/s/Mpc; clusters therefore appear stretched along the line of sight (“fingers of God”). In the X-ray clusters (MCXC) the members are moved back into real space. Each galaxy is a 3D disk by type, size (K band) and axis ratio; where the type is missing (41 %), it is filled in statistically.'
     : o.kind === 'univ' ? 'Map: Planck PR3 (ESA/Planck Collaboration), via CDS HiPS, smoothed to 0.5°.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milky Way as a model: spiral arms Reid et al. 2019, bar Wegg & Gerhard 2013, disk Bland-Hawthorn & Gerhard 2016, Sun’s distance GRAVITY 2021.'
@@ -1355,10 +1402,20 @@ function renderCosInfo(o) {
     if (X) facts.push([tl('Masse (M500)', 'Mass (M500)'), '≈ ' + solarMass(14 + Math.log10(X.m5)) + ' M☉'], ['Radius r500', '≈ ' + M.lyText(X.r5)], [tl('Röntgenleuchtkraft', 'X-ray luminosity'), fmtNum(X.l5, X.l5 < 1 ? 2 : 1) + ' × 10⁴⁴ erg/s'], [tl('Geschw.-Streuung', 'Velocity dispersion'), '≈ ' + fmtNum(X.sig, 0) + tl(' km/s (aus der Masse)', ' km/s (from mass)')]);
     if (o.cl.n2) facts.push([tl('2MRS-Galaxien im Haufen', '2MRS galaxies in cluster'), fmtNum(o.cl.n2, 0)]);
   }
-  if (o.kind === 'scl' && !o.cl) facts.push([tl('Ausdehnung', 'Extent'), '≈ ' + M.lyText(o.r * 2)]);
+  if (o.model3) {
+    const p = o.model3, L = p.L.map(x => x * 1000), ly = k => fmtNum(k * 3261.56 / 1e6, 0);
+    facts.push([tl('Ausdehnung (Modell)', 'Extent (model)'), `${L.map(ly).join(' × ')} ${tl('Mio. Lj', 'million ly')} (${p.L.map(x => fmtNum(x, 0)).join(' × ')} Mpc)`]);
+    facts.push([tl('Masse (Modell)', 'Mass (model)'), '≈ ' + solarMass(Math.log10(p.M)) + ' M☉']);
+    const lit = { lan: tl('Ø ≈ 160 Mpc (520 Mio. Lj), ≈ 10¹⁷ M☉ (Tully et al. 2014)', 'Ø ≈ 160 Mpc (520 million ly), ≈ 10¹⁷ M☉ (Tully et al. 2014)'),
+      vsc: tl('Ø 110–200 Mio. Lj je nach Abgrenzung, ≈ 1,5 · 10¹⁵ M☉ (Wikipedia)', 'Ø 110–200 million ly depending on the boundary, ≈ 1.5 · 10¹⁵ M☉ (Wikipedia)') }[o.id];
+    if (lit) facts.push([tl('Literatur', 'Literature'), lit]);
+    if (p.sink) facts.push([tl('Zentrum der Strömung', 'Center of flow'), both(Math.hypot(...p.sink))]);
+    const cn = n => /^A\d/.test(n) ? 'Abell ' + n.slice(1).replace(/^0+/, '') : n === 'FORNAX' ? 'Fornax' : n;
+    if (p.mem && p.mem.length) facts.push([tl('Massereichste Haufen', 'Most massive clusters'), p.mem.slice(0, 5).map(cn).join(', ')]);
+  } else if (o.kind === 'scl' && !o.cl) facts.push([tl('Ausdehnung', 'Extent'), '≈ ' + M.lyText(o.r * 2)]);
   if (o.kind === 'web') facts.push([tl('Galaxien', 'Galaxies'), o.n ? fmtNum(o.n, 0) : tl('noch nicht geladen', 'not loaded yet')], [tl('Reichweite', 'Range'), '≈ ' + M.lyText(o.r)]);
   if (o.kind === 'univ') facts.push(['Radius', tl('≈ 46 Mrd. Lichtjahre', '≈ 46 billion light-years')], [tl('Temperatur', 'Temperature'), tl('2,725 K', '2.725 K')]);
-  const text = cosText[o.id] || (o.kind === 'arm' ? cosText.arm : o.kind === 'gc' ? cosText.gc : '');
+  const text = cosText[o.id] || (o.kind === 'basin' ? (o.model3 && o.model3.mw ? cosText.basinMw : cosText.basin) : o.kind === 'arm' ? cosText.arm : o.kind === 'gc' ? cosText.gc : '');
   const wiki = o.wiki || (g && g.w) || (o.kind === 'gc' ? o.name : o.kind === 'arm' ? (o.id === 'arm:local' ? 'Orionarm' : 'Spiralarm') : o.kind === 'mw' ? 'Milchstraße' : o.kind === 'sun' ? 'Sonne' : o.kind === 'bh' ? 'Sagittarius A*' : o.kind === 'web' ? 'Filament (Kosmologie)' : g ? g.n : null);
   const dso = cosDso(o);
   const type = g ? galType(g) + (g.h === 'mw' ? tl(' · Begleiter der Milchstraße', ' · satellite of the Milky Way') : g.h === 'm_031' ? tl(' · Begleiter von Andromeda', ' · satellite of Andromeda') : '') : COS_KIND[o.kind] || '';
@@ -1366,6 +1423,7 @@ function renderCosInfo(o) {
       + (o.id === 'virgo' ? 'Dazu 1137 Mitglieder des Virgo Cluster Catalog (Binggeli et al. 1985) mit gemessenem Typ und Helligkeit; Entfernung 16,5 Mpc (Mei et al. 2007), Tiefe nachgebildet.'
         : o.id === 'fornax' ? 'Dazu 564 Zwerggalaxien der Fornax Deep Survey (Venhola et al. 2018) mit gemessener Form, Größe und Helligkeit; Entfernung 20,0 Mpc (Blakeslee et al. 2009), Tiefe nachgebildet.'
         : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet, bis M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion mit mehr Zwerggalaxien am schwachen Ende (Popesso et al. 2006), Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
+    : o.model3 ? 'Modell: selbst berechnet aus der Galaxienverteilung des 2MASS Redshift Survey (Huchra et al. 2012) und dem Röntgenkatalog MCXC; Dichte nach Leuchtkraft gewichtet, die Zone hinter der Milchstraße aufgefüllt, Strömung nach der linearen Theorie (wie 2M++, Lavaux & Hudson 2011), Einzugsgebiete als Wasserscheiden des Potentials (Glättung 6 Mpc), Superhaufen als Gebiete mit mehr als der 2,8-fachen mittleren Dichte (Glättung 4 Mpc). Tully et al. (2014) bestimmten Laniakea dagegen aus gemessenen Eigenbewegungen (Cosmicflows-2); die Form hier ist eine unabhängige Nachrechnung, keine Kopie. Werkzeug: tools/cosmos_basins.py.'
     : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“). In den Röntgenhaufen (MCXC) sind die Mitglieder in den Ortsraum zurückgesetzt. Jede Galaxie ist eine 3D-Scheibe nach Typ, Größe (K-Band) und Achsenverhältnis; wo der Typ fehlt (41 %), ist er statistisch ergänzt.'
     : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'

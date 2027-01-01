@@ -74,8 +74,58 @@ export async function nasaSearch(q, { page = 1, yearStart } = {}) {
     const thumb = it.links[0].href;
     return { thumb, large: thumb.replace(/~thumb\.jpg$/, '~medium.jpg'), title: d.title, desc: d.description,
       credit: d.photographer || d.secondary_creator || d.center || 'NASA', date: (d.date_created || '').slice(0, 10),
-      link: 'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id || ''), nasaId: d.nasa_id || '' };
+      link: 'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id || ''), nasaId: d.nasa_id || '', kw: d.keywords || [] };
   });
+}
+
+// ---------- Archivaufnahmen zu einem Objekt ----------
+// Die NASA-Bildersuche ist eine Volltextsuche: „Polaris“ findet auch Raketen, „Vega“ Flugzeugtürme, „Sirius Chandra“ eine
+// Chronik über Eta Carinae. Deshalb zählt ein Treffer nur, wenn ein Name des Objekts im Titel oder in den Schlagworten steht
+// und der Zusammenhang astronomisch ist. Das Teleskop bzw. die Mission wird aus dem Treffer selbst bestimmt, nicht aus der Suchanfrage.
+const MISSION_RX = [
+  ['Webb', 'webb', /\b(James Webb|JWST|Webb)\b/i], ['Hubble', 'hubble', /\b(Hubble|HST)\b/i], ['Chandra', 'chandra', /\bChandra\b/i],
+  ['Spitzer', 'spitzer', /\bSpitzer\b/i], ['Herschel', 'nasa', /\bHerschel\b/i], ['WISE', 'nasa', /\b(NEO)?WISE\b|Wide-field Infrared Survey/],
+  ['GALEX', 'nasa', /\bGALEX\b|Galaxy Evolution Explorer/i], ['NuSTAR', 'nasa', /\bNuSTAR\b/i], ['Fermi', 'nasa', /\bFermi\b/], ['Kepler', 'nasa', /\bKepler\b/],
+  ['TESS', 'nasa', /\bTESS\b/], ['SOFIA', 'nasa', /\bSOFIA\b/], ['IXPE', 'nasa', /\bIXPE\b/], ['Juno', 'nasa', /\bJuno(Cam)?\b/], ['Cassini', 'nasa', /\bCassini\b/i],
+  ['Voyager', 'nasa', /\bVoyager\b/i], ['New Horizons', 'nasa', /New Horizons/i], ['MESSENGER', 'nasa', /\bMESSENGER\b/], ['LRO', 'nasa', /\bLRO\b|Lunar Reconnaissance/i],
+  ['Apollo', 'nasa', /\bApollo\b/], ['Artemis', 'nasa', /\bArtemis\b/], ['Perseverance', 'nasa', /\bPerseverance\b/], ['Curiosity', 'nasa', /\bCuriosity\b/],
+  ['MRO', 'nasa', /HiRISE|Mars Reconnaissance/i], ['Magellan', 'nasa', /\bMagellan\b/], ['Akatsuki', 'nasa', /\bAkatsuki\b/], ['BepiColombo', 'nasa', /BepiColombo/i],
+  ['Dawn', 'nasa', /\bDawn\b/], ['SDO', 'nasa', /\bSDO\b|Solar Dynamics Observatory/i], ['SOHO', 'nasa', /\bSOHO\b/], ['Parker', 'nasa', /Parker Solar/i],
+  ['Galileo', 'nasa', /\bGalileo (spacecraft|orbiter|probe|mission)\b|\bGalileo\b(?=.*Jupiter)/i],
+];
+const ASTRO = /\b(telescope|observatory|star|stars|stellar|galax\w*|nebula\w*|cluster|supernova\w*|planet\w*|exoplanet\w*|moons?|comet\w*|asteroid\w*|infrared|ultraviolet|x-rays?|constellation|astronom\w*|black hole|pulsar|quasar|universe|cosmic|spacecraft|orbiter|rover|mission|surface|crater\w*|atmosphere|aurora\w*|solar)\b/i;
+const NOT_ASTRO = /\b(aircraft|airplane|wind tunnel|supercomputer|rockets?|missiles?|turrets?|fuselage|fairing|launch vehicle|launch pad|wallops|orbital atk|northrop|cargo|engine test|hangar|astrobotic|celebration|parade|ceremony|award|employees?|visitors?|exhibit|mock-?up|logo|patch|las vegas|rollout|wet dress)\b/i;
+const ILLU = /\b(artist'?s? (concept|impression|rendering|illustration)|illustration|animation|infographic|diagram|chart|graphic)\b/i;
+const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const aliasRx = a => new RegExp('(^|[^\\w])' + escRx(a).replace(/ /g, '[ -]?').replace(/^(M|NGC|IC|UGC)(?=\d)/, '$1[ -]?') + '(?![\\w])', 'i');
+function missionOf(it) {
+  for (const f of [it.title || '', it.kw.join(' | '), (it.desc || '').slice(0, 500)]) {
+    let best = null, at = 1e9;
+    for (const m of MISSION_RX) { const r = f.search(m[2]); if (r >= 0 && r < at) { at = r; best = m; } }
+    if (best) return best;
+  }
+  return null;
+}
+// plan: { aliases: [Namen], queries: [Suchbegriffe], con: Sternbild?, on: Set der eingeschalteten Quellen }
+export async function archiveImages(plan) {
+  const rx = plan.aliases.map(aliasRx), seen = new Set(), titles = new Set(), out = []; let errors = 0;
+  const res = await Promise.all(plan.queries.map(q => nasaSearch(q).catch(() => { errors++; return []; })));
+  for (const list of res) for (const it of list) {
+    const tk = (it.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (seen.has(it.nasaId || it.link) || (tk.length > 8 && titles.has(tk))) continue; seen.add(it.nasaId || it.link); titles.add(tk);
+    if (isEventPhoto(it)) continue;
+    const head = (it.title || '') + ' | ' + it.kw.join(' | '), all = head + ' | ' + (it.desc || '');
+    const inTitle = rx.some(r => r.test(it.title || '')), hit = inTitle || rx.some(r => r.test(it.kw.join(' | ')));
+    if (!hit || NOT_ASTRO.test(head) || !ASTRO.test(all) || (plan.con && !/constellation/i.test(all))) continue;
+    const m = missionOf(it), src = m ? m[1] : 'nasa';
+    if (!plan.on.has(src) && !plan.on.has('nasa')) continue;
+    if (!plan.on.has(src) && src !== 'nasa') continue;
+    const illu = ILLU.test(head);
+    const S_ = SOURCES.find(s => s.id === src);
+    out.push({ ...it, tag: illu ? tl('Illustration', 'Illustration') : m ? m[0] : 'NASA', src: m ? (src !== 'nasa' ? S_.name : m[0]) : 'NASA', score: (illu ? 0 : 2) + (inTitle ? 1 : 0) - (/^History of\b/i.test(it.title || '') ? 2 : 0) });
+  }
+  out.sort((a, b) => b.score - a.score);
+  return { items: out.slice(0, 18), errors: errors === plan.queries.length ? errors : 0 };
 }
 
 export async function apod(key, date) {

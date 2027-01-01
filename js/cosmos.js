@@ -203,15 +203,16 @@ const visR = p => Math.hypot(...p.u) * (p.T <= -4.5 ? 0.4 : 1);
 const CAT_ID = { 'J1230.7+1220': 'virgo', 'J0338.4-3526': 'fornax', 'J1248.7-4118': 'centaurus', 'J1036.6-2731': 'hydra', 'J1614.3-6052': 'norma', 'J0319.7+4130': 'perseus', 'J1259.7+2756': 'coma' };
 const CAT_CL = { 'J1230.7+1220': 1, 'J0338.4-3526': 1 };
 
-// Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien
+// Galaxienhaufen (Mittelpunkt J2000, heliozentrische Geschwindigkeit km/s); Lage im Rotverschiebungsraum wie die 2MRS-Galaxien.
+// ring: Radius R200 ≈ 1,52·r500 (kpc) wie alle Röntgenhaufen; die App nimmt den Wert aus MCXC, die Zahlen hier gelten nur ohne Katalog
 export const CLUSTERS = [
-  { id: 'virgo', name: tl('Virgo-Haufen', 'Virgo Cluster'), ra: 187.7059, dec: 12.3911, v: 1100, ring: 2200, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
-  { id: 'fornax', name: tl('Fornax-Haufen', 'Fornax Cluster'), ra: 54.6212, dec: -35.4507, v: 1425, ring: 1200, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
-  { id: 'centaurus', name: tl('Centaurus-Haufen', 'Centaurus Cluster'), ra: 192.2052, dec: -41.3108, v: 3000, ring: 1700, view: 2200, parent: 'lan', wiki: 'Centaurus-Galaxienhaufen', cone: 2 },
-  { id: 'hydra', name: tl('Hydra-Haufen', 'Hydra Cluster'), ra: 159.1784, dec: -27.5281, v: 3780, ring: 1500, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
-  { id: 'norma', name: tl('Norma-Haufen · Großer Attraktor', 'Norma Cluster · Great Attractor'), ra: 243.8946, dec: -60.9083, v: 4871, ring: 2500, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
-  { id: 'perseus', name: tl('Perseus-Haufen', 'Perseus Cluster'), ra: 49.9507, dec: 41.5117, v: 5366, ring: 2200, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
-  { id: 'coma', name: tl('Coma-Haufen', 'Coma Cluster'), ra: 194.953, dec: 27.981, v: 6925, ring: 2600, view: 3000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
+  { id: 'virgo', name: tl('Virgo-Haufen', 'Virgo Cluster'), ra: 187.7059, dec: 12.3911, v: 1100, ring: 1140, view: 3400, parent: 'vsc', wiki: 'Virgo-Galaxienhaufen', dMeas: 16500, cone: 6 },
+  { id: 'fornax', name: tl('Fornax-Haufen', 'Fornax Cluster'), ra: 54.6212, dec: -35.4507, v: 1425, ring: 610, view: 1800, parent: 'vsc', wiki: 'Fornax-Galaxienhaufen', dMeas: 20000, cone: 3 },
+  { id: 'centaurus', name: tl('Centaurus-Haufen', 'Centaurus Cluster'), ra: 192.2052, dec: -41.3108, v: 3000, ring: 1260, view: 2200, parent: 'lan', wiki: 'Centaurus-Galaxienhaufen', cone: 2 },
+  { id: 'hydra', name: tl('Hydra-Haufen', 'Hydra Cluster'), ra: 159.1784, dec: -27.5281, v: 3780, ring: 1070, view: 1900, parent: 'lan', wiki: 'Hydra-Galaxienhaufen', cone: 2 },
+  { id: 'norma', name: tl('Norma-Haufen · Großer Attraktor', 'Norma Cluster · Great Attractor'), ra: 243.8946, dec: -60.9083, v: 4871, ring: 1370, view: 30000, parent: 'lan', wiki: 'Großer Attraktor', cone: 2 },
+  { id: 'perseus', name: tl('Perseus-Haufen', 'Perseus Cluster'), ra: 49.9507, dec: 41.5117, v: 5366, ring: 1960, view: 2700, parent: 'web', wiki: 'Perseushaufen', cone: 2 },
+  { id: 'coma', name: tl('Coma-Haufen', 'Coma Cluster'), ra: 194.953, dec: 27.981, v: 6925, ring: 1730, view: 3000, parent: 'web', wiki: 'Coma-Galaxienhaufen', cone: 2 },
   { id: 'shapley', name: tl('Shapley-Superhaufen', 'Shapley Supercluster'), ra: 201.9867, dec: -31.4956, v: 14400, ring: 15000, view: 60000, parent: 'web', wiki: 'Shapley-Superhaufen', cone: 3, scl: true },
 ];
 
@@ -230,7 +231,7 @@ export class CosmosView {
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, xray: true, scale: true, cmb: true, labels: true };
+    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true };
     this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
   }
   async init(base) {
@@ -685,14 +686,17 @@ export class CosmosView {
     for (const c of CLUSTERS) {
       const rv = refined[c.id] ? refined[c.id].v : c.v, w = worldV(c.ra, c.dec, rv), X = mc[c.id];
       if (X) w.p = X.p.slice();
-      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: c.ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, zh: X ? X.z : rv / C, vFrame: w.v, dz: X ? dist3(X.p, SUN) : w.d, n2: X ? X.n2 : refined[c.id] ? refined[c.id].n : 0, mcxc: X, real: !!X } });
-      o.ring = fatLine(circlePts(o.pos, c.ring, SG_N.toArray(), 96), LINE, 1, 0.38); this.rings.add(o.ring);
+      const ring = X ? X.r5 * 1.52 : c.ring;   // R200, wie bei allen anderen Röntgenhaufen
+      const o = this.add({ id: c.id, name: c.name, kind: c.scl ? 'scl' : 'cluster', pos: w.p, r: ring, view: c.view, parent: c.parent, color: c.scl ? COL.scl : COL.cluster, labR: c.scl ? 60000 : 16000, prio: 90, wiki: c.wiki, up: 'sg', cl: { ...c, vUsed: rv, zh: X ? X.z : rv / C, vFrame: w.v, dz: X ? dist3(X.p, SUN) : w.d, n2: X ? X.n2 : refined[c.id] ? refined[c.id].n : 0, mcxc: X, real: !!X } });
+      o.ring = fatLine(circlePts(o.pos, ring, SG_N.toArray(), 96), LINE, 1, 0.38); this.rings.add(o.ring);
     }
     const virgo = this.byId.get('virgo'), norma = this.byId.get('norma');
     const vsc = this.add({ id: 'vsc', name: tl('Virgo-Superhaufen', 'Virgo Supercluster'), kind: 'scl', pos: virgo.pos.slice(), r: 27000, view: 33000, parent: 'lan', color: COL.scl, labR: 70000, prio: 93, wiki: 'Virgo-Superhaufen', up: 'sg' });
     vsc.ring = fatLine(circlePts(vsc.pos, 27000, SG_N.toArray(), 160), LINE, 1.1, 0.4, true); vsc.ring.material.dashSize = 1800; vsc.ring.material.gapSize = 1400; this.rings.add(vsc.ring);
     const lan = this.add({ id: 'lan', name: 'Laniakea', kind: 'scl', pos: norma.pos.slice(), r: 80000, view: 120000, parent: 'web', color: COL.scl, labR: 200000, prio: 94, wiki: 'Laniakea', up: 'sg' });
     lan.ring = fatLine(circlePts(lan.pos, 80000, SG_N.toArray(), 200), LINE, 1.3, 0.5, true); lan.ring.material.dashSize = 5000; lan.ring.material.gapSize = 3500; this.rings.add(lan.ring);
+    // Modelle der Großstrukturen (tools/cosmos_basins.py) ersetzen die Näherungskreise, sobald geladen
+    this.loadStruct(base);
     // 2MRS: Galaxien im Rotverschiebungsraum
     const R = lss ? lss.depth || 300000 : 300000;
     this.add({ id: 'web', name: tl('Kosmisches Netz', 'Cosmic web'), kind: 'web', pos: SUN.slice(), r: R, view: R * 1.05, parent: 'univ', color: COL.web, labR: 1e6, prio: 92, up: 'sg', n: lss ? lss.n : 0 });
@@ -710,6 +714,92 @@ export class CosmosView {
     const tex = new THREE.TextureLoader().load(base + 'data/tex/cmb.jpg'); tex.colorSpace = THREE.SRGBColorSpace;
     this.cmb = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.cmb.renderOrder = -5; this.cmb.frustumCulled = false; this.scene.add(this.cmb);
+  }
+  // ---------- Großstrukturen: Einzugsgebiete (Laniakea …), Superhaufen, Strömungslinien ----------
+  async loadStruct(base) {
+    let meta, buf;
+    try {
+      meta = await fetch(base + 'data/cosmos/struct.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      buf = await fetch(base + 'data/cosmos/struct.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+    } catch (e) { console.warn('Großstrukturen nicht geladen', e); return; }
+    const u = meta.unit, V = new Int16Array(buf, meta.off[0], meta.nv * 3), I = new Uint16Array(buf, meta.off[1], meta.ni);
+    const g = this.struct = new THREE.Group(); g.position.set(...SUN); this.scene.add(g);
+    const shellVS = `varying vec3 vN; varying vec3 vV;
+      void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vN = normalize( mat3( modelMatrix ) * normal ); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+    const shellFS = `uniform vec3 uCol; uniform float uOp; varying vec3 vN; varying vec3 vV;
+      void main() { float f = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ); f = f * f * ( 3.0 - 2.0 * f );
+        gl_FragColor = vec4( uCol * ( 0.06 + 0.94 * pow( f, 2.4 ) ) * uOp, 1.0 ); }`;
+    const COLS = { lan: '#ffb547', vsc: '#d4f3f6', hcs: '#8fe3ec', basin: '#2f8fa0', mw: '#46d6e6' };
+    this.structParts = [];
+    const virgo = this.byId.get('virgo');
+    for (const p of meta.parts) {
+      const pos = new Float32Array(p.vCnt * 3);
+      for (let i = 0; i < p.vCnt * 3; i++) pos[i] = V[p.vOff * 3 + i] * u;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setIndex(new THREE.BufferAttribute(I.slice(p.iOff, p.iOff + p.iCnt), 1)); geo.computeVertexNormals();
+      const col = new THREE.Color(p.kind === 'basin' ? (p.mw ? COLS.mw : COLS.basin) : COLS[p.id] || COLS.basin);
+      const base0 = p.kind === 'lan' ? 0.55 : p.kind === 'scl' ? 0.3 : p.mw ? 0.3 : 0.2;
+      const mat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: col }, uOp: { value: 0 } }, vertexShader: shellVS, fragmentShader: shellFS,
+        transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -2; g.add(mesh);
+      const c = [SUN[0] + p.c[0], SUN[1] + p.c[1], SUN[2] + p.c[2]], R = Math.max(...p.L) * 500;
+      let o = this.byId.get(p.id);
+      if (o) {      // Laniakea und Virgo-Superhaufen: Kreis durch das Modell ersetzen
+        if (o.ring) { this.rings.remove(o.ring); o.ring = null; }
+        o.pos = c; o.r = R; o.view = R * 1.25;
+      } else {
+        const name = EN ? p.en : p.de;
+        const cn = n => n.replace(/^A0*(\d)/, 'Abell $1'), um = /^(um|around) (.+)/.exec(name);
+        o = this.add({ id: p.id, name: p.kind === 'basin' ? (um ? tl('Becken um ', 'Basin around ') + cn(um[2]) : name + tl('-Becken', ' basin')) : name, kind: p.kind === 'basin' ? 'basin' : 'scl', pos: c, r: R, view: R * 1.25,
+          parent: p.kind === 'basin' ? 'web' : 'lan', color: p.kind === 'basin' ? COLS.basin : COL.scl, labR: R * 3, prio: p.kind === 'basin' ? (p.mw ? 86 : 70) : 89, up: 'sg', pick: false });
+        o.lw = (o.el.querySelector('span').offsetWidth || o.name.length * 7) + 24;
+        if (this.order) this.order = [...this.objs].sort((a, b) => b.prio - a.prio);
+      }
+      o.model3 = p; o.wiki = o.wiki || (p.id === 'hcs' ? 'Hydra-Centaurus-Superhaufen' : p.kind === 'basin' ? 'Laniakea' : undefined);
+      this.structParts.push({ p, mesh, mat, base: base0, o });
+    }
+    // Strömungslinien: Punkte je Linie, dazu die Weglänge für die wandernden Lichtpunkte
+    const LV = new Int16Array(buf, meta.off[2], meta.nlv * 3), LS = new Uint32Array(buf, meta.off[3], meta.nl + 1), LT = new Uint8Array(buf, meta.off[4], meta.nl);
+    const P = [], T = [], K = [];
+    for (let l = 0; l < meta.nl; l++) {
+      let acc = 0;
+      for (let j = LS[l]; j < LS[l + 1] - 1; j++) {
+        const a = [LV[j * 3] * u, LV[j * 3 + 1] * u, LV[j * 3 + 2] * u], b = [LV[j * 3 + 3] * u, LV[j * 3 + 4] * u, LV[j * 3 + 5] * u], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        P.push(...a, ...b); T.push(acc, acc + d); acc += d; K.push(LT[l], LT[l]);
+      }
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    lg.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1)); lg.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1));
+    this.flowMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOp: { value: 0 } },
+      vertexShader: `attribute float aT; attribute float aK; varying float vT; varying float vK;
+        void main() { vT = aT; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+      fragmentShader: `uniform float uTime; uniform float uOp; varying float vT; varying float vK;
+        void main() {
+          float ph = fract( vT / 24000.0 - uTime * 0.11 ), pulse = pow( ph, 7.0 );
+          vec3 c = vK > 1.5 ? vec3( 0.27, 0.84, 0.9 ) : vK > 0.5 ? vec3( 1.0, 0.71, 0.28 ) : vec3( 0.2, 0.5, 0.62 );
+          float a = ( vK > 0.5 ? 0.16 : 0.08 ) + pulse * ( vK > 0.5 ? 0.9 : 0.45 );
+          gl_FragColor = vec4( c * a * uOp, 1.0 );
+        }`,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.flow = new THREE.LineSegments(lg, this.flowMat); this.flow.frustumCulled = false; this.flow.renderOrder = -1; g.add(this.flow);
+    this.structMeta = meta;
+  }
+  updateStruct(dist) {
+    const on = this.opts.flow !== false, lg = Math.log10(dist), fid = this.focusId;
+    this.struct.visible = on;
+    if (!on) return;
+    const ramp = (a, w) => Math.min(1, Math.max(0, (lg - a) / w));
+    const far = ramp(4.35, 0.45);          // Strömung ab etwa 30 Mpc Kameraabstand
+    const lan = ramp(4.45, 0.4), mid = ramp(3.75, 0.4), bas = ramp(5.0, 0.4);   // Laniakea ab ~30 Mpc, Superhaufen ab ~6 Mpc, Nachbarbecken ab ~100 Mpc
+    for (const s of this.structParts) {
+      const foc = s.o.id === fid, f = s.p.kind === 'scl' ? mid : s.p.kind === 'lan' ? lan : foc ? Math.max(bas, far) : bas;
+      s.mat.uniforms.uOp.value = s.base * f * (foc ? 1.9 : 1);
+      s.mesh.visible = s.mat.uniforms.uOp.value > 0.004;
+    }
+    this.flowMat.uniforms.uOp.value = far; this.flowMat.uniforms.uTime.value = performance.now() / 1000;
+    this.flow.visible = far > 0.01;
   }
   async loadLss(url, meta) {
     try {
@@ -858,6 +948,7 @@ export class CosmosView {
     this.gcs.visible = this.opts.gcs && mwPx > 25;
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;
+    if (this.struct) this.updateStruct(dist);
     const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);
     const cmbA = this.opts.cmb ? Math.min(1, Math.max(0, (Math.log10(dist) - 6.3) / 0.7)) : 0;
     this.cmb.visible = cmbA > 0.01; this.cmb.material.opacity = cmbA * 0.92;
