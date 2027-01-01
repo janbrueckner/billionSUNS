@@ -391,7 +391,8 @@ export class Saver {
       requestAnimationFrame(f);
     });
   }
-  // Auflösung der aktiven 3D-Ansicht an die Grafikleistung anpassen: lieber etwas weicher als ruckelnd
+  // Auflösung der aktiven 3D-Ansicht an die Grafikleistung anpassen: so hoch wie möglich, auf schwacher Hardware
+  // so weit herunter, wie es wirklich hilft
   useGL(r, view) {
     if (!r) return;
     this.glView = view || null;
@@ -403,16 +404,21 @@ export class Saver {
     const r = this.gl, g = r && this.gls.get(r); if (!g || !this.cur || this.cur.type === 'photo' || this.cur.type === 'sky') return;
     if (dt > 250) return;   // Hänger (z. B. Tab im Hintergrund) nicht mitzählen
     this.glAcc += dt; this.glN++;
-    const t = performance.now(); if (t < this.glT || this.glN < 30) return;
-    const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 2000;
-    // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: schnell herunter, nur selten und
-    // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt. Die Auflösung bleibt hoch: höchstens auf
-    // drei Viertel (Retina: 1,5), nie unter 1 – lieber eine kleine Einbuße an Flüssigkeit als ein weiches Bild
-    const min = Math.min(g.base, Math.max(1, g.base * 0.75));
+    const t = performance.now(); if (t < this.glT || this.glN < 24) return;
+    const avg = this.glAcc / this.glN; this.glAcc = 0; this.glN = 0; this.glT = t + 1200;
+    // Jeder Wechsel legt den Bildpuffer neu an und kostet selbst einen Moment: herunter nur auf Probe, nur selten und
+    // mit viel Reserve wieder hinauf, damit es nicht hin- und herpendelt. Bringt eine Stufe nicht klar mehr Tempo
+    // (der Engpass liegt dann woanders, oder der Browser drosselt ein verdecktes Fenster), gilt wieder die höhere
+    // Auflösung und für 30 s wird nicht mehr gesenkt. Untergrenze: die normale Bildschirmauflösung (Retina 1, sonst 0,75)
+    const min = Math.min(g.base, Math.max(0.75, g.base * 0.5));
     let k = g.k;
-    if (avg > 21 && g.base * k > min + 1e-3) { k = Math.max(min / g.base, k * 0.8); g.upT = t + 20000; }
-    else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }
-    if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); }
+    if (g.trial) {
+      const tr = g.trial; g.trial = null;
+      if (avg > tr.avg * 0.88) { k = tr.k; g.noDownT = t + 30000; }
+    } else if (avg > 21 && g.base * k > min + 1e-3 && t > (g.noDownT || 0)) {
+      g.trial = { k, avg }; k = Math.max(min / g.base, k * 0.8); g.upT = t + 20000;
+    } else if (avg < 13 && k < 1 && t > (g.upT || 0)) { k = Math.min(1, k * 1.12); g.upT = t + 20000; }
+    if (k !== g.k) { g.k = k; r.setPixelRatio(g.base * k); this.glT = t + 400; }
   }
   frame() {
     const now = performance.now(); if (this.lastF) this.adapt(now - this.lastF); this.lastF = now;
