@@ -18,7 +18,7 @@ export const PIECES = [
   { id: 'zwerg', title: 'Weißer Zwerg', dur: 447 },
   { id: 'lichtminuten', title: 'Lichtminuten', dur: 518 },
   { id: 'orbit', title: 'Langsamer Orbit', dur: 586 },
-  { id: 'welt', title: 'Kleine Welt', dur: 374 },
+  { id: 'welt', title: 'Kleine Welt', dur: 391 },
   { id: 'sternwarte', title: 'Sternwarte', dur: 524 },
   { id: 'leuchtfeuer', title: 'Leuchtfeuer', dur: 440 },
   { id: 'pulsar', title: 'Pulsar', dur: 475 },

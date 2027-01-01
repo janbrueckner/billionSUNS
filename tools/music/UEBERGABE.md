@@ -101,7 +101,7 @@ Pauken gibt es in Discover nicht.
 - **Northern Sky nicht neben Klavier:** Der lauteste Teil liegt je nach Taste bis 77 Cent daneben (Tasten 42–46, 54–66, 80–81), dazu viel Halbton-Schwebung. Dark Dream ist sauber (36–76).
 - Ein notierter Melodietakt hat hier sechs Schläge = zwei Takte = ein Akkord.
 
-**„Kleine Welt“ Fassung 2** (`welt.py`, 1.1.2027, 6:30, Hörprobe `welt_2.mp3`, in der App noch Fassung 1, Rückmeldung steht aus):
+**„Kleine Welt“ Fassung 2** (`welt.py`, 1.1.2027, 6:30, seit v1.54.0 in der App):
 
 - Jan zu Fassung 1: „furchtbar billig“, Glocken weglassen oder reduzieren. Ursachen: Metallophon als Spieldose, Zupfbass, Marimba, Fingertippen, `csl`-Streicher. Diese Klänge nicht wieder als Hauptstimmen verwenden.
 - Jede Runde dauert genau 60 Sekunden (`RUNDEN`, `TAKTE`), F-Dur, Nacht in Des-Dur mit der echten Cello-Phrase `vc_wist` 65 (f, ges, as, des).
@@ -201,7 +201,7 @@ python3 vergleich.py <stück>_1.wav erde_7a.wav               # Klangbalance, Dy
 |---|---|---|
 | Lichtminuten | `lichtminuten.py` | Lichtlaufzeit: Merkur 3:13, Venus 6:01, Erde 8:19. Pizzicato mit Marimba-Spiegel, dessen Verzögerung wächst |
 | Langsamer Orbit | `orbit.py` | jede Stimme eigene Umlaufzeit (19–43 Schläge) und eigene Kreisbahn im Raum, keine Akkordfolge |
-| Kleine Welt | `welt.py` | heiter, 6/8, Gitarre, Pizzicato, Spieldose, kurze Nachtseite in Des-Dur |
+| Kleine Welt | `welt.py` | Fassung 1, am 1.1.2027 ersetzt, siehe „Kleine Welt“ Fassung 2 |
 | Sternwarte | `sternwarte.py` | echte Sterne über Berlin, 31.12.2026 18 Uhr bis 6 Uhr, aus `data/catalog.json`. Höhe, Helligkeit und Farbe werden Ton, Lautstärke und Instrument |
 | Leuchtfeuer | `leuchtfeuer.py` | Lichtkegel alle acht Schläge, Gitarre mit Echo, weicher Puls |
 | Pulsar | `pulsar.py`, `elektro.py` | nur Elektronik, Tempo = Drehung von PSR B0329+54. Keine MIDI-Spuren, alles in `extra()` |
