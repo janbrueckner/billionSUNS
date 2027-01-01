@@ -14,13 +14,13 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.62.0';
+export const APP_VERSION = '1.63.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 3, sound: false, on: true, vol: .7, mode: 'music', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 3, sound: false, on: true, vol: .7, mode: 'music', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, stars: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
@@ -1426,8 +1426,8 @@ function bindSolar() {
 }
 // ---------- Kosmos ----------
 let cosMod = null, cosmos = null, cosText = null, cosHudT = 0;
-const COS_CHIPS_EN = { sun: 'Sun', exoall: 'Exoplanets', mw: 'Milky Way', lmc: 'Large Magellanic Cloud', smc: 'Small Magellanic Cloud', sagittarius_1: 'Sagittarius Dwarf', m_033: 'Triangulum Galaxy', lg: 'Local Group', 'grp:M81-Gruppe': 'M81 Group', lv: 'Local Volume', virgo: 'Virgo Cluster', fornax: 'Fornax Cluster', vsc: 'Virgo Supercluster', norma: 'Great Attractor', perseus: 'Perseus Cluster', coma: 'Coma Cluster', web: 'Cosmic web', univ: 'Cosmic microwave background' };
-const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
+const COS_CHIPS_EN = { sun: 'Sun', 'star:betelgeuse': 'Betelgeuse', exoall: 'Exoplanets', mw: 'Milky Way', lmc: 'Large Magellanic Cloud', smc: 'Small Magellanic Cloud', sagittarius_1: 'Sagittarius Dwarf', m_033: 'Triangulum Galaxy', lg: 'Local Group', 'grp:M81-Gruppe': 'M81 Group', lv: 'Local Volume', virgo: 'Virgo Cluster', fornax: 'Fornax Cluster', vsc: 'Virgo Supercluster', norma: 'Great Attractor', perseus: 'Perseus Cluster', coma: 'Coma Cluster', web: 'Cosmic web', univ: 'Cosmic microwave background' };
+const COS_CHIPS = [['sun', 'Sonne'], ['exoall', 'Exoplaneten'], ['exo:Proxima Cen', 'Proxima Centauri'], ['exo:TRAPPIST-1', 'TRAPPIST-1'], ['exo:51 Peg', '51 Pegasi'], ['star:betelgeuse', 'Beteigeuze'], ['star:vycma', 'VY Canis Majoris'], ['sgra', 'Sgr A*'], ['mw', 'Milchstraße'], ['lmc', 'Gr. Magellansche Wolke'], ['smc', 'Kl. Magellansche Wolke'], ['sagittarius_1', 'Sagittarius-Zwerg'],
   ['m_031', 'Andromeda'], ['m_033', 'Dreiecksgalaxie'], ['lg', 'Lokale Gruppe'], ['grp:M81-Gruppe', 'M81-Gruppe'], ['ngc_5128', 'Centaurus A'], ['lv', 'Lokales Volumen'],
   ['virgo', 'Virgo-Haufen'], ['fornax', 'Fornax-Haufen'], ['vsc', 'Virgo-Superhaufen'], ['norma', 'Großer Attraktor'], ['lan', 'Laniakea'], ['perseus', 'Perseus-Haufen'],
   ['coma', 'Coma-Haufen'], ['shapley', 'Shapley'], ['web', 'Kosmisches Netz'], ['univ', 'Hintergrundstrahlung']];
@@ -1466,7 +1466,7 @@ function cosTick(dist, fo) {
   const t = performance.now(); if (t - cosHudT < 150 || !fo) return; cosHudT = t;
   $('cosHud').innerHTML = `${tl('Fokus', 'Focus')} <b>${esc(fo.name)}</b> · ${tl('Kamera', 'Camera')} ${esc(cosMod.distUnit(dist))} · ${esc(cosMod.lyText(dist).replace('Lichtjahre', 'Lj').replace('light-years', 'ly'))}`;
 }
-const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', basin: 'Basin of attraction', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', basin: 'Einzugsgebiet', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten' };
+const COS_KIND = EN ? { sun: 'Star', bh: 'Black hole', mw: 'Our galaxy', arm: 'Spiral arm of the Milky Way', gc: 'Globular cluster', group: 'Galaxy group', cluster: 'Galaxy cluster', scl: 'Supercluster', basin: 'Basin of attraction', web: 'Large-scale structure', univ: 'Edge of the observable', region: 'Neighborhood', exoall: 'Planets of other stars', exo: 'Star with planets', star: 'Star' } : { sun: 'Stern', bh: 'Schwarzes Loch', mw: 'Unsere Galaxie', arm: 'Spiralarm der Milchstraße', gc: 'Kugelsternhaufen', group: 'Galaxiengruppe', cluster: 'Galaxienhaufen', scl: 'Superhaufen', basin: 'Einzugsgebiet', web: 'Großräumige Struktur', univ: 'Grenze des Sichtbaren', region: 'Nachbarschaft', exoall: 'Planeten anderer Sterne', exo: 'Stern mit Planeten', star: 'Stern' };
 function galType(g) {
   const t = g.t || '', base = /^dSph/.test(t) ? tl('Zwerg-Sphäroidalgalaxie', 'Dwarf spheroidal galaxy') : /^(E|cE|cD)/.test(t) ? tl('Elliptische Galaxie', 'Elliptical galaxy') : /^S0/.test(t) ? tl('Linsenförmige Galaxie', 'Lenticular galaxy') : /^SB|^SAB|^\(R\)SAB/.test(t) ? tl('Balkenspiralgalaxie', 'Barred spiral galaxy') : /^S|^\(R\)S/.test(t) ? tl('Spiralgalaxie', 'Spiral galaxy') : /^I/.test(t) ? tl('Irreguläre Galaxie', 'Irregular galaxy') : '';
   if (base) return base + (t ? ` · ${t.split(' ')[0]}` : '');
@@ -1488,7 +1488,7 @@ function cosSrcEn(o) {
         : 'Faint members below the 2MRS limit modeled down to M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': number from the mass (Lin et al. 2004), brightnesses from a Schechter function with more dwarf galaxies at the faint end (Popesso et al. 2006), types from the morphology–density relation, positions random within the NFW profile.') + ' All galaxies are 3D disks by type, size and axis ratio; spiral arms, bar orientation and unknown orientations are modeled.'
     : o.model3 ? 'Model: computed by us from the galaxy distribution of the 2MASS Redshift Survey (Huchra et al. 2012) and the X-ray catalog MCXC; density weighted by luminosity, the zone behind the Milky Way filled in, flow from linear theory (as in 2M++, Lavaux & Hudson 2011), basins of attraction as watersheds of the potential (smoothing 6 Mpc), superclusters as regions with more than 2.8 times the mean density (smoothing 4 Mpc). Tully et al. (2014) determined Laniakea from measured peculiar velocities instead (Cosmicflows-2); the shape here is an independent recalculation, not a copy. Tool: tools/cosmos_basins.py.'
     : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxies: 2MASS Redshift Survey (Huchra et al. 2012). Distances from redshift with H₀ = 70 km/s/Mpc; clusters therefore appear stretched along the line of sight (“fingers of God”). In the X-ray clusters (MCXC) the members are moved back into real space. Each galaxy is a 3D disk by type, size (K band) and axis ratio; where the type is missing (41 %), it is filled in statistically.'
-    : o.kind === 'univ' ? 'Map: Planck PR3 (ESA/Planck Collaboration), via CDS HiPS, smoothed to 0.5°.'
+    : o.kind === 'univ' ? 'Map: Planck PR3 (ESA/Planck Collaboration), via CDS HiPS, smoothed to 0.25° (tools/cosmos_cmb.py).'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milky Way as a model: spiral arms Reid et al. 2019, bar Wegg & Gerhard 2013, disk Bland-Hawthorn & Gerhard 2016, Sun’s distance GRAVITY 2021.'
     : o.model ? 'Position and properties: Local Volume Database v1.1.3 (Pace 2025). Own 3D model, not an image: shape, size (D25), axis ratio and orientation on the sky from the RC3 catalog (de Vaucouleurs et al. 1991), structure from the Hubble type' + (o.id === 'lmc' ? ', inclination van der Marel & Cioni 2001' : o.id === 'm_031' ? ', inclination Corbelli et al. 2010' : o.id === 'm_033' ? ', inclination Corbelli & Schneider 1997' : '') + '. Oriented as seen on the sky from Earth.'
     : o.gx ? 'Position and properties: Local Volume Database v1.1.3 (Pace 2025). Own 3D model, not an image: type, size, axis ratio, star formation (Hα, UV) from the Updated Nearby Galaxy Catalog (Karachentsev et al. 2013) and the LVDB; positions of individual star-forming regions, arms and bars modeled' + (o.gx[4] == null ? ', as is the orientation on the sky' : '') + '.'
@@ -1499,6 +1499,7 @@ function renderCosInfo(o) {
   const M = cosMod, f = cosmos.facts(o), facts = [], g = o.gal;
   const both = k => `${M.lyText(k)} · ${M.distUnit(k)}`;
   if (o.kind === 'exo' || o.kind === 'exoall') return renderExoInfo(o);
+  if (o.kind === 'star') return renderStarInfo(o);
   if (o.kind === 'sun') facts.push([tl('Abstand zum Zentrum', 'From the center'), both(f.dGc)]);
   else if (o.kind === 'mw') facts.push([tl('Sonne – Zentrum', 'Sun – center'), both(f.dSun)]);
   else if (!['web', 'univ', 'region'].includes(o.kind)) facts.push([o.id === 'lg' ? tl('Mittelpunkt entfernt', 'Center distance') : ['group', 'scl'].includes(o.kind) ? tl('Zentrum entfernt', 'Center distance') : tl('Entfernung', 'Distance'), o.cl && o.cl.dMeas ? `${M.lyText(o.cl.dMeas)} · ${tl('gemessen', 'measured')}` : both(f.dSun) + (o.cl || (o.kind === 'scl') ? tl(' (aus z)', ' (from z)') : '')]);
@@ -1549,7 +1550,7 @@ function renderCosInfo(o) {
         : 'Lichtschwache Mitglieder unter der 2MRS-Grenze nachgebildet, bis M_K ≈ ' + fmtNum(cosmos && cosmos.memberMlim != null ? cosmos.memberMlim : -18, 1).replace('-', '−') + ': Anzahl aus der Masse (Lin et al. 2004), Helligkeiten nach Schechter-Funktion mit mehr Zwerggalaxien am schwachen Ende (Popesso et al. 2006), Typen nach der Morphologie-Dichte-Beziehung, Lagen zufällig im NFW-Profil.') + ' Alle Galaxien als 3D-Scheiben nach Typ, Größe und Achsenverhältnis; Spiralarme, Balkenlage und unbekannte Ausrichtungen nachgebildet.'
     : o.model3 ? 'Modell: selbst berechnet aus der Galaxienverteilung des 2MASS Redshift Survey (Huchra et al. 2012) und dem Röntgenkatalog MCXC; Dichte nach Leuchtkraft gewichtet, die Zone hinter der Milchstraße aufgefüllt, Strömung nach der linearen Theorie (wie 2M++, Lavaux & Hudson 2011), Einzugsgebiete als Wasserscheiden des Potentials (Glättung 6 Mpc), Superhaufen als Gebiete mit mehr als der 2,8-fachen mittleren Dichte (Glättung 4 Mpc). Tully et al. (2014) bestimmten Laniakea dagegen aus gemessenen Eigenbewegungen (Cosmicflows-2); die Form hier ist eine unabhängige Nachrechnung, keine Kopie. Werkzeug: tools/cosmos_basins.py.'
     : o.kind === 'web' || o.cl || o.kind === 'scl' ? 'Galaxien: 2MASS Redshift Survey (Huchra et al. 2012). Entfernungen aus der Rotverschiebung mit H₀ = 70 km/s/Mpc; deshalb erscheinen Haufen entlang der Sichtlinie gestreckt („Finger Gottes“). In den Röntgenhaufen (MCXC) sind die Mitglieder in den Ortsraum zurückgesetzt. Jede Galaxie ist eine 3D-Scheibe nach Typ, Größe (K-Band) und Achsenverhältnis; wo der Typ fehlt (41 %), ist er statistisch ergänzt.'
-    : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,5° geglättet.'
+    : o.kind === 'univ' ? 'Karte: Planck PR3 (ESA/Planck Collaboration), über CDS-HiPS, auf 0,25° geglättet (tools/cosmos_cmb.py).'
     : o.kind === 'mw' || o.kind === 'arm' || o.kind === 'sun' || o.kind === 'bh' ? 'Milchstraße als Modell: Spiralarme Reid et al. 2019, Balken Wegg & Gerhard 2013, Scheibe Bland-Hawthorn & Gerhard 2016, Sonnenabstand GRAVITY 2021.'
     : o.model ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Form, Größe (D25), Achsenverhältnis und Ausrichtung am Himmel aus dem RC3-Katalog (de Vaucouleurs et al. 1991), Aufbau nach dem Hubble-Typ' + (o.id === 'lmc' ? ', Neigung van der Marel & Cioni 2001' : o.id === 'm_031' ? ', Neigung Corbelli et al. 2010' : o.id === 'm_033' ? ', Neigung Corbelli & Schneider 1997' : '') + '. Von der Erde aus gesehen wie am Himmel ausgerichtet.'
     : o.gx ? 'Lage und Kenndaten: Local Volume Database v1.1.3 (Pace 2025). Eigenes 3D-Modell, keine Aufnahme: Typ, Größe, Achsenverhältnis, Sternentstehung (Hα, UV) aus dem Updated Nearby Galaxy Catalog (Karachentsev et al. 2013) und der LVDB; Lage einzelner Sternentstehungsgebiete, Arme und Balken nachgebildet' + (o.gx[4] == null ? ', ebenso die Ausrichtung am Himmel' : '') + '.'
@@ -1557,6 +1558,39 @@ function renderCosInfo(o) {
   $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(type)}</span>${dso ? `<b class="cosMore" data-ca="sky" data-dso="${esc(dso.id)}" title="${tl('Am Himmel zeigen', 'Show in the sky')}">${tl('Himmel', 'Sky')}</b>` : ''}<b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
     `<div class="cosBody"><p class="orText">${esc(text)}${wiki ? ` <a data-wiki="${esc(wiki)}" role="link">Wikipedia</a>` : ''}</p>` +
+    `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
+  $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
+}
+// Sterne als 3D-Modelle (js/stars.js): Kenndaten aus den Infoboxen der englischsprachigen Wikipedia
+function starReach(rAu) {   // an Stelle der Sonne: bis zu welcher Planetenbahn?
+  const O = [[tl('Merkur', 'Mercury'), 0.387], ['Venus', 0.723], [tl('Erde', 'Earth'), 1], ['Mars', 1.524], ['Jupiter', 5.203], ['Saturn', 9.537]];
+  if (rAu < 0.2) return null;
+  const k = O.findIndex(([, a]) => rAu < a);
+  if (k === 0) return tl('fast bis zur Merkurbahn', 'almost to Mercury’s orbit');
+  if (k < 0) return tl('über die Saturnbahn hinaus', 'beyond Saturn’s orbit');
+  return tl(`bis zwischen ${O[k - 1][0]}- und ${O[k][0]}bahn`, `between the orbits of ${O[k - 1][0]} and ${O[k][0]}`);
+}
+function renderStarInfo(o) {
+  const M = cosMod, s = o.star, facts = [], dpc = s.d, RKM = 695700, AU = 149597870.7;
+  const n = (x, d) => fmtNum(x, d ?? (x < 0.1 ? 4 : x < 10 ? 2 : x < 100 ? 1 : 0));
+  facts.push([tl('Entfernung', 'Distance'), `${M.lyText(dpc / 1000)} · ${fmtNum(dpc, dpc < 10 ? 2 : dpc < 100 ? 1 : 0)} pc`]);
+  const rng = s.Rlo && s.Rhi ? ` (${n(s.Rlo)}–${n(s.Rhi)})` : '', km = s.R * RKM, rAu = km / AU;
+  facts.push([tl('Radius', 'Radius'), `${n(s.R)}${rng} R☉ · ` + (rAu >= 0.1 ? `${fmtNum(rAu, rAu < 10 ? 2 : 1)} ${tl('AE', 'au')}` : `${fmtNum(+km.toPrecision(3), 0)} km`) + (s.q ? tl(' (Äquator)', ' (equator)') : '')]);
+  if (s.q) facts.push([tl('Polradius', 'Polar radius'), `${n(s.R * s.q)} R☉`]);
+  facts.push([tl('Temperatur', 'Temperature'), s.Tp ? tl(`Pol ${fmtNum(s.Tp, 0)} K, Äquator ${fmtNum(s.T, 0)} K`, `pole ${fmtNum(s.Tp, 0)} K, equator ${fmtNum(s.T, 0)} K`) : s.Tlo ? `${fmtNum(s.Tlo, 0)}–${fmtNum(s.Thi, 0)} K` : `${fmtNum(s.T, 0)} K`]);
+  facts.push([tl('Spektraltyp', 'Spectral type'), s.sp]);
+  if (s.L) facts.push([tl('Leuchtkraft', 'Luminosity'), `${n(s.L, s.L < 0.1 ? 4 : s.L < 100 ? 1 : 0)} L☉`]);
+  if (s.M) facts.push([tl('Masse', 'Mass'), `${n(s.M)} M☉`]);
+  const reach = starReach(rAu); if (reach) facts.push([tl('An Stelle der Sonne', 'In place of the Sun'), reach]);
+  facts.push([tl('Licht unterwegs', 'Light travel time'), fmtNum(dpc * 3.26156, dpc < 10 ? 1 : 0) + tl(' Jahre', ' years')]);
+  let body = '';
+  if (o.sys && cosmos.exo) body = `<p class="muted small">${tl('Planeten (NASA Exoplanet Archive):', 'Planets (NASA Exoplanet Archive):')}</p><div class="exoList">${o.sys[10].map(p => exoPlanet(p, cosmos.exo)).join('')}</div>`;
+  const text = o.note ? o.note[EN ? 1 : 0] : '';
+  const src = tl('Kenndaten: englischsprachige Wikipedia, Infobox des Sterns (Stand 1.1.2027, dort mit Primärquellen); Entfernung aus der Parallaxe. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark. Das Modell ist eine eigene Darstellung, keine Aufnahme: Größe, Abplattung, Farbe (aus der Temperatur, Sättigung verstärkt) und Randverdunklung nach den Kenndaten; Konvektionszellen, Flecken, Leuchtschein, Korona und Gashüllen gestaltet nach dem Sterntyp. Die Ringe zeigen die Planetenbahnen des Sonnensystems zum Größenvergleich.',
+    'Data: English Wikipedia, the star’s infobox (as of 1 Jan 2027, with primary sources there); distance from the parallax. For pulsating giants without a sharp surface the radius varies strongly. The model is our own rendering, not an image: size, flattening, color (from the temperature, saturation enhanced) and limb darkening follow the data; convection cells, spots, glow, corona and gas envelopes are styled by star type. The rings show the planetary orbits of the Solar System for comparison.');
+  $('cosInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${!!S.cos.infoOpen}"><h4>${esc(o.name)}</h4><span>${esc(COS_KIND.star)}</span><b class="cosMore">${S.cos.infoOpen ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(text)}${o.wiki ? ` <a data-wiki="${esc(o.wiki)}" role="link">Wikipedia</a>` : ''}</p>${body}` +
     `<p class="muted small">${esc(src)} ${tl('Wischen dreht, zwei Finger zoomen, Tippen fokussiert, Doppeltippen ins Leere geht eine Ebene höher.', 'Swipe to rotate, pinch to zoom, tap to focus, double-tap empty space to go up one level.')}</p></div>`;
   $('cosInfo').dataset.id = o.id; $('cosInfo').classList.toggle('open', !!S.cos.infoOpen);
 }

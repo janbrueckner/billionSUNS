@@ -11,6 +11,7 @@ import { setOrbitUp, ease, bindTap, labelAt, slerpDir } from './planet3d.js';
 import { typeParams, FEAT, orient } from './galaxies.js';
 import { GalaxyImpostors, galaxyParams, seedOf } from './galimp.js';
 import { tl, EN, LOC } from './i18n.js';
+import { STARS, STAR_NOTES, StarModel, starColor } from './stars.js';
 // Galaxien mit deutschem Namen in der Local Volume Database: englischer Anzeigename
 const GAL_EN = { 'Barnards Galaxie': 'Barnard’s Galaxy', 'Blackeye-Galaxie (M64)': 'Black Eye Galaxy (M64)', 'Bodes Galaxie (M81)': 'Bode’s Galaxy (M81)', 'Circinusgalaxie': 'Circinus Galaxy',
   'Dreiecksgalaxie': 'Triangulum Galaxy', 'Feuerwerksgalaxie': 'Fireworks Galaxy', 'Große Magellansche Wolke': 'Large Magellanic Cloud', 'Kleine Magellansche Wolke': 'Small Magellanic Cloud',
@@ -231,7 +232,7 @@ export class CosmosView {
     bindTap(r.domElement, (x, y) => this.tap(x, y));
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
-    this.opts = { mw: true, arms: true, gcs: true, exo: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true };
+    this.opts = { mw: true, arms: true, gcs: true, exo: true, stars: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true };
     this.objs = []; this.byId = new Map(); this.lastEmpty = 0; this.running = false; this.mats = [];
   }
   // Datei mit Fortschritt laden (Bytes je Datei in this.got; für die Ladeanzeige)
@@ -271,6 +272,7 @@ export class CosmosView {
     this.buildMilkyWay();
     await step(0.48, tl('Exoplaneten', 'Exoplanets'));
     if (exo) this.buildExo(exo);
+    this.buildStars();
     await step(0.51, tl('Lokale Gruppe und Galaxienmodelle', 'Local Group and galaxy models'));
     this.buildLocal(lv);
     if (gm) this.buildModels(gm, gt, base);
@@ -433,37 +435,46 @@ export class CosmosView {
       this.add({ id: a.id, name: a.name, kind: 'arm', line, pos: [x, y, 0], r: 1.5, view: 7.5, parent: 'mw', color: COL.arm, labR: 3.5, prio: 70, arm: a, up: 'gal' });
     }
     this.add({ id: 'mw', name: tl('Milchstraße', 'Milky Way'), kind: 'mw', pos: [0, 0, 0], r: 13.5, view: 22, parent: 'lg', color: COL.mw, labR: 160, prio: 98, up: 'gal' });
-    this.buildSun();
-    this.add({ id: 'sun', name: tl('Sonne', 'Sun'), kind: 'sun', pos: SUN.slice(), r: 0.05, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
+    this.add({ id: 'sun', name: tl('Sonne', 'Sun'), kind: 'sun', pos: SUN.slice(), r: RSUN_KPC, view: 3.2, parent: 'mw', color: COL.sun, labR: 2.2, prio: 97, up: 'gal' });
     this.add({ id: 'sgra', name: 'Sagittarius A*', kind: 'bh', pos: [0, 0, 0], r: 0.05, view: 4, parent: 'mw', color: COL.bh, labR: 2.2, prio: 96, up: 'gal' });
   }
-  // ---------- Sonne: Scheibe mit echtem Radius (696.000 km, IAU 2015) und Randverdunklung I(μ) = 1 − u (1 − μ), u = 0,6
-  // (sichtbares Licht); darum schwacher Schein. Als eigenes Objekt auf der Sonne, Punkt im Ursprung: keine Float-Sprünge aus der Nähe.
-  buildSun() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
-    this.sunMat = new THREE.ShaderMaterial({
-      uniforms: { uR: { value: 6.957e5 / 3.0857e16 }, uK: { value: 500 }, uOp: { value: 0 }, uMax: { value: 500 }, uDpr: { value: 1 } },
-      // Aus der Ferne dieselbe Markierung wie jeder Stern mit Planeten (glowMaterial der Exoplaneten: 0,2 pc, 2,4–8 px),
-      // nur warmweiß statt bernstein; sobald die echte Scheibe größer ist als diese Markierung, zeigt sie nur noch die echte Größe.
-      vertexShader: `uniform float uR, uK, uMax, uDpr; varying float vD, vB, vM, vA;
-        void main() { vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); gl_Position = projectionMatrix * mv;
-          float z = max(-mv.z, 1e-30), d = uR * uK / z;              // Radius der Scheibe in Bildpunkten
-          float px = 0.0002 * uK / z, M = clamp(px, 2.4 * uDpr, 8.0 * uDpr);   // Durchmesser der Sternmarkierung
-          vA = max(0.95, min(1.0, px * px / (M * M)));
-          float s = min(max(M, d * 6.0), uMax); gl_PointSize = s;
-          vD = d / (s * 0.5); vM = M / s; vB = smoothstep(0.6, 1.0, 2.0 * d / M); }`,
-      fragmentShader: `uniform float uOp; varying float vD, vB, vM, vA;
-        void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-          float q = r / max(vD, 1e-6);
-          float mu = sqrt(max(0.0, 1.0 - q * q)), disc = (1.0 - 0.6 * (1.0 - mu)) * (1.0 - smoothstep(0.97, 1.03, q));
-          float glow = exp(-max(q - 1.0, 0.0) * 2.2) * 0.22 + exp(-max(q - 1.0, 0.0) * 0.5) * 0.06;
-          float rm = r / vM, star = rm < 1.0 ? (1.0 - rm * rm) * (1.0 - rm * rm) * 0.9 * vA : 0.0;   // wie glowMaterial
-          vec3 c = (vec3(1.0, 0.97, 0.9) * disc + vec3(1.0, 0.7, 0.28) * glow * (1.0 - smoothstep(0.75, 1.0, r))) * vB + vec3(1.0, 0.93, 0.8) * star * (1.0 - vB);
-          gl_FragColor = vec4(c, 1.0) * uOp; }`,
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-    this.sunPt = new THREE.Points(g, this.sunMat); this.sunPt.position.set(...SUN); this.sunPt.frustumCulled = false; this.sunPt.renderOrder = 3; this.scene.add(this.sunPt);
-    this.sunMat.uniforms.uMax.value = Math.min(500, this.renderer.getContext().getParameter(this.renderer.getContext().ALIASED_POINT_SIZE_RANGE)[1]);
+  // ---------- Sterne als 3D-Modelle (js/stars.js): die Sonne und eine Auswahl vom Weißen Zwerg bis zum Hyperriesen ----------
+  // Echte Radien; aus der Ferne dieselbe Markierung wie jeder Stern mit Planeten (0,2 pc, 2,4–8 px), in der Farbe der
+  // Temperatur. Jedes Modell sitzt als eigenes Objekt auf seinem Stern: keine Float-Sprünge aus der Nähe.
+  buildStars() {
+    this.stars = []; const V = a => new THREE.Vector3(...a), ncp = V(galVec(0, 90)), ecl = V(galVec(270, 66.5607));   // Himmelsnordpol, Pol der Ekliptik
+    const hex = c => '#' + c.map(x => Math.round(Math.min(1, x) * 255).toString(16).padStart(2, '0')).join('');
+    for (const s of STARS) {
+      const sun = s.id === 'sun', pos = sun ? SUN.slice() : worldRD(s.ra, s.dec, s.d / 1000), R = s.R * RSUN_KPC;
+      // Drehachse: Sonne senkrecht zur Ekliptik (7,25° vernachlässigt); sonst um inc gegen die Sichtlinie geneigt, zum Himmelsnordpol hin
+      let axis = ecl.clone();
+      if (!sun) { const g = V(galVec(s.ra, s.dec)), pn = ncp.clone().addScaledVector(g, -ncp.dot(g)).normalize(), i = (s.inc ?? 90) * D2R; axis = g.multiplyScalar(Math.cos(i)).addScaledVector(pn, Math.sin(i)); }
+      const m = new StarModel(s, R, { axis, mkSize: 0.0002, mkPx: [2.4, 8] });
+      m.mesh.position.set(...pos); m.mesh.visible = false; this.scene.add(m.mesh);
+      const st = { s, m, pos, R }; this.stars.push(st);
+      if (sun) { this.sunStar = st; continue; }
+      const o = this.add({ id: 'star:' + s.id, name: tl(s.de, s.en), kind: 'star', star: s, pos, r: R, view: R * (s.R > 150 ? 1.9 : 1.6), parent: 'mw', color: hex(starColor(s.T)),
+        labR: 0.012, prio: 62, wiki: s.wde, up: 'gal', pick: true, note: STAR_NOTES[s.id] });
+      st.o = o;
+      // Stern mit Planeten im NASA-Archiv: ein Objekt, Planetenliste im Info-Blatt, der Bernsteinpunkt entfällt
+      if (s.exo && this.exo) {
+        const k = this.exo.sys.findIndex(x => x[0] === s.exo);
+        if (k >= 0) {
+          o.sys = this.exo.sys[k]; const old = this.byId.get('exo:' + s.exo);
+          if (old) { old.el.remove(); this.objs.splice(this.objs.indexOf(old), 1); }
+          this.byId.set('exo:' + s.exo, o);
+          const ca = this.exoPts.geometry.attributes.acol; ca.array.fill(0, k * 3, k * 3 + 3); ca.needsUpdate = true;
+        }
+      }
+    }
+    // Vergleichsringe: Planetenbahnen (große Halbachsen, IAU/JPL), um die Sonne in der Ekliptik, um andere Sterne zum Vergleich
+    this.orbitG = new THREE.Group(); this.orbitG.visible = false; this.scene.add(this.orbitG); this.orbits = [];
+    for (const [de, en, a] of [['Merkur', 'Mercury', 0.387], ['Venus', 'Venus', 0.723], ['Erde', 'Earth', 1], ['Mars', 'Mars', 1.524], ['Jupiter', 'Jupiter', 5.203], ['Saturn', 'Saturn', 9.537], ['Uranus', 'Uranus', 19.19], ['Neptun', 'Neptune', 30.07]]) {
+      const r = a / AU_KPC, l = fatLine(circlePts([0, 0, 0], r, [0, 0, 1], 200), 0xffb547, 0.9, 0.38); this.orbitG.add(l);
+      const el = document.createElement('div'); el.className = 'sring orb'; el.textContent = tl(de, en); el.hidden = true; this.labelsEl.appendChild(el);
+      this.orbits.push({ r, l, el });
+    }
+    this.eclN = ecl; this.eclQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), ecl);
   }
   // ---------- Exoplaneten (NASA Exoplanet Archive) ----------
   buildExo(ex) {
@@ -996,7 +1007,7 @@ export class CosmosView {
   // Maßstabsringe um die Sonne (Zehnerpotenzen)
   buildScale() {
     this.scaleRings = [];
-    for (let e = -8; e <= 7; e++) {   // 10⁻⁸ kpc ≈ 2 AE; Punkte relativ zur Sonne, die Gruppe sitzt auf ihr (Float-Genauigkeit)
+    for (let e = -6; e <= 7; e++) {   // 10⁻⁶ kpc ≈ 206 AE (darunter die Planetenbahnen); Punkte relativ zur Sonne, die Gruppe sitzt auf ihr (Float-Genauigkeit)
       const r = Math.pow(10, e), g = new THREE.Group();
       const nG = fatLine(circlePts([0, 0, 0], r, [0, 0, 1], 180), 0x46d6e6, 0.8, 0.22), nS = fatLine(circlePts([0, 0, 0], r, SG_N.toArray(), 180), 0x46d6e6, 0.8, 0.22);
       g.add(nG, nS); g.position.set(...SUN); g.userData = { r, nG, nS }; this.scene.add(g);
@@ -1012,7 +1023,7 @@ export class CosmosView {
     const d0 = cam.position.distanceTo(c.target), d1 = opt.dist ?? this.fitDist(o.view);
     const up1 = o.up === 'sg' ? SG_N.clone() : GAL_N.clone();
     this.focusId = id;
-    c.minDistance = o.kind === 'sun' ? 1 / AU_KPC : Math.max(0.003, Math.min(o.r * 0.6, d1 * 0.05));   // Sonne: bis 1 AE (so groß wie von der Erde aus)
+    c.minDistance = o.kind === 'sun' ? 1 / AU_KPC : o.kind === 'star' ? o.r * (o.star.R > 150 ? 1.5 : 1.3) : Math.max(0.003, Math.min(o.r * 0.6, d1 * 0.05));   // Sonne: bis 1 AE (so groß wie von der Erde aus)
     const dir = cam.position.clone().sub(c.target).normalize();
     if (opt.instant) {
       this.fly = null; c.target.copy(T1); cam.position.copy(T1).addScaledVector(dir, d1); cam.up.copy(up1); setOrbitUp(c, up1);
@@ -1071,7 +1082,7 @@ export class CosmosView {
     c.update();
     const dist = cam.position.distanceTo(c.target);
     c.zoomSpeed = dist < 0.02 ? 3 : 1.35;   // in der Sonnenumgebung liegen viele Zehnerpotenzen bis zur Sonne: schneller zoomen
-    const near = Math.max(1e-13, dist * 1e-3);
+    const near = Math.max(1e-17, dist * 1e-3);
     if (Math.abs(cam.near - near) > near * 0.25) { cam.near = near; cam.far = Math.max(3e7, dist * 1e4); cam.updateProjectionMatrix(); }
     const w = this.w || 1, h = this.h || 1, kPx = h / 2 / Math.tan(cam.fov * D2R / 2), minWH = Math.min(w, h);
     const dpr = this.renderer.getPixelRatio();
@@ -1114,8 +1125,9 @@ export class CosmosView {
     if (this.lssPts) { this.lssPts.visible = this.opts.web; this.lssMat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (Math.log10(dist) - 3.3) / 0.9)); }
     this.rings.visible = this.opts.rings;
     if (this.struct) this.updateStruct(dist);
+    const fo0 = this.byId.get(this.focusId);
     const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);
-    { const u = this.sunMat.uniforms; u.uK.value = kPx * dpr; u.uDpr.value = dpr; u.uOp.value = Math.min(1, Math.max(0, (Math.log10(0.3) - Math.log10(dSun)) / 0.6)); this.sunPt.visible = u.uOp.value > 0.01; }
+    const sunOp = Math.min(1, Math.max(0, (Math.log10(0.3) - Math.log10(dSun)) / 0.6)), starA = this.opts.stars ? exoA : 0;
     const cmbA = this.opts.cmb ? Math.min(1, Math.max(0, (Math.log10(dist) - 6.3) / 0.7)) : 0;
     this.cmb.visible = this.cmbHalo.visible = cmbA > 0.01;
     { const u = this.cmbMat.uniforms, inside = dSun < 1.39e7; u.uOp.value = cmbA * 0.95; u.uIn.value = inside ? 1 : 0; u.uCam.value.copy(cam.position);
@@ -1141,6 +1153,29 @@ export class CosmosView {
       u.uTan.value.set(t * cam.aspect, t); u.uRot.value.setFromMatrix4(cam.matrixWorld); u.uPx.value = 2 * t / (h * dpr);
       this.renderer.getDrawingBufferSize(u.uRes.value);
       u.uZoa.value = Math.min(1, Math.max(0, (40 - dMw) / 20)); }
+    // Sternmodelle und Vergleichsringe der Planetenbahnen
+    { const tS = performance.now() / 1000 % 10000, pxA = 2 * Math.tan(cam.fov * D2R / 2) / (h * dpr), mk = [2.4 * dpr, 8 * dpr];
+      for (const st of this.stars) {
+        const op = st === this.sunStar ? sunOp : starA, M = st.m.mesh; M.visible = op > 0.01; if (!M.visible) continue;
+        st.m.uni.uOp.value = op; st.m.update(cam, tS, pxA, mk);
+      }
+      const fs = fo0 && (fo0.kind === 'sun' ? this.sunStar : fo0.kind === 'star' ? this.stars.find(x => x.o === fo0) : null), P = fs && fs.m.mesh.visible ? fs.pos : null;
+      const dS = P ? Math.hypot(cam.position.x - P[0], cam.position.y - P[1], cam.position.z - P[2]) : 1, ringsOn = !!P && this.opts.scale && fs.R / dS * kPx > 2;
+      // um die Sonne die echten Bahnen (Ekliptik), um andere Sterne zum Betrachter gedreht: Größenvergleich als Kreise
+      const isSun = fs === this.sunStar; this.orbitG.visible = ringsOn; if (P) { this.orbitG.position.set(...P); this.orbitG.quaternion.copy(isSun ? this.eclQ : cam.quaternion); }
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), n = isSun ? this.eclN : new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2);
+      right.addScaledVector(n, -right.dot(n)); if (right.lengthSq() < 1e-8) right.set(1, 0, 0); right.normalize();
+      const used = [];
+      for (let k = this.orbits.length - 1; k >= 0; k--) {   // von außen nach innen; Namen, die sich überdecken würden, entfallen (die Erde zuerst)
+        const ob = this.orbits[k], pr = ob.r / dS * kPx, on = ringsOn && pr > 26 && pr < minWH * 1.6; ob.l.visible = on; ob.show = false;
+        if (on) { const p = new THREE.Vector3(...P).addScaledVector(right, ob.r).project(cam); ob.x = (p.x + 1) / 2 * w; ob.y = (1 - p.y) / 2 * h; ob.show = p.z < 1 && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98; }
+      }
+      for (const ob of [this.orbits[2], ...this.orbits.filter((_, k) => k !== 2).reverse()]) {
+        ob.wd = ob.el.textContent.length * 6.5 + 12;
+        const show = ob.show && !used.some(q => Math.abs(q.x - ob.x) < Math.max(q.wd, ob.wd) && Math.abs(q.y - ob.y) < 14);
+        if (show) { used.push(ob); ob.el.style.transform = `translate(${ob.x.toFixed(1)}px,${ob.y.toFixed(1)}px)`; }
+        if (ob.el.hidden === show) ob.el.hidden = !show;
+      } }
     this.renderer.render(this.scene, cam);
     // Bildschirmlage
     const v = new THREE.Vector3(), camPos = cam.position;
@@ -1149,12 +1184,12 @@ export class CosmosView {
       const s = o.scr || (o.scr = {});
       s.x = (v.x + 1) / 2 * w; s.y = (1 - v.y) / 2 * h; s.front = v.z < 1 && depth > cam.near; s.on = s.front && Math.abs(v.x) < 1.02 && Math.abs(v.y) < 1.02;
       s.pr = o.r / depth * kPx; s.lab = o.labR / depth * kPx; s.depth = depth;
-      if (o.pick) s.on = s.on && (o.kind === 'gc' ? this.gcs.visible : o.kind === 'exo' ? !!(this.exoPts && this.exoPts.visible) : this.gals.visible);
+      if (o.pick) s.on = s.on && (o.kind === 'gc' ? this.gcs.visible : o.kind === 'exo' ? !!(this.exoPts && this.exoPts.visible) : o.kind === 'star' ? starA > 0.01 : this.gals.visible);
     }
     // Beschriftungen: Fokus zuerst, dann nach Bedeutung, ohne Überlappung
     const placed = []; let nGc = 0, nExo = 0;
     const fo = this.byId.get(this.focusId), seq = fo ? [fo, ...this.order.filter(x => x !== fo)] : this.order;   // Fokus zuerst
-    const exoFoc = !!fo && (fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible);
+    const exoFoc = !!fo && (((fo.kind === 'exo' || fo.kind === 'exoall') && !!(this.exoPts && this.exoPts.visible)) || ((fo.kind === 'star' || fo.kind === 'sun') && dist < 0.05));
     for (const o of seq) {
       const s = o.scr, foc = o === fo;
       let show = s.on && (foc || (s.lab > 22 && s.pr < minWH * 0.42));
@@ -1162,6 +1197,7 @@ export class CosmosView {
         if (o.kind === 'arm') show = this.opts.arms && mwPx > 40;
         else if (o.kind === 'gc') show = this.gcs.visible && nGc < 14;
         else if (o.kind === 'exo') show = !!(this.exoPts && this.exoPts.visible) && exoA > 0.4 && nExo < 16;
+        else if (o.kind === 'star') show = starA > 0.4 && s.pr < minWH * 0.3;
         else if (o.kind === 'exoall') show = !!(this.exoPts && this.exoPts.visible) && exoA > 0.4;
         else if (o.kind === 'gal') show = this.opts.galaxies && gA > 0.4 && !exoFoc;   // bei Sternsystemen keine fernen Galaxiennamen
         else if (o.kind === 'mw') show = s.pr < minWH * 0.3;
@@ -1171,7 +1207,7 @@ export class CosmosView {
         const ring = Math.min(240, Math.max(o.kind === 'gc' ? 8 : 12, 2 * s.pr + 10)), r = [ring > 30 ? s.x + ring / 2 : s.x - ring / 2, s.y - 9, s.x + ring / 2 + o.lw - 14, s.y + 9];   // große Ringe: nur der Text zählt
         const crowd = placed.some(q => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]);
         if (crowd && !foc && o.kind !== 'mw') show = false;
-        else { placed.push(r); o.el.style.setProperty('--d', ring.toFixed(1) + 'px'); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; s.ring = ring; o.el.classList.toggle('crowd', !this.opts.labels && !foc); if (o.kind === 'gc') nGc++; if (o.kind === 'exo') nExo++; }
+        else { placed.push(r); if (o.kind === 'star' || o.kind === 'sun') o.el.classList.toggle('big', s.pr > 40); o.el.style.setProperty('--d', ring.toFixed(1) + 'px'); o.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; s.ring = ring; o.el.classList.toggle('crowd', !this.opts.labels && !foc); if (o.kind === 'gc') nGc++; if (o.kind === 'exo') nExo++; }
       }
       if (show !== o.shown) { o.shown = show; o.el.hidden = !show; }
     }
@@ -1190,8 +1226,9 @@ export function scaleText(kpc) {
   return `${distUnit(kpc)} · ${L}`;
 }
 const fmt = x => x.toLocaleString(LOC, { maximumFractionDigits: x < 10 ? 1 : 0 });
-const AU_KPC = 206264806.2, AU_S = 499.005;   // AE je kpc; Lichtlaufzeit einer AE in s (IAU 2012)
+const AU_KPC = 206264806.2, AU_S = 499.005, RSUN_KPC = 695700 / 3.0856776e16;   // AE je kpc; Lichtlaufzeit einer AE in s (IAU 2012)
 export function distUnit(kpc) {
+  if (kpc * AU_KPC < 0.01) return fmt(kpc * AU_KPC * 149597870.7) + ' km';
   if (kpc < 1e-3) return fmt(kpc * AU_KPC) + tl(' AE', ' au');
   if (kpc < 1) return fmt(kpc * 1000) + ' pc';
   if (kpc < 1000) return fmt(kpc) + ' kpc';
@@ -1202,6 +1239,7 @@ export function lyText(kpc) {
   const ly = kpc * LY;
   if (ly < 0.05) {   // Lichtlaufzeit
     const t = kpc * AU_KPC * AU_S;
+    if (t < 60) return t.toLocaleString(LOC, { maximumSignificantDigits: 2 }) + tl(' Lichtsekunden', ' light-seconds');
     if (t < 90) return tl('1 Lichtminute', '1 light-minute');
     if (t < 3600) return fmt(t / 60) + tl(' Lichtminuten', ' light-minutes');
     if (t < 86400) return fmt(t / 3600) + tl(' Lichtstunden', ' light-hours');
