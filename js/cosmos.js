@@ -800,8 +800,55 @@ export class CosmosView {
     }
     for (let j = 0; j < NB; j++) for (let i = 0; i < NL; i++) { const a = j * (NL + 1) + i, b = a + NL + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(I);
-    const tex = new THREE.TextureLoader().load(base + 'data/tex/cmb.jpg'); tex.colorSpace = THREE.SRGBColorSpace;
-    this.cmb = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    // Karte: Graustufen linear in ΔT (128 = 0, ±450 µK; tools/cosmos_cmb.py), Farben hier. Die Himmelsrichtung kommt je
+    // Bildpunkt aus der Lage auf der Kugel (keine Verzerrung an den Polen); Netz in galaktischen Koordinaten alle 30°.
+    const tex = new THREE.TextureLoader().load(base + 'data/tex/cmb.jpg'); tex.colorSpace = THREE.NoColorSpace; tex.format = THREE.RedFormat;
+    tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
+    const cmbU = { uT: { value: tex }, uC: { value: new THREE.Vector3(...SUN) }, uCam: { value: new THREE.Vector3() }, uR: { value: RC }, uOp: { value: 0 }, uIn: { value: 0 } };
+    const cmbV = `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+    this.cmbMat = new THREE.ShaderMaterial({
+      uniforms: cmbU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: cmbV,
+      fragmentShader: `precision highp float; varying vec3 vW; uniform sampler2D uT; uniform vec3 uC, uCam; uniform float uOp, uIn;
+        const float PI = 3.14159265;
+        float grid(float a, float step) { float f = abs(fract(a / step + 0.5) - 0.5) * step; return 1.0 - smoothstep(0.0, fwidth(a) * 1.2, f); }
+        void main() {
+          vec3 d = normalize(vW - uC), V = normalize(uCam - vW);
+          float l = atan(d.y, d.x), b = asin(clamp(d.z, -1.0, 1.0));
+          vec2 uv = vec2(0.5 - l / (2.0 * PI), 0.5 + b / PI), uv2 = vec2(fract(uv.x + 0.5) - 0.5, uv.y);
+          vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+          if (dot(dx2, dx2) + dot(dy2, dy2) < dot(dx, dx) + dot(dy, dy)) { dx = dx2; dy = dy2; }   // keine Naht bei l = 180°
+          float x = clamp((textureGrad(uT, uv, dx, dy).r * 255.0 - 127.5) / 127.5 * 1.5, -1.0, 1.0);   // ±300 µK → ±1
+          // Farbskala mit stetig steigender Helligkeit (keine Konturen an den Nulldurchgängen): kalt tieftürkis, warm bernstein
+          float k = x * 0.5 + 0.5;
+          vec3 col = mix(vec3(0.012, 0.05, 0.075), vec3(0.03, 0.26, 0.33), smoothstep(0.0, 0.3, k));
+          col = mix(col, vec3(0.16, 0.5, 0.55), smoothstep(0.3, 0.5, k));
+          col = mix(col, vec3(0.78, 0.52, 0.2), smoothstep(0.5, 0.72, k));
+          col = mix(col, vec3(1.0, 0.76, 0.36), smoothstep(0.72, 0.88, k));
+          col = mix(col, vec3(1.0, 0.95, 0.82), smoothstep(0.88, 1.0, k));
+          // Netz der galaktischen Koordinaten (30°), Äquator der Milchstraße etwas kräftiger
+          float g = max(grid(b * 180.0 / PI, 30.0), grid(l * 180.0 / PI, 30.0) * smoothstep(1.0, 0.93, abs(d.z))) * 0.5;
+          g = max(g, grid(b * 180.0 / PI, 360.0) * 0.9);
+          col = mix(col, vec3(0.6, 0.95, 1.0), g * (0.34 - 0.16 * uIn));
+          float ndv = abs(dot(V, d)), rim = pow(1.0 - ndv, 3.0) * (1.0 - uIn);
+          col = col * mix(1.0, 0.62 + 0.38 * ndv, 1.0 - uIn);
+          col = mix(col, vec3(0.27, 0.84, 0.9), clamp(rim * 1.1, 0.0, 0.85));   // zum Rand hin Leuchtsaum statt flimmernder Feinstruktur
+          gl_FragColor = vec4(col * (1.0 - 0.22 * uIn), uOp);
+        }`
+    });
+    this.cmb = new THREE.Mesh(geo, this.cmbMat);
+    // Leuchtsaum außen (nur von außen): Abstand des Sehstrahls vom Mittelpunkt, exponentiell abfallend
+    const gs = 1.12;
+    this.cmbHalo = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      uniforms: cmbU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec3 vW; uniform vec3 uC; void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.xyz = uC + (w.xyz - uC) * ${gs}; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `precision highp float; varying vec3 vW; uniform vec3 uC, uCam; uniform float uR, uOp, uIn;
+        void main() {
+          vec3 r = normalize(vW - uCam), c = uC - uCam; float p = length(c - r * dot(c, r)) / uR;
+          float h = p > 1.0 ? exp(-(p - 1.0) / 0.018) * 0.55 + exp(-(p - 1.0) / 0.06) * 0.18 : 0.0;
+          gl_FragColor = vec4(vec3(0.27, 0.84, 0.9) * h * uOp * (1.0 - uIn), 1.0);
+        }`
+    }));
+    this.cmbHalo.renderOrder = -4; this.cmbHalo.frustumCulled = false; this.scene.add(this.cmbHalo);
     this.cmb.renderOrder = -5; this.cmb.frustumCulled = false; this.scene.add(this.cmb);
   }
   // ---------- Großstrukturen: Einzugsgebiete (Laniakea …), Superhaufen, Strömungslinien ----------
@@ -1039,8 +1086,9 @@ export class CosmosView {
     if (this.struct) this.updateStruct(dist);
     const dSun = Math.hypot(cam.position.x - SUN[0], cam.position.y - SUN[1], cam.position.z - SUN[2]);
     const cmbA = this.opts.cmb ? Math.min(1, Math.max(0, (Math.log10(dist) - 6.3) / 0.7)) : 0;
-    this.cmb.visible = cmbA > 0.01; this.cmb.material.opacity = cmbA * 0.92;
-    this.cmb.material.side = dSun > 1.39e7 ? THREE.FrontSide : THREE.BackSide;
+    this.cmb.visible = this.cmbHalo.visible = cmbA > 0.01;
+    { const u = this.cmbMat.uniforms, inside = dSun < 1.39e7; u.uOp.value = cmbA * 0.95; u.uIn.value = inside ? 1 : 0; u.uCam.value.copy(cam.position);
+      this.cmbMat.side = inside ? THREE.BackSide : THREE.FrontSide; this.cmbHalo.visible = this.cmb.visible && !inside; }
     for (const o of this.objs) if (o.ring) {
       const pr = o.r / Math.max(1e-9, cam.position.distanceTo(new THREE.Vector3(...o.pos))) * kPx;
       o.ring.visible = pr > 14 && pr < minWH * (o.id === this.focusId ? 2.2 : 1.1);
