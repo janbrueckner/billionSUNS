@@ -1,16 +1,13 @@
-"""billionSUNS – „Weißer Zwerg“ neu: Passacaglia, h-Moll → D-Dur, 3/4, 66 bpm, etwa 7½ Minuten.
+"""billionSUNS – „Weißer Zwerg“, Fassung 2: Passacaglia, h-Moll → D-Dur, 3/4, 66 bpm, etwa 7½ Minuten.
 
-Eigener Kern: dieselbe Basslinie (H A G Fis E G A Fis, 8 × 2 Takte) läuft zehnmal. Jede Runde kommt eine Stimme dazu:
-Harfe allein – Walzerbewegung – Cello – tiefer Streicherchoral – Geigenlied – Summchor und zweites Cello. In Runde 7
-fehlt der Bass, nur Chor und hohe Streicher schweben. Danach dieselbe Linie, die jetzt in D-Dur ankommt.
+Eigener Kern: dieselbe Basslinie (H A G Fis E G A Fis, 8 × 2 Takte) läuft zehnmal. Jede Runde kommt eine Stimme dazu: tiefes Klavier
+allein – langsamer Walzer – Cello – Streicherfläche – Klavierlied mit dunklen Posaunen – zwei Celli und Summchor. In Runde 7 fehlt
+der Bass, nur Chor und Himmel schweben. Danach dieselbe Linie, die jetzt in D-Dur ankommt. Keine Harfe, keine Konservenstreicher.
 """
-import random
-
 import numpy as np
-from amb import Stueck
-from cine import curve
-from misch import grund, schlag, setzen
-from score import mel, voice_progression
+from klang import Klang, bassgrund, finde, luft, sp
+from misch import schlag, setzen
+from score import chord, voice_progression
 
 TITEL, BPM = 'Weißer Zwerg', 66
 R = 48                                   # Schläge je Runde
@@ -20,7 +17,7 @@ BASS = [47, 45, 43, 42, 40, 43, 45, 42]
 BASS_D = [47, 45, 43, 42, 40, 43, 45, 38]
 STILL, HELL, ENDE = 6 * R, 7 * R, 10 * R + 12
 AKK = [(r * R + i * 6, 6, (MOLL if r < 7 else DUR)[i]) for r in range(10) for i in range(8)] + [(10 * R, 12, 'Dadd9')]
-RAUM = (2.6, 6.5, 140)
+RAUM = (2.4, 7.0, 150)
 ABRISS = [(STILL - 1.5, STILL)]
 CELLO_HALL = (.35, .3)
 CELLO = [  # Runde 3: Cello allein über der Harfe
@@ -33,101 +30,103 @@ CELLO = [  # Runde 3: Cello allein über der Harfe
          # Dur: das Cello steigt über alles
          (8 * R + .5, 'vc_awe', 74, 0, 12, 0, -26.5, .12), (8 * R + 13, 'vc_awe', 71, 0, 11, 0, -26.5, .12), (8 * R + 24.5, 'vc_mel', 71, 0, 7.4, 0, -26.5, .12), (8 * R + 42.5, 'vc_wist', 66, 0, 6, 0, -27, .12),
          (9 * R + 12.5, 'vc_wist', 62, 0, 12, 0, -28, .12), (9 * R + 36, 'vc_awe', 57, 0, 5.8, 0, -29, .12), (9 * R + 42.5, 'vc_wist', 54, 0, 8.9, 0, -28.5, .12)]
-_dur = [(HELL - 2, 0), (HELL + 12, .7), (8 * R, .95), (9 * R, .6), (9 * R + 36, .3), (ENDE - 6, 0)]
+CELLO = [(*c[:6], c[6] + 2, c[7]) for c in CELLO]
+AUS = [(0, 1), (10 * R - 1, 1), (10 * R - .1, .6), (ENDE, .6)]      # der letzte Akkord verlischt
 SPUR = dict(
-    harfe=dict(z='harp', lu=-29, pan=-.12, h1=.4, h2=.3, hp=55, eq=[('shelf_hi', 3500, -3)],
-               kv=[(0, .9), (4 * R, 1), (STILL - 2, 1), (HELL, .85), (9 * R, .9), (ENDE, .8)]),
-    harfe2=dict(z='harp', lu=-34, pan=.3, h1=.45, h2=.45, hp=140, eq=[('shelf_hi', 3500, -4)], echo=(1.5, .4)),
-    pad=dict(z='pad', lu=-34, h1=.4, h2=.35, kv=[(0, 0), (R, .4), (5 * R, 1), (STILL, .3), (HELL, .7), (8 * R, 1.2), (9 * R, .7), (ENDE, 0)],
-             lp=[(0, 450), (5 * R, 1200), (STILL, 500), (HELL, 1000), (8 * R + 30, 2200), (ENDE, 500)]),
-    choral=dict(z='csl', art='streich', lu=-30.5, pan=-.15, h1=.4, h2=.3, dunkel=1100, hell=3600,
-                kv=[(3 * R - 2, 0), (3 * R + 12, .45), (4 * R, .6), (5 * R, .7), (STILL - 6, 1), (STILL - 1.5, .9), (STILL, 0)] + _dur),
-    choral2=dict(z='csl', art='streich', lu=-31, pan=.18, h1=.4, h2=.3, dunkel=1100, hell=3600,
-                 kv=[(3 * R + 10, 0), (3 * R + 24, .45), (4 * R, .6), (5 * R, .7), (STILL - 6, 1), (STILL - 1.5, .9), (STILL, 0)] + _dur),
-    lied=dict(z='css', art='streich', lu=-29.5, pan=-.08, h1=.45, h2=.4, dunkel=1500, hell=4600,
-              kv=[(4 * R - 2, 0), (4 * R + 6, .55), (5 * R, .7), (STILL - 6, 1), (STILL - 1.5, .85), (STILL, .35), (HELL - 8, .5), (HELL + 4, .65), (8 * R, .95), (8 * R + 36, .8), (9 * R, .5), (9 * R + 14, 0)]),
-    summ=dict(z='chor_mmm', art='streich', lu=-30, pan=.2, h1=.5, h2=.5, dunkel=2200, hell=6500,
-              kv=[(5 * R - 2, 0), (5 * R + 12, .6), (STILL - 4, .9), (STILL, .7), (STILL + 24, .95), (HELL, .6), (8 * R, .8), (9 * R, .6), (9 * R + 26, 0)]),
-    licht=dict(z='chor_ahh', art='streich', lu=-29.5, pan=-.1, h1=.5, h2=.6, dunkel=2200, hell=6500,
-               kv=[(STILL - 2, 0), (STILL + 10, .6), (HELL - 6, .8), (HELL + 3, 0), (8 * R - 2, 0), (8 * R + 10, .75), (9 * R - 6, .7), (9 * R + 4, 0)]))
+    nah=sp('nah', lu=-21.5, kv=AUS), weit=sp('weit', lu=-26.5, kv=AUS),
+    fluss=dict(z='felt', lu=-28.5, pan=.28, h1=.42, h2=.45, hp=110, eq=[('shelf_lo', 250, -3), ('shelf_hi', 1200, 3)], kv=[(3 * R - 1, 0), (3 * R + 8, .7), (5 * R, 1), (STILL - 2, 1.1), (STILL, .7), (HELL, .9), (8 * R, 1.15), (9 * R, .8), (ENDE, .5)]),
+    herz=sp('herz', lu=-26, kv=[(3 * R - 1, 0), (3 * R + 1, .6), (5 * R, 1), (STILL - 2, 1), (STILL - 1, 0), (HELL - 1, 0), (HELL, .8), (8 * R, 1.1), (9 * R, .7), (9 * R + 30, 0)]),
+    choral=sp('halcyon', lu=-25.5, lp=[(0, 900), (4 * R, 1800), (STILL - 3, 4000), (HELL, 3000), (8 * R + 20, 8000), (9 * R + 20, 2500), (ENDE, 1000)],
+              kv=[(R, 0), (2 * R, .35), (3 * R, .6), (5 * R, .85), (STILL - 3, 1.1), (STILL - 1, .9), (STILL, 0), (HELL - 4, 0), (HELL + 6, .7), (8 * R, 1.1), (9 * R, .7), (ENDE - 4, .35), (ENDE + 1, 0)]),
+    wald=sp('wald', lu=-27.5, lp=[(4 * R, 2000), (STILL - 3, 5000), (HELL, 4000), (8 * R + 20, 9000), (ENDE, 2000)], kv=[(4 * R - 2, 0), (4 * R + 12, .5), (STILL - 3, 1), (STILL - 1, .8), (STILL, .2), (HELL, .6), (8 * R, 1.1), (9 * R, .6), (9 * R + 30, 0)]),
+    himmel=sp('himmel', lu=-28.5, kreis=(R, .4, 0), kv=[(STILL - 1, 0), (STILL + 8, .9), (HELL - 4, 1), (HELL + 6, .5), (8 * R, .9), (9 * R, .5), (ENDE - 2, 0)], lp=[(STILL, 3500), (HELL, 6000), (ENDE, 3000)]),
+    trompete=sp('trompete', lu=-26), posaune=sp('posaune', z='Tenor_Trombone_Decay_Swell', lu=-26.5, lp=[(0, 900), (5 * R, 1500), (8 * R, 2400), (ENDE, 1000)]),
+    summ=sp('summ', lu=-28.5, kv=[(5 * R - 2, 0), (5 * R + 12, .7), (STILL - 3, 1), (STILL, .7), (STILL + 24, 1), (HELL, .6), (8 * R, .9), (9 * R, .6), (9 * R + 26, 0)]),
+    chor=sp('chor', lu=-28, kv=[(STILL - 2, 0), (STILL + 8, .7), (HELL - 6, .95), (HELL + 3, 0), (8 * R - 2, 0), (8 * R + 10, .8), (9 * R - 6, .8), (9 * R + 6, 0)]),
+    zurueck=sp('zurueck', umkehr=[(r * R - 6, r * R) for r in (1, 2, 4, 5, 7, 8)]))
 
 
 def akkord(b):
-    return next(s for x, d, s in reversed(AKK) if x <= max(0, min(b, ENDE - 1)))
+    return finde(AKK, b)
 
 
 def build():
-    s = Stueck('zwerg', TITEL, BPM)
+    s = Klang('zwerg', TITEL, BPM, SPUR, AKK, 9)
     s.meter = 3
-    rnd = random.Random(9)
-    prev, lagen = None, []
+    rnd, prev, lagen = s.rnd, None, []
     for i, (b, d, sym) in enumerate(AKK):
         prev = voice_progression([sym], 4, start=prev if i % 16 else None)[0]
         lagen.append(prev)
         s.akk.append((b, d, prev))
-        for k in prev[:3]:
-            s.ton('pad', b, k, d, .5)
-    zupf = lambda b, k, v, d=5: s.ton('harfe', b + rnd.uniform(-.02, .04), k, d, v * rnd.uniform(.88, 1.06))
-    for i, (b, d, _) in enumerate(AKK):
+    for i, (b, d, sym) in enumerate(AKK):
         r, j, v = i // 8, i % 8, lagen[i]
-        if r == 6:                                     # Runde ohne Bass
-            continue
         bas = (BASS if r < 7 else BASS_D)[j] if r < 10 else 38
-        zupf(b, bas, .62 if r else .5, 6)
-        if r in (0, 1, 9, 10):
-            zupf(b + .06, bas + 12, .32, 6)
-        else:
-            zupf(b + .04, bas - 12 if bas - 12 >= 28 else bas + 12, .4, 6)
+        if r >= 1:
+            if r != 6:
+                s.lang('choral', b, d, [v[0], v[1]] if r < 3 else v[:3], .55, .9)
+        if r in (4, 5, 6, 7, 8, 9):
+            s.lang('wald', b, d, v[2:], .55, 1)
+        if r >= 6:
+            s.lang('himmel', b, d, v[2:], .5, 1.3)
+        if r == 6:                                      # Runde ohne Bass: einzelne hohe Töne
+            s.kl(b + 1, v[3] + 12, .33, 6, 1)
+            if j % 2:
+                s.kl(b + 3, v[2] + 12, .3, 5, 1)
+                s.kl(b + 4.5, v[1] + 12, .28, 4, 1)
+            continue
+        kraft = (.4, .38, .36, .37, .4, .44, 0, .4, .48, .36, .38)[r]
+        s.kl(b, bas, kraft, 6.2, .6)                    # die Linie, immer dieselbe
+        if bas - 12 >= 28 and r in (0, 4, 5, 7, 8):
+            s.kl(b + .03, bas - 12, kraft * .85, 6.2, .6)
         if r == 0 and j % 2:                            # ein einzelner Ton antwortet
-            zupf(b + 3, v[2], .34)
+            s.kl(b + 3, v[2], .31, 3)
         if r == 10:
             for q, k in enumerate((50, 57, 62, 66, 69, 76)):
-                zupf(b + .35 * q + .3, k, .42 - .03 * q, 9)
-        elif r in (1, 2, 9):                            # Walzer: 2 und 3
+                s.kl(b + .4 * q + .3, k, .3 - .01 * q, 11)
+        elif r in (1, 2, 7, 9):                         # Walzer: zwei und drei, sehr leise
             for t, ks in ((1, v[:2]), (2, v[1:3]), (4, v[:2]), (5, v[2:3])):
-                if r == 9 and t in (2, 5) and j > 3:
+                if t == 5 and (j % 2 or r == 9) or r == 9 and j > 5:
                     continue
                 for q, k in enumerate(ks):
-                    zupf(b + t + q * .05, k, .33 if t < 3 else .28, 3)
-        elif r:                                         # gebrochene Achtel, Welle über zwei Takte
+                    s.kl(b + t + q * .04, k, .29 if t < 3 else .26, 2.2, .7)
+        if r in (3, 4, 5, 8):                           # gebrochene Achtel auf dem fernen Flügel, Welle über zwei Takte
             zelle = [0, 1, 2, 3, 2, 1, 0, 2, 3, 2, 1] if r % 2 else [1, 2, 3, 2, 1, 0, 1, 3, 2, 3, 1]
             for q, z in enumerate(zelle):
-                if r in (3, 7) and q % 4 == 3:
+                if r == 3 and q % 4 == 3:
                     continue
-                zupf(b + .5 + q * .5, v[z], (.24 + .1 * (z == 3)) * (1.15 if r in (5, 8) else 1), 2.5)
-        if r in (4, 5, 7, 8) and j % 2 == 1:            # hohe Tropfen
-            for q, k in enumerate((v[3] + 12, v[2] + 12, v[1] + 12)[:rnd.choice([2, 3])]):
-                s.ton('harfe2', b + 3 + q * .75 + rnd.uniform(-.02, .03), k, 3, .36 - .05 * q)
-    teil = lambda r0, r1, st: [(b, lagen[i][st], d) for i, (b, d, _) in enumerate(AKK) if r0 * R <= b < r1 * R]
-    kurz = lambda t: [(b, k, d if b + d < STILL or b >= STILL else d - 1.5) for b, k, d in t]
-    s.stimme('choral', kurz(teil(3, 6, 0)) + teil(7, 10, 0) + [(10 * R, lagen[-1][0], 6)], ein=1.6)
-    s.stimme('choral2', kurz([(b + (3 if b % R else 0) * 0, k, d) for b, k, d in teil(3, 6, 1)]) + teil(7, 10, 1) + [(10 * R, lagen[-1][1], 6)], ein=1.6)
+                s.ton('fluss', b + .5 + q * .5 + rnd.uniform(-.015, .025), v[z] + (12 if r == 8 and v[z] < 62 else 0), min(2.5, 5.9 - q * .5), (.33 + .04 * (z == 3)) * rnd.uniform(.88, 1.08))
+        if r in (3, 4, 5, 7, 8, 9):
+            for q in (0, 3) if r in (3, 7, 9) else (0, 2, 3, 5):
+                s.easy('herz', b + q, bas, 1.1, {0: .62, 3: .5}.get(q, .38))
     moll = 'b4:4 d5:2 | a4:6 | g4:4 b4:2 | a4:6 | g4:4 f#4:2 | b4:6 | c#5:4 e5:2 | c#5:6'
     moll2 = 'd5:4 f#5:2 | e5:4 d5:2 | b4:6 | d5:4 f#5:2 | g5:4 f#5:2 | d5:6 | e5:4 a5:2 | f#5:4.5'
     dur = 'd5:6 | f#5:4 e5:2 | d5:6 | a5:6 | g5:4 f#5:2 | d5:6 | e5:4 d5:2 | f#5:6'
     dur2 = 'f#5:4 a5:2 | a5:6 | b5:4 a5:2 | f#5:6 | g5:4 b5:2 | b5:4 a5:2 | e5:4 d5:2 | f#5:6'
-    s.stimme('lied', s.text(moll, 4 * R) + s.text(moll2, 5 * R) + s.text('f#5:12 | b5:12 | g5:12 | a5:6 f#5:6', STILL) + s.text(dur, HELL) + s.text(dur2, 8 * R)
-             + s.text('f#5:6 | d5:6', 9 * R), ein=1.1)
-    s.stimme('summ', s.text('d4:6 | f#4:6 | d4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:4.5', 5 * R) + s.text('d4:6 | f#4:6 | g4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', STILL)
-             + s.text('d4:6 | f#4:6 | d4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', HELL) + s.text('f#4:6 | a4:6 | b4:6 | a4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', 8 * R)
-             + s.text('f#4:6 | f#4:6 | d4:6 | d4:6', 9 * R), ein=1.8)
-    s.stimme('licht', s.text('b4:4 d5:2 | a4:6 | d5:4 b4:2 | a4:6 | b4:4 d5:2 | d5:6 | c#5:4 b4:2 | c#5:6', STILL)
-             + s.text('d5:6 | d5:4 e5:2 | d5:6 | d5:4 f#5:2 | e5:6 | d5:4 b4:2 | d5:4 e5:2 | d5:6', 8 * R), ein=1.3)
-    assert abs(mel(moll)[1] - R) < 1e-6
-    s.length = ENDE
-    return s
+    s.melodie(moll, 4 * R, .46, bogen=24)
+    s.melodie(moll2, 5 * R, .52, .55, bogen=24)
+    s.melodie(dur, HELL, .46, bogen=24)
+    s.melodie(dur2, 8 * R, .58, .65, bogen=24)
+    s.melodie('f#5:6 | d5:6 | r:12 | g5:4 f#5:2 | d5:6 | e5:4 d5:2 | d5:6', 9 * R, .38, bogen=24)
+    s.gesang('summ', 'd4:6 | f#4:6 | d4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:4.5', 5 * R)
+    s.gesang('summ', 'd4:6 | f#4:6 | g4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', STILL)
+    s.gesang('summ', 'd4:6 | f#4:6 | d4:6 | f#4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', HELL)
+    s.gesang('summ', 'f#4:6 | a4:6 | b4:6 | a4:6 | g4:6 | f#4:6 | e4:6 | f#4:6', 8 * R)
+    s.gesang('summ', 'f#4:6 | f#4:6 | d4:6 | d4:6', 9 * R)
+    s.gesang('chor', 'b4:4 d5:2 | a4:6 | d5:4 b4:2 | a4:6 | b4:4 d5:2 | d5:6 | c#5:4 b4:2 | c#5:6', STILL)
+    s.gesang('chor', 'd5:6 | d5:4 e5:2 | d5:6 | d5:4 f#5:2 | e5:6 | d5:4 b4:2 | d5:4 e5:2 | d5:6', 8 * R)
+    for r, j, art, k in ((3, 2, 'posaune', 55), (4, 0, 'posaune', 50), (4, 2, 'posaune', 50), (4, 5, 'posaune', 55), (5, 0, 'posaune', 50), (5, 2, 'posaune', 55), (5, 5, 'posaune', 55), (5, 2, 'trompete', 62), (5, 5, 'trompete', 62), (5, 7, 'trompete', 69),
+                         (7, 1, 'posaune', 57), (7, 5, 'posaune', 55), (7, 7, 'trompete', 69), (8, 0, 'posaune', 50), (8, 1, 'trompete', 69), (8, 2, 'posaune', 55), (8, 3, 'trompete', 69), (8, 5, 'posaune', 55), (8, 5, 'trompete', 62), (8, 7, 'trompete', 69), (9, 7, 'trompete', 69), (9, 5, 'posaune', 55)):
+        if k % 12 in chord(AKK[r * 8 + j][2])[1]:
+            s.blas(art, r * R + j * 6 + (2.6 if art == 'posaune' else 1), k, .62, .9 if art == 'posaune' else 2.2)
+    s.rueck()
+    return s.fertig(ENDE)
 
 
 def extra(n, spb):
-    from cine import S
-    g = grund(n, [(61.735, .5), (30.868, .3)])       # H, nur in den ersten Runden
-    k = curve(n, [(0, 0), (12 * spb, .6), (3 * R * spb, .9), (5 * R * spb, 1), ((STILL - 1.5) * spb, 1), (STILL * spb, 0)])
-    d = grund(n, [(73.416, .5), (36.708, .3)], 8)
-    k2 = curve(n, [(0, 0), (HELL * spb, 0), ((HELL + 6) * spb, .7), (8 * R * spb, 1), (9 * R * spb, .7), (ENDE * spb, 0)])
+    g = bassgrund(n, spb, AKK, lambda a: {'Bm': 47, 'Bm7': 47, 'D/A': 45, 'Gmaj7': 43, 'Gadd9': 43, 'D/F#': 42, 'Em9': 40, 'Aadd9': 45, 'Asus4': 45, 'F#sus4': 42, 'Dadd9': 38}[a],
+                  [(0, .3), (2 * R, .6), (5 * R, 1), (STILL - 1.6, 1), (STILL - 1.5, 0), (HELL - .5, 0), (HELL + 1, .8), (8 * R, 1.1), (9 * R, .7), (ENDE - 2, 0)], .015)
     b = np.zeros((n, 2), np.float32)
-    for r, q in ((3, .06), (4, .08), (5, .11), (7, .13), (8, .13)):
+    for r, q in ((4, .05), (5, .08), (7, .09), (8, .11)):
         setzen(b, schlag(64, 36.7 if r > 6 else 30.9, 6), r * R * spb, q)
-    for r in (4, 5, 8):                               # ganz leiser Pulsschlag auf jeder Zwei-Takt-Eins
-        for i in range(1, 8):
-            setzen(b, schlag(58, 41, 1.6), (r * R + i * 6) * spb, .035)
-    return dict(GRUND=(g * k[:, None] * .013 + d * k2[:, None] * .013, 0, 0), SCHLAG=(b, .15, .35))
+    w = luft(n, spb, [(0, 400), (STILL, 1100), (HELL, 700), (ENDE, 400)], [(0, .8), (STILL - 2, .5), (STILL + 6, 1.3), (HELL, .4), (ENDE, .8), (ENDE + 6, 0)], -46)
+    return dict(GRUND=(g, 0, 0), SCHLAG=(b, .15, .35), LUFT=(w, .1, .2))

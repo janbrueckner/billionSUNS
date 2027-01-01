@@ -1,16 +1,15 @@
-"""billionSUNS – „Lichtminuten“ neu: D-Dur → F-Dur → D-Dur, 72 bpm. Dauert so lange wie das Licht von der Sonne zur Erde.
+"""billionSUNS – „Lichtminuten“, Fassung 2: D-Dur → F-Dur → D-Dur, 72 bpm. Dauert so lange wie das Licht von der Sonne zur Erde.
 
-Eigener Kern: 8 Minuten 19 Sekunden Lichtlaufzeit. Der Lichtblitz startet bei 0:00, erreicht bei 3:13 Merkur, bei 6:01
-Venus und bei 8:19 die Erde. Eine gezupfte Figur (Pizzicato) wird von einem zweiten Instrument (Marimba) gespiegelt; je weiter das
-Licht reist, desto später kommt der Spiegel zurück: erst ½ Schlag, am Ende 4 Schläge. Alles bewegt sich nach vorn.
+Eigener Kern: 8 Minuten 19 Sekunden Lichtlaufzeit. Start bei 0:00, Merkur bei 3:13, Venus bei 6:01, Erde bei 8:19. Ein weiches
+Laufmuster (Go Easy, Zehnergruppen gegen den Vierertakt) wird von einem fernen Filzklavier gespiegelt; je weiter das Licht reist,
+desto später kommt der Spiegel zurück: erst ½ Schlag, am Ende 4 Schläge. Darüber singt ein nahes Filzklavier eine weite Melodie.
+Nichts Gezupftes, keine Marimba, kein Metallophon.
 """
-import random
-
 import numpy as np
-from amb import Stueck
 from cine import curve
-from misch import grund, schlag, setzen
-from score import chord, voice_progression
+from klang import Klang, akkordtoene, bassgrund, basston, finde, sp
+from misch import schlag, setzen
+from score import voice_progression
 
 ERDE, MERKUR, VENUS = 600, 232, 434
 TITEL, BPM = 'Lichtminuten', ERDE / 499.0 * 60          # 600 Schläge = 499 Sekunden
@@ -29,27 +28,37 @@ assert _b == ENDE, _b
 RAUM = (1.7, 5.5, 160)
 ABRISS = [(VENUS - 1.6, VENUS)]
 CELLO_HALL = (.4, .35)
-CELLO = [(98, 'vc_wist', 50, 0, 12, 0, -29, -.2), (135.6, 'vc_awe', 62, 0, 7, 0, -28, -.2), (150, 'vc_mel', 57, 1, 12, 0, -28, -.2), (178, 'vc_wist', 57, 0, 9.4, 0, -28, -.2),
-         (MERKUR + .5, 'vc_awe', 57, 0, 9.7, 0, -27, -.2), (MERKUR + 34, 'vc_awe', 69, 0, 12, 0, -28, -.2), (MERKUR + 66, 'vc_wist', 62, 0, 12, 0, -27, -.2), (MERKUR + 98, 'vc_mel', 62, .8, 11, 0, -27, -.2),
-         (MERKUR + 130, 'vc_awe', 74, 0, 12, 0, -27, -.2), (MERKUR + 162, 'vc_wist', 74, 0, 12, 0, -28, -.2),
-         (VENUS + 6.5, 'vc_awe', 74, 0, 12, 0, -26.5, -.2), (VENUS + 38, 'vc_awe', 71, 0, 12, 0, -26.5, -.2), (VENUS + 77.6, 'vc_mel', 74, .5, 7.5, 0, -26, -.2), (VENUS + 87.6, 'vc_awe', 66, .6, 12, 0, -26, -.2),
+CELLO = [(98, 'vc_wist', 50, 0, 12, 0, -27, -.2), (136.2, 'vc_awe', 52, 0, 8, 0, -26, -.2), (150, 'vc_mel', 57, 1, 12, 0, -26, -.2), (178, 'vc_wist', 57, 0, 9.4, 0, -26, -.2),
+         (MERKUR + .5, 'vc_awe', 57, 0, 9.7, 0, -25.5, -.2), (MERKUR + 34, 'vc_awe', 69, 0, 12, 0, -26, -.2), (MERKUR + 66, 'vc_wist', 62, 0, 12, 0, -25.5, -.2), (MERKUR + 98, 'vc_mel', 62, .8, 11, 0, -27, -.2),
+         (MERKUR + 130, 'vc_awe', 74, 0, 12, 0, -25.5, -.2), (MERKUR + 162, 'vc_wist', 74, 0, 12, 0, -26, -.2),
+         (VENUS + 6.5, 'vc_awe', 74, 0, 12, 0, -26.5, -.2), (VENUS + 38, 'vc_awe', 71, 0, 12, 0, -26.5, -.2), (VENUS + 78.2, 'vc_awe', 69, 0, 8, 0, -26, -.2), (VENUS + 87.6, 'vc_awe', 66, .6, 12, 0, -26, -.2),
          (VENUS + 118, 'vc_mel', 71, .2, 7.2, 0, -27, -.2), (ERDE + .4, 'vc_mel', 50, 1, 11.8, 0, -28.5, -.1)]
+AUF = [(0, .5), (6, .62), (20, 1)]                         # leiser Beginn
 SPUR = dict(
-    zupf=dict(z='pizz', lu=-29, pan=-.4, h1=.3, h2=.25, hp=90, eq=[('peak', 320, -3.5, .7), ('shelf_hi', 2500, 1.5)]),
-    spiegel=dict(z='arp', lu=-31.5, pan=.45, h1=.4, h2=.4, hp=110, eq=[('peak', 350, -3, .7), ('shelf_hi', 3000, -1)],
-                 kv=[(0, .5), (40, .8), (MERKUR, 1), (VENUS, 1), (VENUS + 60, 1.15), (ENDE, 1)]),
-    funke=dict(z='metall', lu=-37, pan=.1, h1=.45, h2=.6, hp=300, eq=[('shelf_hi', 4000, -5)], echo=(1.5, .4)),
-    fuss=dict(z='upclose', lu=-31, pan=0, h1=.25, h2=.15, hp=36, eq=[('peak', 280, -3, .8), ('shelf_hi', 3000, -1)]),
-    fern=dict(z='css', art='streich', lu=-32, pan=.2, h1=.45, h2=.5, dunkel=1200, hell=4400,
-              kv=[(60, 0), (100, .35), (MERKUR - 24, .5), (MERKUR - 2, .9), (MERKUR + 16, .5), (330, .6), (VENUS - 6, 1), (VENUS, .15), (VENUS + 50, .7), (ERDE - 4, 1), (ERDE + 6, .6), (ENDE, 0)]),
-    warm=dict(z='csl', art='streich', lu=-32, pan=-.15, h1=.45, h2=.4, dunkel=900, hell=3400,
-              kv=[(90, 0), (130, .5), (MERKUR - 2, .8), (MERKUR + 20, .5), (340, .7), (VENUS - 6, 1), (VENUS, .1), (VENUS + 40, .7), (ERDE - 4, 1), (ERDE + 10, .5), (ENDE, 0)]),
-    stimme=dict(z='chor_mmm', art='streich', lu=-32.5, pan=.05, h1=.5, h2=.75, dunkel=2000, hell=6000,
-                kv=[(MERKUR + 60, 0), (MERKUR + 90, .5), (VENUS - 8, .8), (VENUS, 0), (VENUS + 60, .2), (VENUS + 100, .8), (ERDE - 4, 1), (ERDE + 8, .6), (ENDE, 0)]))
+    lauf=sp('muster', lu=-25.5, pan=-.38, kv=[(0, .8), (MERKUR, 1), (VENUS, 1), (ERDE, 1)]),
+    spiegel=dict(z='felt', lu=-27, pan=.42, h1=.45, h2=.5, hp=120, eq=[('shelf_lo', 250, -3), ('shelf_hi', 1200, 3)], kv=[(0, .5), (40, .8), (MERKUR, 1), (VENUS + 60, 1.15), (ENDE, 1)]),
+    nah=sp('nah', lu=-21.5, kv=AUF), weit=sp('weit', lu=-27, kv=AUF),
+    herz=sp('herz', lu=-26.5, kv=[(0, 0), (48, 0), (80, .7), (VENUS - 2, 1), (VENUS, 0), (VENUS + 36, 0), (VENUS + 60, .9), (ERDE - 2, 1), (ERDE, 0)]),
+    weite=sp('wald', lu=-26, kv=[(0, .5), (40, .45), (100, .6), (MERKUR - 2, .9), (MERKUR + 30, .65), (VENUS - 4, 1.1), (VENUS, .3), (VENUS + 50, .7), (ERDE - 4, 1.15), (ERDE + 8, .8), (ENDE + 1, 0)],
+             lp=[(0, 2200), (MERKUR, 4500), (VENUS - 4, 6500), (VENUS + 4, 2500), (ERDE, 9000), (ENDE, 2500)]),
+    warm=sp('halcyon', lu=-27, kv=[(0, 0), (60, .3), (130, .7), (MERKUR, .8), (VENUS - 4, 1), (VENUS, .2), (VENUS + 40, .8), (ERDE, 1), (ENDE + 1, 0)]),
+    glanz=sp('himmel', lu=-29, kv=[(0, .6), (MERKUR - 9, .6), (MERKUR - 5, 1), (ENDE, 1)], lp=[(0, 4000), (ERDE, 9000), (ENDE, 3000)]),
+    trompete=sp('trompete', lu=-27), posaune=sp('posaune', lu=-28),
+    summ=sp('summ', lu=-31, kv=[(MERKUR + 60, 0), (MERKUR + 90, .6), (VENUS - 4, 1), (VENUS, 0), (VENUS + 60, .3), (VENUS + 100, .9), (ERDE, 1.1), (ENDE, 0)]),
+    zurueck=sp('zurueck', umkehr=[(MERKUR - 5, MERKUR), (VENUS - 7, VENUS - 1.6), (ERDE - 5, ERDE), (123, 128), (355, 360), (499, 504)]))
+LIED = [(64, .42, 0, 'f#5:6 e5:2 | d5:8 | d5:4 b4:4 | r:4 f#5:4 | f#5:6 e5:2 | d5:8 | b4:4 d5:4 | e5:8'),
+        (128, .46, 0, 'a5:6 f#5:2 | e5:8 | f#5:4 d5:4 | d5:8 | a5:6 b5:2 | b5:8 | g5:4 f#5:4 | e5:8'),
+        (192, .46, 0, 'f#5:6 a5:2 | a5:8 | f#5:4 d5:4 | b5:8 | a5:6 f5:2'),
+        (MERKUR, .45, 0, 'a5:6 g5:2 | c5:8 | a5:4 f5:4 | d5:8 | d5:4 f5:4 | a5:8 | g5:4 bb5:4 | g5:8'),
+        (MERKUR + 64, .5, .5, 'c6:6 a5:2 | g5:8 | f5:4 a5:4 | c6:8 | d6:6 c6:2 | a5:8 | bb5:4 g5:4 | f5:4 g5:4'),
+        (MERKUR + 128, .46, 0, 'f5:8 | c5:8 | d5:6 f5:2 | f5:8 | g5:4 f5:4 | g5:8 | g5:4 f#5:4 | e5:8'),
+        (VENUS + 6, .42, 0, 'f#5:4 d5:4 | b5:8 | a5:4 f#5:4 | e5:8 | d5:4 f#5:4 | g5:4 b5:4 | b5:4 g5:4 | a5:8'),
+        (VENUS + 70, .54, .6, 'f#5:4 a5:4 | e5:4 c#6:4 | b5:4 f#5:4 | d6:8 | a5:4 d6:4 | d6:4 b5:4 | g5:4 b5:4 | a5:8'),
+        (VENUS + 134, .5, .5, 'b5:8 | g5:8 | d5:6 f#5:2 | e5:8'), (ERDE, .42, 0, 'f#5:8 e5:2 d5:9')]
 
 
 def akkord(b):
-    return next(s for x, d, s in reversed(AKK) if x <= max(0, min(b, ENDE - 1)))
+    return finde(AKK, b)
 
 
 def verzug(b):
@@ -57,19 +66,20 @@ def verzug(b):
     return next(v for g, v in ((560, 4), (500, 3), (VENUS, 2.5), (350, 2), (MERKUR, 1.5), (128, 1), (-1, .5)) if b >= g)
 
 
+ZELLEN = [(0, None, 2, None, 1, None, None, 3, None, None), (0, 2, None, 1, None, 3, None, 2, None, None), (0, 2, 1, None, 3, 2, None, 4, 1, None),
+          (0, 2, 3, 1, 4, None, 2, 3, None, 1), (3, 1, 4, 2, 5, None, 3, 2, 4, 1)]           # zehn Achtel gegen den Viererakkord
+
+
 def build():
-    s = Stueck('lichtminuten', TITEL, BPM)
-    rnd = random.Random(819)
-    prev = None
+    s = Klang('lichtminuten', TITEL, BPM, SPUR, AKK, 819)
+    rnd, prev = s.rnd, None
     for b, d, sym in AKK:
-        prev = voice_progression([sym], 4, start=prev if b not in (MERKUR,) else None)[0]
+        prev = voice_progression([sym], 4, start=prev if b != MERKUR else None)[0]
         s.akk.append((b, d, prev))
 
-    def leiter(b):
-        v = s.lage(b)
-        return [v[0], v[1], v[2], v[3], v[1] + 12, v[2] + 12]
-    ZELLEN = [(0, None, 2, None, 1, None, None, 3, None, None), (0, 2, None, 1, None, 3, None, 2, None, None), (0, 2, 1, None, 3, 2, None, 4, 1, None),
-              (0, 2, 3, 1, 4, None, 2, 3, None, 1), (3, 1, 4, 2, 5, None, 3, 2, 4, 1)]           # zehn Achtel gegen den Viererakkord
+    def leiter(b, lo):
+        v = akkordtoene(akkord(b), lo, lo + 24)
+        return [v[min(i, len(v) - 1)] for i in range(6)]
     for q in range(ERDE * 2):
         b = q / 2
         if VENUS - 2 <= b < VENUS + 6 or b < 6:
@@ -78,41 +88,48 @@ def build():
         i = ZELLEN[stufe][q % 10]
         if i is None:
             continue
-        v = (.4 + .035 * stufe) * (1.12 if q % 10 == 0 else 1) * rnd.uniform(.85, 1.1)
-        s.ton('zupf', b + rnd.uniform(-.012, .018), leiter(b)[i], .5, v)
+        v = (.5 + .04 * stufe) * (1.12 if q % 10 == 0 else .95) * rnd.uniform(.85, 1.1)
+        s.easy('lauf', b + rnd.uniform(-.012, .018), min(61, leiter(b, 46)[i]), .45, v)
         r = b + verzug(b)
         if r < ERDE and not VENUS - 2 <= r < VENUS + 6 and b > 12:
-            k = leiter(r)[i]
-            s.ton('spiegel', r + rnd.uniform(-.01, .02), k + (12 if k < 60 else 0), .5, v * .95)
-        if stufe >= 2 and i >= 3 and rnd.random() < .16:
-            s.ton('funke', b + .25, leiter(b)[i] + 12, 2, rnd.uniform(.3, .5))
-    for b, d, sym in AKK:                                    # Filzklavier: Schritte nach vorn
-        tief = next(k for k in range(36, 48) if k % 12 == chord(sym)[2])
-        s.ton('fuss', b, tief, d, .46)
-        if b >= 64 and d >= 6 and b < ERDE:
-            for q in ((3, 7) if b < 128 else (1.5, 3, 5.5, 7) if not VENUS <= b < VENUS + 36 else (3,)):
+            s.ton('spiegel', r + rnd.uniform(-.01, .02), leiter(r, 60)[i], 1.4, .34 * rnd.uniform(.8, 1.08) * (1.1 if q % 10 == 0 else 1))
+    for i, (b, d, sym) in enumerate(AKK):
+        t, v = basston(sym), s.akk[i][2]
+        gross = b in (0, MERKUR, VENUS, ERDE)
+        s.kl(b, t, .33 if b == 0 else .46 if gross else .36, d, .5)
+        if b >= 64 and not gross:
+            s.kl(b + 2, t + 12 if (t + 7) % 12 not in [k % 12 for k in v] else t + 7, .28, d - 2, .5)
+            if b >= 128:
+                s.kl(b + 5, v[0] if v[0] > t + 8 else v[1], .27, 3, .5)
+        if 48 <= b < ERDE and not VENUS - 2 <= b < VENUS + 36:
+            for q in (0, 3, 5.5) if b >= 128 else (0, 5):
                 if q < d:
-                    s.ton('fuss', b + q + rnd.uniform(-.01, .02), tief + (12 if q in (3, 7) else 7 if (tief + 7) % 12 in chord(sym)[1] else 12), 1.2, .32 * rnd.uniform(.85, 1.1))
-    for b in (0, MERKUR, VENUS + 4, ERDE):                   # Ankunft: Akkord blitzt auf
+                    s.easy('herz', b + q, t, 1, .6 if q == 0 else .44)
+        s.lang('weite', b, d, v[1:])
+        s.lang('warm', b, d, [t + 12 if t + 12 < v[0] else v[0], v[0], v[1]])
+        if MERKUR + 56 <= b < VENUS - 2 or b >= VENUS + 54:
+            s.lang('summ', b, d, [v[2], v[1]], .55, .4)
+    for b in (0, MERKUR, VENUS + 6, ERDE):                   # Ankunft: Der Akkord geht auf wie Licht, kein Schlag, keine Glocke
         v = s.lage(b)
-        for i, k in enumerate((v[0], v[2], v[3], v[1] + 12, v[3] + 12)):
-            s.ton('funke', b + i * .13, k + 12, 6, .5 - .04 * i)
-            s.ton('fuss', b + .02 + i * .05, k, 8, .4)
-    lin = lambda a, e, st, o=0: [(b, v[st] + o, d) for b, d, v in s.akk if a <= b < e]
-    s.stimme('warm', lin(88, ENDE, 0), ein=1.6)
-    s.stimme('fern', lin(64, ENDE, 3), ein=2)
-    s.stimme('stimme', lin(MERKUR + 64, VENUS - 2, 2) + lin(VENUS + 54, ENDE, 2, 0), ein=2.2)
-    s.length = ENDE
-    return s
+        s.lang('glanz', b, 14, [v[1], v[2], v[3]], .6, 1.6)
+        for j, k in enumerate((v[0], v[1], v[2], v[3], v[1] + 12)):
+            s.kl(b + .05 + j * (.12 if b else .4), k, (.42 if b else .31) - .02 * j, 10)
+    for b in (360, 480, 536, 568):
+        s.lang('glanz', b, 12, s.lage(b)[2:], .5, 1.6)
+    for b0, v, okt, text in LIED:
+        s.melodie(text, b0, v, okt)
+    for b, k in ((MERKUR + 1, 69), (MERKUR + 32, 65), (MERKUR + 64, 72), (MERKUR + 96, 69), (VENUS - 8, 69), (VENUS + 7, 66), (VENUS + 30, 69), (VENUS + 70, 69), (VENUS + 102, 66), (VENUS + 134, 71), (ERDE, 69)):
+        if k in (65, 69, 70, 72, 67):
+            s.blas('trompete', b + 1, k, .55)
+    for b, k in ((MERKUR + 1, 53), (MERKUR + 48, 50), (MERKUR + 80, 50), (MERKUR + 112, 55), (VENUS - 8, 57), (VENUS + 30, 57), (VENUS + 78, 57), (VENUS + 102, 57), (ERDE, 57)):
+        s.blas('posaune', b + 1, k, .6)
+    s.rueck()
+    return s.fertig(ENDE)
 
 
 def extra(n, spb):
-    g = grund(n, [(73.416, .5), (36.708, .45), (146.83, .05)])
-    f = grund(n, [(87.307, .5), (43.654, .45)], 5)
-    M, V, E = MERKUR * spb, VENUS * spb, ERDE * spb
-    kg = curve(n, [(0, .9), (30, .5), (M - 8, .8), (M, 0), (V - 1.5, 0), (V, .9), (V + 30, .6), (E, 1), (E + 14, 0)])
-    kf = curve(n, [(0, 0), (M - 1, 0), (M + 1, .9), (V - 20, .7), (V - 12, 0)])
     b = np.zeros((n, 2), np.float32)
-    for t, q, f1 in ((0, .15, 36.7), (M, .16, 43.65), (V, .16, 36.7), (E, .17, 36.7)):
-        setzen(b, schlag(66, f1, 8), t, q)
-    return dict(GRUND=(g * kg[:, None] * .014 + f * kf[:, None] * .013, 0, 0), SCHLAG=(b, .15, .5))
+    for t, q, f1 in ((0, .09, 36.7), (MERKUR, .12, 43.65), (VENUS, .12, 36.7), (ERDE, .13, 36.7)):
+        setzen(b, schlag(66, f1, 8), t * spb, q)
+    g = bassgrund(n, spb, AKK, basston, [(0, .9), (30, .5), (MERKUR - 8, .9), (VENUS - 2, .8), (VENUS - 1.5, 0), (VENUS, .9), (ERDE, 1), (ENDE - 3, 0)])
+    return dict(GRUND=(g, 0, 0), SCHLAG=(b, .15, .5))

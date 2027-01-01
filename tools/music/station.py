@@ -1,18 +1,17 @@
-"""billionSUNS – „Ferne Station“ neu: d-phrygisch → G-Dur, 50 bpm ohne spürbaren Puls, etwa 8½ Minuten.
+"""billionSUNS – „Ferne Station“, Fassung 2: d-phrygisch → G-Dur, 50 bpm ohne spürbaren Puls, etwa 8½ Minuten.
 
 Eigener Kern: Eine verlassene Station ruft. Das Signal (reiner Ton, rechts, weit weg) kommt in unregelmäßigen Abständen,
-dazwischen leise Mechanik, ein Metallophon als ferne Glocke und das Cello mit echten kleinen Melodien (−1 Halbton =
-d-Moll-Pentatonik). In der Mitte verstummt das Signal. Dann antwortet links ein zweites, höheres, und die Harmonie
-öffnet sich nach G-Dur: Rufe und Antworten greifen ineinander.
+dazwischen nur Leere: trübe Rohre, ein Beben im Rumpf, einzelne Klaviertöne. Das Cello spielt echte kleine Melodien
+(−1 Halbton = d-Moll-Pentatonik). Ab GLOCKE sucht eine ferne Posaune im Dunkeln, dann verstummt das Signal.
+Schließlich antwortet links ein zweites, höheres, und mit ihm eine Trompete: Die Harmonie öffnet sich nach G-Dur.
+Kein Metallophon, kein Klopfen, kein Glas.
 """
-import random
-
 import numpy as np
-from amb import Stueck
-from cine import curve, hp, lp
-from misch import grund, ping, schlag, setzen, wind
+from cine import curve, lp
+from klang import Klang, bassgrund, basston, finde, luft, sp
+from misch import ping, schlag, setzen
 from misch5 import echo
-from score import mel, voice_progression
+from score import voice_progression
 
 TITEL, BPM = 'Ferne Station', 50
 CELLO_AB, GLOCKE, STUMM, ANTWORT, HEIM, ENDE = 64, 144, 208, 272, 368, 416
@@ -30,98 +29,94 @@ CELLO = [(70, 'vc_wist', 46, 0, 12.4, -1, -27.5, -.15), (88, 'vc_mel', 56, 0, 5.
          (177, 'vc_wist', 58, 0, 11, -1, -28, -.15), (216, 'vc_mel', 42, 0, 12, -1, -27.5, -.1), (242, 'vc_mel', 47, 0, 11.8, -1, -29, -.1),
          (283, 'vc_wist', 63, 0, 12, 1, -26.5, -.12), (305, 'vc_awe', 68, 0, 12.4, 1, -26, -.12), (331, 'vc_wist', 68, 0, 12, 1, -26, -.12), (354, 'vc_mel', 66, 0, 11.5, 1, -27, -.12),
          (381, 'vc_wist', 51, 0, 8.6, 1, -27.5, -.12)]
+CELLO = [(*c[:6], c[6] + 3, c[7]) for c in CELLO]      # das Cello ist die Hauptstimme
 SPUR = dict(
-    hauch=dict(z='feltpad', lu=-31, h1=.45, h2=.5, hp=60, kv=[(0, .3), (30, .8), (STUMM, .9), (STUMM + 20, .4), (ANTWORT, .5), (300, 1), (HEIM, .8), (ENDE, .5)],
-               lp=[(0, 700), (GLOCKE, 1100), (STUMM, 500), (ANTWORT + 20, 1500), (ENDE, 700)]),
-    glocke=dict(z='metall', lu=-34.5, pan=.18, h1=.5, h2=.7, hp=200, eq=[('shelf_hi', 3500, -7)], echo=(1.5, .5)),
-    rauch=dict(z='vc_tasto', art='streich', lu=-32.5, pan=-.3, h1=.45, h2=.5, dunkel=1300, hell=4200,
-               kv=[(30, 0), (46, .55), (62, .3), (82, .6), (GLOCKE, .5), (190, .75), (STUMM, .35), (250, .7), (ANTWORT, .5), (310, .8), (HEIM, .6), (ENDE - 6, 0)]),
-    rauch2=dict(z='vc_tasto', art='streich', lu=-33.5, pan=.3, h1=.45, h2=.5, dunkel=1300, hell=4200,
-                kv=[(78, 0), (94, .5), (GLOCKE, .5), (194, .7), (STUMM, .3), (ANTWORT, .4), (316, .8), (HEIM, .6), (ENDE - 8, 0)]),
-    summ=dict(z='chor_mmm', art='streich', lu=-34, pan=.25, h1=.5, h2=.8, dunkel=1800, hell=5000,
-              kv=[(GLOCKE - 2, 0), (GLOCKE + 14, .6), (STUMM - 8, .8), (STUMM + 6, 0), (ANTWORT + 14, 0), (ANTWORT + 36, .7), (350, .95), (HEIM + 20, 0)]),
-    ferne=dict(z='css', art='streich', lu=-33.5, pan=-.05, h1=.5, h2=.6, dunkel=1300, hell=4200,
-               kv=[(ANTWORT, 0), (ANTWORT + 20, .5), (350, .9), (HEIM, .6), (ENDE - 10, 0)]),
-    mech=dict(z='tap', lu=-38, pan=-.5, h1=.4, h2=.35, hp=260, echo=(.75, .35)),
-    mech2=dict(z='knock', lu=-36, pan=.45, h1=.35, h2=.5, lp=[(0, 700), (ENDE, 700)]),
-    glas=dict(z='glas', lu=-40, pan=-.35, h1=.4, h2=.85, lp=[(0, 3600), (ENDE, 3600)], echo=(1.25, .55)))
+    leere=sp('rohr', lu=-26.5, kv=[(0, .5), (20, .9), (GLOCKE, .8), (STUMM - 4, 1), (STUMM + 8, .5), (ANTWORT - 4, .6), (ANTWORT + 6, 0)], lp=[(0, 700), (GLOCKE, 1500), (STUMM, 900), (ANTWORT, 1500)]),
+    beben=sp('beben', lu=-30, kreis=(90, .6, .2), kv=[(0, 0), (30, .7), (CELLO_AB, .5), (GLOCKE - 4, .9), (GLOCKE + 20, .5), (STUMM - 6, 1.1), (STUMM + 4, .2), (STUMM + 30, .8), (ANTWORT - 8, .6), (ANTWORT + 4, 0)]),
+    rumpf=sp('schiff', lu=-31, lp=[(0, 300), (STUMM, 450), (ANTWORT + 30, 900), (ENDE, 300)], kv=[(0, .3), (20, .8), (STUMM, 1), (ANTWORT, .5), (ANTWORT + 24, 1), (HEIM, .8), (ENDE - 8, .3), (ENDE, 0)]),
+    weite=sp('wald', lu=-25.5, lp=[(0, 1500), (ANTWORT, 1500), (ANTWORT + 30, 5000), (HEIM - 10, 8000), (ENDE, 1800)], kv=[(ANTWORT - 6, 0), (ANTWORT + 10, .6), (336, .9), (HEIM - 6, 1.1), (HEIM + 16, .7), (ENDE - 6, .4), (ENDE + 1, 0)]),
+    himmel=sp('himmel', lu=-29, kv=[(ANTWORT + 10, 0), (ANTWORT + 30, .6), (HEIM - 8, 1), (HEIM + 10, .7), (ENDE - 8, .4), (ENDE, 0)], lp=[(ANTWORT, 3000), (HEIM, 8000), (ENDE, 2500)]),
+    traum=sp('traum', lu=-27, lp=[(0, 900), (GLOCKE, 1800), (STUMM, 700), (ANTWORT + 20, 3500), (ENDE, 1000)], kv=[(0, .4), (30, .7), (STUMM, .9), (STUMM + 12, .35), (ANTWORT, .5), (300, .9), (ENDE - 8, .5), (ENDE, 0)]),
+    nah=sp('nah', lu=-23), weit=sp('weit', lu=-26, h1=.55, h2=.75),
+    trompete=sp('trompete', lu=-25, h2=.8), posaune=sp('posaune', lu=-26, h2=.75),
+    summ=sp('summ', lu=-30.5, kv=[(GLOCKE - 2, 0), (GLOCKE + 14, .6), (STUMM - 8, .9), (STUMM, 0), (ANTWORT + 14, 0), (ANTWORT + 36, .8), (HEIM - 8, 1), (HEIM + 30, 0)]),
+    zurueck=sp('zurueck', lu=-28, umkehr=[(59, 64), (91, 96), (GLOCKE - 5, GLOCKE), (203, STUMM), (ANTWORT - 6, ANTWORT), (331, 336), (363, HEIM)]))
 # Rufe (Schlag): unregelmäßig, vor der Stille immer seltener; Antworten ab ANTWORT
 RUFE = [5, 16.5, 25, 40.5, 52, 60.5, 84, 101.5, 122, 141, 156.5, 173, 190.5, 203]
 RUFE2 = [263, 278.5, 296, 319, 342, 366, 393]
 ANTW = [270.5, 282, 299.5, 322.5, 346, 370, 397.5]
 
 
+
 def akkord(b):
-    return next(s for x, d, s in reversed(AKK) if x <= max(0, min(b, ENDE - 1)))
+    return finde(AKK, b)
 
 
 def build():
-    s = Stueck('station', TITEL, BPM)
-    rnd = random.Random(5)
+    s = Klang('station', TITEL, BPM, SPUR, AKK, 5)
     prev = None
-    for b, d, sym in AKK:
-        prev = voice_progression([sym], 4, start=prev if b != ANTWORT else None)[0]
-        s.akk.append((b, d, prev))
-        for t in range(0, d, 16):
-            for q, k in enumerate(prev):                       # Klavierfläche: Töne tropfen nacheinander herein
-                s.ton('hauch', b + t + q * rnd.uniform(.5, 1.1), k, 15 - q, rnd.uniform(.4, .55))
-            s.ton('hauch', b + t, {'Dm': 38, 'Ebmaj7': 39, 'Cm9': 36, 'Bbmaj7': 46, 'Gm9': 43, 'Dsus4': 38, 'Ebmaj7#11': 39, 'Gadd9': 43, 'Cmaj7': 36, 'Em9': 40}[sym], 15, .5)
-    L = {b: (v, d) for b, d, v in s.akk}
-    s.stimme('rauch', [(b, v[0], d) for b, (v, d) in L.items() if b >= 32], ein=4)
-    s.stimme('rauch2', [(b + 2, v[2], d) for b, (v, d) in L.items() if b >= 80], ein=4)
-    def glocke(text, b, v=.5, tr=0):
-        for a, k, d, _ in mel(text)[0]:
-            s.ton('glocke', b + a + rnd.uniform(-.06, .1), k + tr, d, v * rnd.uniform(.85, 1.08))
-    glocke('a4:3 bb4:1 a4:6', 46, .4)
-    glocke('d5:2 a4:1 bb4:7', 100, .42)
-    glocke('d5:4 c5:2 bb4:2 | a4:8 | d5:4 bb4:2 a4:2 | g4:8 | g4:4 bb4:2 d5:2 | c5:6 a4:2 | g4:8', GLOCKE + 2, .5)
-    glocke('a4:3 bb4:1 a4:2 g4:4', STUMM + 22, .32)
-    glocke('d5:3 e5:1 d5:2 b4:2 | g4:8 | c5:4 e5:2 g5:2 | d5:6 b4:2 | b4:4 d5:2 e5:2 | f#5:8 | a4:4 d5:4', 290, .45)
-    glocke('g5:3 f#5:1 e5:2 d5:10 | b4:3 d5:1 g4:8', 348, .42)
-    glocke('d5:3 e5:1 d5:2 b4:8', 400, .34)
-    s.stimme('summ', s.text('d5:16 | bb4:16 | g4:16 | a4:16', GLOCKE) + s.text('g4:16 | b4:16 | a4:16 | b4:16 | g4:16 | b4:24', ANTWORT + 16), ein=4)
-    s.stimme('ferne', s.text('d5:16 | e5:16 | g5:16 | a5:16 | b5:16 | g5:16 | d5:16 | b4:26', ANTWORT), ein=4)
-    b = 3.0
-    while b < ENDE - 30:                                       # Mechanik in kleinen Grüppchen
-        still = STUMM - 6 < b < STUMM + 40
-        if not still and rnd.random() < (.5 if b < ANTWORT else .3):
-            for i in range(rnd.choice([1, 2, 3, 3, 5])):
-                s.ton('mech', b + i * rnd.choice([.25, .25, .375]), rnd.choice([48, 52, 55, 59, 64, 67]), .2, rnd.uniform(.25, .7))
-        if not still and rnd.random() < .28:
-            s.ton('mech2', b + 1.5, rnd.choice([50, 53, 57]), .4, rnd.uniform(.35, .6))
-        if rnd.random() < .22:
-            s.ton('glas', b + 2.7, rnd.choice([48, 52, 57, 59]), 1, rnd.uniform(.3, .6))
-        b += rnd.uniform(3.5, 7.5)
-    s.length = ENDE
-    return s
+    for i, (b, d, sym) in enumerate(AKK):
+        prev = v = voice_progression([sym], 4, start=prev if b != ANTWORT else None)[0]
+        s.akk.append((b, d, v))
+        t = basston(sym)
+        s.lang('rumpf', b, d, [t if t >= 41 else t + 12], vor=1.2)
+        s.lang('traum', b, d, [v[0], v[2]], .55, 1.2)
+        if b < ANTWORT:
+            s.lang('leere', b, d, [v[0], v[1]], vor=1.4)
+            s.lang('beben', b, d, [v[2], v[3]], .55, 1.8)
+        else:
+            s.lang('weite', b, d, v[1:], vor=1.2)
+            s.lang('himmel', b, d, v[2:], .5, 1.4)
+        if GLOCKE <= b < STUMM or ANTWORT + 16 <= b:
+            s.lang('summ', b, d, [v[1], v[2]], .55, .4)
+        for q in range(0, d, 16):                            # tiefe Oktave, alle 16 Schläge, wie ein fernes Atmen
+            s.kl(b + q, t, .34 if b < ANTWORT else .4, 14, .7)
+            s.kl(b + q + .1, t + 12, .26, 14, .7)
+    m = lambda text, b0, v, **kw: s.melodie(text, b0, v, bogen=16, **kw)
+    m('a5:3 bb5:1 a5:10', 44, .32)                           # Klavier: kleine, suchende Motive in den Pausen des Cellos
+    m('d5:2 a4:1 bb4:9', 100, .33)
+    m('d5:4 c5:2 bb4:2 | a4:8 | d5:4 bb4:2 a4:2 | g4:8 | g4:4 bb4:2 d5:2 | c5:6 a4:2 | g4:8', GLOCKE + 2, .38)
+    m('a4:3 bb4:1 a4:2 g4:8', STUMM + 22, .28)
+    m('a4:3 d5:9', STUMM + 50, .28)
+    m('d5:3 e5:1 d5:2 b4:2 | g4:8 | b4:4 e5:2 g5:2 | e5:6 d5:2 | a4:4 d5:2 e5:2 | a5:4 g5:4 | b4:4 d5:4', 290, .4, okt=.45)
+    m('g5:3 f#5:1 e5:2 d5:10 | b4:3 d5:1 g5:8', 348, .42, okt=.5)
+    m('d5:3 e5:1 d5:2 b4:10', 380, .36)
+    m('d5:3 b4:1 g4:12', 400, .3)
+    for i, k in enumerate((31, 43, 50, 59, 62, 69)):
+        s.kl(HEIM + i * .12, k, .42, 14)
+    for b, k in ((97, 53), (128, 50), (150, 58), (166, 55), (181, 58), (198, 57), (238, 57)):      # Posaune sucht im Dunkeln
+        s.blas('posaune', b, k, .6)
+    for b, k in ((153, 65), (170, 70), (185, 67)):
+        s.blas('trompete', b, k, .45)
+    for b, k in ((284, 67), (301, 64), (317, 67), (333, 69), (349, 67), (365, 67), (378, 62), (398, 67)):   # Trompete antwortet
+        s.blas('trompete', b, k, .6)
+    for b, k in ((294, 55), (324, 55), (344, 55), (372, 50)):
+        s.blas('posaune', b, k, .6)
+    s.rueck()
+    return s.fertig(ENDE)
 
 
 def extra(n, spb):
-    from cine import S
+    import random
     r = random.Random(3)
     ruf, antw = (np.zeros((n, 2), np.float32) for _ in range(2))
     A5, D5, D6, H5, G5 = 880, 587.33, 1174.66, 987.77, 783.99
     for i, b in enumerate(RUFE + RUFE2):
         g = (1 if b < 150 else .75 if b < STUMM else .9) * r.uniform(.8, 1)
         t = b * spb
-        setzen(ruf, ping(A5, 5), t, g * .9, .55)
-        setzen(ruf, ping(A5, 5), t + .42, g * .6, .55)
-        if b > 170 and b < STUMM and i % 2:                    # Signal bricht ab
+        setzen(ruf, ping(A5, 5, .12), t, g * .8, .55)
+        if b > 170 and b < STUMM and i % 2:                  # Signal bricht ab
             continue
-        setzen(ruf, ping(D5 if b < 280 or b > 390 else D6 / 1, 6), t + 1.26, g, .5)
+        setzen(ruf, ping(D5, 6, .12), t + 1.26, g, .5)
     for b in ANTW:
-        for j, (f, dt) in enumerate(((D6, 0), (H5, .42), (G5, 1.26))):
-            setzen(antw, ping(f, 6), b * spb + dt, (.45 if b < 275 else .8) * (1 - .1 * j), -.6)
-    ruf, antw = lp(ruf, 2600), lp(antw, 3000)
+        for j, (f, dt) in enumerate(((D6, 0), (H5, .84), (G5, 1.68))):
+            setzen(antw, ping(f, 6, .1), b * spb + dt, (.4 if b < 275 else .7) * (1 - .1 * j), -.6)
+    ruf, antw = lp(ruf, 1800), lp(antw, 2200)
     ruf = ruf + echo(ruf, 2.1, .5, 5)
     antw = antw + echo(antw, 2.1, .5, 5)
-    g = grund(n, [(73.416, .5), (36.708, .4), (110.0, .1)])
-    h = grund(n, [(97.999, .4), (48.999, .5), (146.83, .1)], 9)
-    k1 = curve(n, [(0, .25), (16, .8), (STUMM * spb, 1), ((STUMM + 30) * spb, .6), (262 * spb, .7), (274 * spb, 0)])
-    k2 = curve(n, [(0, 0), (268 * spb, 0), (286 * spb, .8), (HEIM * spb, .8), (ENDE * spb, 0)])
-    luft = hp(wind(n, [(0, 420), (200, 600), (300, 420), (500, 500)], [(0, .5), (100, .8), (STUMM * spb, 1.1), (290 * spb, .6), (ENDE * spb, .3), (ENDE * spb + 10, 0)], 7), 200)
+    g = bassgrund(n, spb, AKK, basston, [(0, .3), (14, .8), (STUMM, 1), (STUMM + 24, .6), (ANTWORT + 12, .9), (HEIM, .9), (ENDE - 4, 0)], .018)
+    w = luft(n, spb, [(0, 420), (160, 600), (STUMM, 380), (ANTWORT + 20, 800), (ENDE, 400)], [(0, .7), (90, .8), (STUMM, 1.3), (ANTWORT, .8), (ANTWORT + 30, .35), (ENDE, .4), (ENDE + 7, 0)], -41, 7)
     b = np.zeros((n, 2), np.float32)
-    for t, q in ((0, .05), (CELLO_AB, .06), (GLOCKE, .07), (STUMM, .12), (ANTWORT, .10), (336, .07)):
+    for t, q in ((CELLO_AB, .05), (STUMM, .09), (ANTWORT, .09), (336, .06), (HEIM, .07)):
         setzen(b, schlag(60, 49 if t >= ANTWORT else 36.7, 8), t * spb, q)
-    return dict(RUF=(ruf * .062, .3, .8), ANTWORT=(antw * .062, .3, .8), GRUND=(g * k1[:, None] * .02 + h * k2[:, None] * .02, 0, 0),
-                LUFT=(luft * .045, .2, .2), SCHLAG=(b, .15, .5))
+    return dict(RUF=(ruf * .045, .3, .9), ANTWORT=(antw * .045, .3, .9), GRUND=(g, 0, 0), LUFT=(w, .2, .2), SCHLAG=(b, .15, .5))

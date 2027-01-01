@@ -109,6 +109,25 @@ Pauken gibt es in Discover nicht.
 - **Trompete und Posaune:** Zeit bis zum Höhepunkt je Taste steht in `GIPFEL`, `blas()` setzt den Höhepunkt auf den Takt. Stumm oder zu leise: Virile ab 48, Harmon Mute.
 - Alte Spuren gesichert in `render/mac/wav_alt/welt_1` und `render/midi_alt/welt_1`, alte Partitur in Git (819bc97).
 
+## Cinematic Pads (Spitfire Originals, seit 1.1.2027)
+
+- Gekauft von Jan, läuft im Plugin „Splice INSTRUMENT“, Ordner `~/Splice/INSTRUMENT/Spitfire Audio - Originals Cinematic Pads`. Kein eigenes Plugin, deshalb zeigt `auval` nichts Neues.
+- Alle 23 Klänge als Zustände in `render/mac/zust_pads`, `einspielen.sh` kennt den Ordner. Aufnahmerate der eingespielten Spuren ist **48 kHz**.
+- Gemessen auf den Tasten 41, 48, 55, 62, 69 (`render/mac/test_pads/mess.py zeig`):
+  - **Sauber gestimmt:** Halcyon_Strings (±2 Cent, weich und dunkel), Windswept_Vessel (sehr rein, gut für die Tiefe), Celestial_Stops (hell, oben glänzend), Slow_Reeds und Trembling_Tension (trüb, für Nebel), Volcanic_Beaches, Mountaintop_Wind (bis +21).
+  - **Woodland_Wind:** rein und warm, aber Taste 41 ist 43 Cent zu tief, erst ab 48 verwenden.
+  - **Verstimmt oder geräuschhaft, nur als Effekt:** Bowed_Glass, Falling_Steam, Nauseous_Static, Euphoric_Sandstorm, Roadside_Crosstalk, Dystopian_Ruin.
+  - Anschwellen dauert meist 2 bis 4 Sekunden, also etwa einen halben Schlag früher beginnen.
+
+## Zweite Fassungen (ab 1.1.2027, Auftrag „alle MIDI-haften Stücke neu, hochwertig und wunderschön“)
+
+- **Betroffen:** Leuchtfeuer, Lichtminuten, Sternwarte, Ferne Station, Langsamer Orbit, Erdlicht, Weißer Zwerg, Europa, Heliopause. Form, Akkorde, Cello-Phrasen und Grundidee der ersten Fassung sind geblieben, Klänge, Satz und Melodien sind neu.
+- **Nicht mehr verwenden:** Metallophon (`metall`), Gitarre, Marimba (`arp`), Pizzicato, Harfe, Klangschale, `tap`/`knock`/`glas`, Konservenstreicher (`csl`, `css`, `hviolin`).
+- **`klang.py` ist der gemeinsame Baukasten:** `sp('name', …)` liefert eine ausgemessene Spur-Beschreibung, die Klasse `Klang` die Spielweisen: `kl` (Filzklavier nah und fern), `melodie`, `easy` (Go Easy, nur saubere Tasten), `lang` (Fläche mit Vorlauf), `gesang` (Chor), `blas` (Bläser, auf dem Schlag am stärksten), `rueck` (rückwärts), `fertig` (Töne verschmelzen oder kürzen).
+- **Flächen in der Höhe geprüft:** Celestial_Stops, Woodland_Wind, Mountaintop_Wind und Halcyon_Strings sind auch auf 72 bis 83 sauber.
+- **Posaune:** Die „Room Sound“-Variante braucht bis zu 11 Sekunden bis zum Höhepunkt. Bei schnellen Akkordwechseln `Tenor_Trombone_Decay_Swell` nehmen (3 Sekunden) und mit `lp` abdunkeln.
+- Alte Spuren liegen in `render/mac/wav_alt/<stück>_1` und `render/midi_alt/<stück>_1`.
+
 ## Lizenzen (geprüft)
 
 - **Spitfire (EULA):** Nutzung nur in eigenen Kompositionen. Keine Proben einzeln weitergeben, keine Einzelspuren veröffentlichen, keine Klangbibliothek daraus machen.
