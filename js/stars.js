@@ -103,17 +103,39 @@ export function starColor(T, sat = 1.4) {   // sat: Sättigung verstärkt, damit
 // Randverdunklung (linear, V-Band), grob nach Claret (2000): kühle Sterne stärker
 function limbU(T) { const P = [[2500, 0.85], [3500, 0.78], [4500, 0.72], [5800, 0.6], [7500, 0.53], [10000, 0.47], [20000, 0.38], [40000, 0.32]]; if (T <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (T <= P[i][0]) { const [a, ua] = P[i - 1], [b, ub] = P[i]; return ua + (ub - ua) * (T - a) / (b - a); } return 0.3; }
 // Aussehen je Stern: Zellgröße, Kontrast, Hüllen und Effekte aus Temperatur, Masse, Radius und Leuchtkraftklasse
+// Eigenheiten einzelner Riesen (gestaltet, Art nach Beobachtungen): cell = Zellen je Radius, plume = ungleichmäßige Hülle,
+// dust = Staub vor der Scheibe, torus = Hülle als Ring um den Äquator, env = Stärke der Hülle
+const LOOK = {
+  betelgeuse: { cell: 1.15, plume: 0.8 },         // wenige riesige Zellen (Interferometrie, VLTI/ALMA), ungleichmäßige Gasausbrüche
+  rdor: { cell: 1.0 },                            // einzelne riesige Zellen, mit ALMA beobachtet (Vlemmings et al. 2024)
+  antares: { cell: 1.9, env: 0.75 },              // weit ausgedehnte, lichtschwache Atmosphäre
+  mucep: { cell: 1.7, env: 1.15, plume: 0.5 },
+  vvcep: { cell: 1.5, env: 0.9 },
+  mira: { cell: 1.3, plume: 0.6 },                 // pulsierend, ungleichmäßige Hülle
+  alfher: { cell: 1.6, env: 0.8 },
+  epspeg: { cell: 2.2, env: 0.5 },
+  vycma: { cell: 1.4, env: 1.7, plume: 1, dust: 0.45 },   // dichter, klumpiger Staubnebel, der den Stern teils verdeckt
+  wohg64: { cell: 1.3, env: 1.4, torus: 1 },      // Staubtorus (VLTI/GRAVITY, Ohnaka et al. 2024)
+  rwcep: { cell: 1.6, dust: 0.6, plume: 0.6 },    // 2022/23 von einer Staubwolke teils verdunkelt
+  rhocas: { cell: 1.8, plume: 0.7 },              // stößt alle paar Jahrzehnte Gas aus
+  ycvn: { cell: 1.4, env: 1.1 },                  // Kohlenstoffstern mit rußiger Hülle
+};
+// Kohlenstoffsterne: Moleküle (C₂, CN) schlucken das blaue Licht; Farbe deshalb röter als nach der Temperatur
+const CARBON = new Set(['ycvn']), carb = c => { const o = [c[0], c[1] * 0.66, c[2] * 0.4], m = Math.max(...o); return o.map(v => v / m); };
 export function starLook(s) {
   const T = s.T, M = s.M || 1, R = s.R, sg = R > 150;   // Überriesen und AGB-Sterne: wenige riesige Zellen, Gashülle
-  const cool = Math.min(1, Math.max(0, (7500 - T) / 2500));
+  const cool = Math.min(1, Math.max(0, (7500 - T) / 2500)), X = LOOK[s.id] || {}, tint = CARBON.has(s.id) ? carb : c => c;
   // Granulation: Zellen über den Radius ≈ R / (7 H), H ∝ T / g, g ∝ M / R² (Sonne: R/H ≈ 4600)
   const fine = Math.min(70, Math.max(3, 4600 * (M / R) / (T / 5772) / 7));
   return {
-    col: starColor(T), hot: starColor(T * 1.06), cold: starColor(T * 0.86), colP: starColor(s.Tp || T),
+    col: tint(starColor(T)), hot: tint(starColor(T * 1.06)), cold: tint(starColor(T * 0.86)), colP: tint(starColor(s.Tp || T)),
     ld: limbU(T), fine, giant: sg ? 1 : 0,
     conv: 0.4 * cool * (s.id === 'siriusb' ? 0 : 1),
-    env: T < 4600 && sg ? (s.id === 'vycma' ? 1.6 : s.id === 'wohg64' ? 1.3 : 1) : s.id === 'rhocas' || s.id === 'rwcep' ? 0.7 : 0,
-    corona: T < 7200 && R < 30 ? 1 : 0, wind: T > 9000 ? 1 : 0,
+    env: X.env ?? (T < 4600 && sg ? 1 : s.id === 'rhocas' || s.id === 'rwcep' ? 0.7 : 0),
+    cell: X.cell ?? 1.5, plume: X.plume || 0, dust: X.dust || 0, torus: X.torus || 0,
+    // Korona: Zwerge und Unterriesen; unter den Riesen nur die wärmeren (G bis früher K). Kühlere Riesen wie Arktur
+    // haben kaum heißes koronales Gas („Trennlinie“, Linsky & Haisch 1979)
+    corona: T < 7200 && (R < 5 || (T > 4600 && R < 30)) ? 1 : 0, wind: T > 9000 ? 1 : 0,
     spots: s.spots || 0, flare: s.flare || 0, q: s.q || 1, inc: s.inc ?? 90,
     gd: s.Tp ? Math.pow(s.Tp / T, 2) : 1,   // Helligkeit Pol/Äquator im sichtbaren Licht (grob)
   };
@@ -138,7 +160,7 @@ const VERT = `uniform float uR, uExt, uPx, uMkS; uniform vec2 uMk; varying vec3 
 const FRAG = `precision highp float;
   varying vec3 vP, vC; varying vec2 vQ; varying float vM, vA, vB, vDp;
   uniform vec3 uMkCol;
-  uniform float uExt, uR, uQ, uLd, uFine, uGiant, uConv, uEnv, uCorona, uWind, uSpots, uFlare, uGd, uTime, uOp, uPx, uSeed, uGlow;
+  uniform float uCell, uPlume, uDust, uTorus, uExt, uR, uQ, uLd, uFine, uGiant, uConv, uEnv, uCorona, uWind, uSpots, uFlare, uGd, uTime, uOp, uPx, uSeed, uGlow;
   uniform vec3 uCol, uHot, uCold, uColP, uAxis; uniform mat3 uCamRot;
   vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -178,7 +200,7 @@ const FRAG = `precision highp float;
       if (uConv > 0.0) {
         float fa = smoothstep(1.5, 6.0, 1.0 / uFine / dpx);                   // unaufgelöste Granulation verschwimmt
         float c1 = fa > 0.0 ? cells(sw * uFine + uSeed, t * 0.35, 0.5) : 0.5; c1 = mix(0.5, c1, fa * mix(1.0, 0.55, smoothstep(12.0, 40.0, uFine)));
-        float c2 = uGiant > 0.5 ? cells(sw * 1.5 + uSeed * 2.0, t * 0.07, 0.55) : 0.5;
+        float c2 = uGiant > 0.5 ? cells(sw * uCell + uSeed * 2.0, t * 0.07, 0.55) : 0.5;
         g = uGiant > 0.5 ? c2 * 0.85 + (c1 - 0.5) * 0.08 + 0.12 : c1;
         g = mix(g, fbm(sw * 2.5 + t * 0.03), 0.15);
       } else { vec3 wq = sw * 5.0 + vec3(fbm(sw * 2.0 + t * 0.02), fbm(sw * 2.0 + 7.0), 0.0) * 1.5; g = 0.5 + 0.55 * (fbm(wq + t * 0.03) - 0.5); }   // heiße Sterne: ohne Konvektionszellen, leichte Schlieren
@@ -187,6 +209,8 @@ const FRAG = `precision highp float;
       I *= mix(1.0, uGd, lat * lat) / mix(1.0, uGd, 0.5);
       vec3 c = mix(base, mix(uCold, uHot, clamp(g, 0.0, 1.0)), min(1.0, uConv * 2.2));
       c = mix(c, uCold * mix(vec3(1.0), vec3(1.0, 0.7, 0.45), min(1.0, uConv * 2.5)), pow(1.0 - mu, 1.2) * 0.75);   // zum Rand höhere, kühlere Schichten: röter
+      // Staub vor der Scheibe (VY CMa, RW Cep): dunkle, rötliche Schwaden
+      if (uDust > 0.0) { float dd = smoothstep(0.48, 0.72, fbm(sw * 2.2 + uSeed * 3.0 + t * 0.004)) * uDust; I *= 1.0 - 0.75 * dd; c = mix(c, c * vec3(0.85, 0.5, 0.32), dd); }
       // Flecken (aktive Sterne): in Bändern mittlerer Breite
       if (uSpots > 0.0) { float sp = fbm(sw * 5.0 + vec3(uSeed) + t * 0.01); float band = smoothstep(0.02, 0.25, abs(lat)) * (1.0 - smoothstep(0.45, 0.75, abs(lat)));
         float sb = band * min(1.0, uSpots * 2.0), th = 0.75 - 0.09 * uSpots, pen = smoothstep(th - 0.03, th + 0.01, sp) * sb, umb = smoothstep(th + 0.03, th + 0.06, sp) * sb;   // Hof und Kern
@@ -206,6 +230,8 @@ const FRAG = `precision highp float;
     if (uWind > 0.0) halo += mix(uCol, vec3(0.6, 0.8, 1.0), 0.5) * uWind * exp(-x * 1.2) * 0.12;
     if (uEnv > 0.0) { float e = fbm(rel * 2.4 + vec3(uSeed, 0.0, t * 0.01)), e2 = fbm(rel * 7.0 + 3.0 + t * 0.015);
       float w = exp(-x / (0.55 * uEnv)) * (0.55 + 0.9 * e * e2);
+      if (uPlume > 0.0) w *= max(0.0, 1.0 + uPlume * (fbm(rel * 0.9 + vec3(uSeed * 1.7, 2.0, t * 0.006)) - 0.5) * 4.5);   // ungleichmäßige Ausbrüche
+      if (uTorus > 0.0) { vec3 rv = normalize(dir * dot(vC, dir) - vC + 1e-30); float la = dot(rv, uAxis); w *= mix(1.0, 0.12 + 1.7 * exp(-la * la / 0.12), uTorus); }   // Staubring um den Äquator
       vec3 ec = mix(vec3(0.9, 0.32, 0.12), vec3(1.0, 0.6, 0.3), e2);
       halo += ec * w * uEnv * 0.35; }
     halo *= 1.0 - smoothstep(0.5 * uExt, 0.92 * uExt, q);                  // Schein endet sicher vor dem Rand der Bildtafel (kein Rechteck)
@@ -218,10 +244,10 @@ const FRAG = `precision highp float;
 export class StarModel {
   constructor(s, R, opt = {}) {
     const L = this.look = starLook(s), V = a => new THREE.Vector3(...a);
-    const ext = L.env ? 1 + 2.4 * L.env : L.corona ? 3.2 : L.wind ? 3 : 2.6;
+    const ext = L.env ? 1 + 2.4 * L.env * (L.plume ? 1.15 : 1) : L.corona ? 3.2 : L.wind ? 3 : 2.6;
     this.uni = {
       uR: { value: R }, uExt: { value: ext }, uQ: { value: L.q }, uLd: { value: L.ld }, uFine: { value: L.fine }, uGiant: { value: L.giant }, uConv: { value: L.conv },
-      uEnv: { value: L.env }, uCorona: { value: L.corona }, uWind: { value: L.wind }, uSpots: { value: L.spots }, uFlare: { value: L.flare }, uGd: { value: L.gd },
+      uEnv: { value: L.env }, uCell: { value: L.cell }, uPlume: { value: L.plume }, uDust: { value: L.dust }, uTorus: { value: L.torus }, uCorona: { value: L.corona }, uWind: { value: L.wind }, uSpots: { value: L.spots }, uFlare: { value: L.flare }, uGd: { value: L.gd },
       uTime: { value: 0 }, uOp: { value: 1 }, uPx: { value: 0.001 }, uMkS: { value: opt.mkSize ?? 0 }, uMk: { value: new THREE.Vector2(...(opt.mkPx || [0, 0])) }, uMkCol: { value: V(L.col.map(x => x * 0.9)) }, uSeed: { value: (s.id.length * 7.31 + s.id.charCodeAt(0)) % 17 }, uGlow: { value: opt.glow ?? 1 },
       uCol: { value: V(L.col) }, uHot: { value: V(L.hot) }, uCold: { value: V(L.cold) }, uColP: { value: V(L.colP) },
       uAxis: { value: new THREE.Vector3(0, 0, 1) }, uCamRot: { value: new THREE.Matrix3() },
