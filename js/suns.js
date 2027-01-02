@@ -32,46 +32,67 @@ function backdrop() {
   return new THREE.Points(g, mat);
 }
 
-// HUD: Ringe (Ellipsen mit nachgezogenem Anteil und hellem Kopf), Linien und Punkte in Gerätepixeln, ein Zeichenaufruf.
+// HUD: Ringe (Ellipsen mit nachgezogenem Anteil und hellem Kopf), Linien und Punkte in Gerätepixeln, in einem Zeichenaufruf.
+// Jede Form ist ein schmales Vieleck nur um ihre Linie (Ring: Band aus Vierecken), der Shader rechnet also nur dort.
 // Farben: 0 Türkis, 1 Gold (Sonne), 2 Bernstein (Fokus). Dunkler Saum unter den Linien für Lesbarkeit auf hellen Scheiben.
-const NR = 12, NSEG = 40, ND = 14;
-function hud() {
-  const v4 = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) }), v2 = n => ({ value: Array.from({ length: n }, () => new THREE.Vector2()) });
-  const uni = { uR: v4(NR), uRA: v4(NR), uNR: { value: 0 }, uS: v4(NSEG), uSA: v2(NSEG), uNS: { value: 0 }, uD: v4(ND), uDA: v2(ND), uND: { value: 0 }, uDpr: { value: 1 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthTest: false, depthWrite: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `precision highp float;
-      uniform vec4 uR[${NR}]; uniform vec4 uRA[${NR}]; uniform int uNR; uniform vec4 uS[${NSEG}]; uniform vec2 uSA[${NSEG}]; uniform int uNS;
-      uniform vec4 uD[${ND}]; uniform vec2 uDA[${ND}]; uniform int uND; uniform float uDpr;
-      vec3 pal(float i) { return i < 0.5 ? vec3(0.275, 0.839, 0.902) : i < 1.5 ? vec3(1.0, 0.89, 0.64) : vec3(1.0, 0.71, 0.28); }
-      void main() {
-        vec2 p = gl_FragCoord.xy; vec3 col = vec3(0.0); float a = 0.0, sh = 0.0, px = uDpr;
-        for (int k = 0; k < ${NR}; k++) { if (k >= uNR) break;
-          vec4 R = uR[k], A = uRA[k]; vec2 q = p - R.xy, ab = R.zw;
-          if (abs(length(q) - ab.x) > ab.x - ab.y + 16.0 * px) continue;   // schneller Ausschluss fern vom Ring
-          float k0 = length(q / ab), k1 = length(q / (ab * ab)), d = abs(k0 * (k0 - 1.0) / max(k1, 1e-6));   // Abstand zur Ellipse
-          if (d > 16.0 * px) continue;
-          float fr = fract(atan(q.x / ab.x, q.y / ab.y) / 6.2831853 + 1.0), per = 6.2831853 * sqrt(0.5 * dot(ab, ab)) / px;   // oben beginnend, im Uhrzeigersinn
-          float m = A.x >= 1.0 ? 1.0 : clamp((A.x - fr) * per + 0.5, 0.0, 1.0), w = A.w * px;
-          float line = clamp(0.5 * w + 0.5 - d, 0.0, 1.0) * m, glow = exp(-d / (1.7 * px)) * 0.4 * m;
-          float head = A.x < 1.0 ? exp(-pow((A.x - fr) * per / 6.0, 2.0)) * exp(-d / (2.5 * px)) * 1.6 : 0.0;
-          col += pal(A.z) * (line + glow + head) * A.y; a = max(a, line * A.y * 0.9); sh = max(sh, clamp(0.5 * w + 1.1 * px - d, 0.0, 1.0) * m * A.y);
-        }
-        for (int k = 0; k < ${NSEG}; k++) { if (k >= uNS) break;
-          vec4 S = uS[k]; vec2 pa = p - S.xy, ba = S.zw - S.xy; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0), d = length(pa - ba * h);
-          if (d > 10.0 * px) continue;
-          float line = clamp(0.5 * px + 0.5 - d, 0.0, 1.0); col += pal(uSA[k].y) * (line + exp(-d / (2.0 * px)) * 0.18) * uSA[k].x;
-          a = max(a, line * uSA[k].x * 0.85); sh = max(sh, clamp(1.6 * px - d, 0.0, 1.0) * uSA[k].x);
-        }
-        for (int k = 0; k < ${ND}; k++) { if (k >= uND) break;
-          vec4 D = uD[k]; float d = length(p - D.xy) - D.z * px;
-          if (d > 8.0 * px) continue;
-          float f = clamp(0.5 - d, 0.0, 1.0); col += pal(uDA[k].y) * (f + exp(-max(d, 0.0) / (2.0 * px)) * 0.35) * uDA[k].x; a = max(a, f * uDA[k].x);
-        }
-        gl_FragColor = vec4(col, max(a, sh * 0.35));
-      }` });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; return m;
+const MAXQ = 1400, RSEG = 72;
+class Hud {
+  constructor() {
+    const g = this.geo = new THREE.BufferGeometry();
+    this.pos = new Float32Array(MAXQ * 8); this.p0 = new Float32Array(MAXQ * 16); this.p1 = new Float32Array(MAXQ * 16); this.ty = new Float32Array(MAXQ * 4);
+    const idx = new Uint16Array(MAXQ * 6); for (let q = 0; q < MAXQ; q++) idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);   // Bildschirmkoordinaten, nie verworfen
+    for (const [n, arr, k] of [['position', this.pos, 2], ['aP0', this.p0, 4], ['aP1', this.p1, 4], ['aT', this.ty, 1]]) { const at = new THREE.BufferAttribute(arr, k); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, at); }
+    this.uni = { uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 } };
+    const mat = new THREE.ShaderMaterial({ uniforms: this.uni, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 aP0; attribute vec4 aP1; attribute float aT; uniform vec2 uRes; varying vec4 vP0; varying vec4 vP1; varying float vT;
+        void main() { vP0 = aP0; vP1 = aP1; vT = aT; gl_Position = vec4(position.xy / uRes * 2.0 - 1.0, 0.0, 1.0); }`,
+      fragmentShader: `precision highp float; uniform float uDpr; varying vec4 vP0; varying vec4 vP1; varying float vT;
+        vec3 pal(float i) { return i < 0.5 ? vec3(0.275, 0.839, 0.902) : i < 1.5 ? vec3(1.0, 0.89, 0.64) : vec3(1.0, 0.71, 0.28); }
+        void main() {
+          vec2 p = gl_FragCoord.xy; float px = uDpr; vec3 col; float a, sh;
+          if (vT < 0.5) {
+            vec2 q = p - vP0.xy, ab = vP0.zw; vec4 A = vP1;
+            float k0 = length(q / ab), k1 = length(q / (ab * ab)), d = abs(k0 * (k0 - 1.0) / max(k1, 1e-6));   // Abstand zur Ellipse
+            float fr = fract(atan(q.x / ab.x, q.y / ab.y) / 6.2831853 + 1.0), per = 6.2831853 * sqrt(0.5 * dot(ab, ab)) / px;   // oben beginnend, im Uhrzeigersinn
+            // nachgezogener Anteil: weiches Ende am Start (wird mit dem Fortschritt kürzer), Kopf über die Naht bei 12 Uhr hinweg
+            float dh = A.x - fr; dh -= floor(dh + 0.5);
+            float m = A.x >= 1.0 ? 1.0 : clamp((A.x - fr) * per + 0.5, 0.0, 1.0) * clamp(fr / max(0.15 * (1.0 - A.x), 1e-4), 0.0, 1.0), w = A.w * px;
+            float line = clamp(0.5 * w + 0.5 - d, 0.0, 1.0) * m, glow = exp(-d / (1.7 * px)) * 0.4 * m;
+            float head = A.x < 1.0 ? exp(-pow(dh * per / 6.0, 2.0)) * exp(-d / (2.5 * px)) * 1.6 * clamp(A.x * 12.0, 0.0, 1.0) * clamp((1.0 - A.x) * 12.0, 0.0, 1.0) : 0.0;
+            col = pal(A.z) * (line + glow + head) * A.y; a = line * A.y * 0.9; sh = clamp(0.5 * w + 1.1 * px - d, 0.0, 1.0) * m * A.y;
+          } else if (vT < 1.5) {
+            vec2 pa = p - vP0.xy, ba = vP0.zw - vP0.xy; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0), d = length(pa - ba * h);
+            float line = clamp(0.5 * px + 0.5 - d, 0.0, 1.0); col = pal(vP1.y) * (line + exp(-d / (2.0 * px)) * 0.18) * vP1.x; a = line * vP1.x * 0.85; sh = clamp(1.6 * px - d, 0.0, 1.0) * vP1.x;
+          } else {
+            float d = length(p - vP0.xy) - vP0.z * px, f = clamp(0.5 - d, 0.0, 1.0);
+            col = pal(vP1.y) * (f + exp(-max(d, 0.0) / (2.0 * px)) * 0.35) * vP1.x; a = f * vP1.x; sh = 0.0;
+          }
+          gl_FragColor = vec4(col, max(a, sh * 0.35));
+        }` });
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.n = 0;
+  }
+  begin(w, h, dpr) { this.n = 0; this.uni.uRes.value.set(w, h); this.uni.uDpr.value = dpr; }
+  quad(pts, t, P0, P1) {
+    if (this.n >= MAXQ) return; const q = this.n++;
+    this.pos.set(pts, q * 8); for (let v = 0; v < 4; v++) { this.p0.set(P0, (q * 4 + v) * 4); this.p1.set(P1, (q * 4 + v) * 4); this.ty[q * 4 + v] = t; }
+  }
+  // Ring: Band ±m um die Ellipse, Ecken leicht nach außen, damit die Sehnen die Kurve einschließen
+  ring(cx, cy, rx, ry, P1, m) {
+    const P0 = [cx, cy, rx, ry], n = Math.max(12, Math.min(RSEG, Math.round(Math.max(rx, ry) / 3))), c = 1 / Math.cos(Math.PI / n);
+    for (let k = 0; k < n; k++) {
+      const a0 = k / n * 2 * Math.PI, a1 = (k + 1) / n * 2 * Math.PI, s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1);
+      const ix = Math.max(0, rx - m), iy = Math.max(0, ry - m), ox = (rx + m) * c, oy = (ry + m) * c;
+      this.quad([cx + ix * s0, cy + iy * c0, cx + ox * s0, cy + oy * c0, cx + ox * s1, cy + oy * c1, cx + ix * s1, cy + iy * c1], 0, P0, P1);
+    }
+  }
+  seg(x0, y0, x1, y1, P1, m) {
+    let dx = x1 - x0, dy = y1 - y0; const l = Math.hypot(dx, dy) || 1; dx = dx / l * m; dy = dy / l * m;
+    this.quad([x0 - dx + dy, y0 - dy - dx, x1 + dx + dy, y1 + dy - dx, x1 + dx - dy, y1 + dy + dx, x0 - dx - dy, y0 - dy + dx], 1, [x0, y0, x1, y1], P1);
+  }
+  dot(x, y, r, P1, m) { const e = r + m; this.quad([x - e, y - e, x + e, y - e, x + e, y + e, x - e, y + e], 2, [x, y, r, 0], P1); }
+  end() { const g = this.geo; for (const n of ['position', 'aP0', 'aP1', 'aT']) { const at = g.attributes[n]; at.needsUpdate = true; at.clearUpdateRanges && at.clearUpdateRanges(); at.addUpdateRange && at.addUpdateRange(0, this.n * 4 * at.itemSize); } g.setDrawRange(0, this.n * 6); }
 }
 
 export class SunsView {
@@ -82,7 +103,7 @@ export class SunsView {
     host.appendChild(r.domElement);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 1e-4, 1e7);
     this.bgScene = new THREE.Scene(); this.bgCam = new THREE.PerspectiveCamera(FOV * 1.6, 1, 1, 1000); this.bg = backdrop(); this.bgScene.add(this.bg);
-    this.hudScene = new THREE.Scene(); this.hud = hud(); this.hudScene.add(this.hud);
+    this.hudScene = new THREE.Scene(); this.hud = new Hud(); this.hudScene.add(this.hud.mesh);
     this.stars = ORDER.map((s, i) => {
       const inc = (s.inc ?? 90) * D2R, axis = new THREE.Vector3(0, Math.sin(inc), Math.cos(inc));   // Drehachse im Bild nach oben, gegen die Sichtlinie geneigt
       const m = new StarModel(s, s.R, { axis, mkSize: 0, mkPx: [1.6, 1.6], spin: 0.03 });
@@ -98,7 +119,7 @@ export class SunsView {
     this.u = [0]; for (let i = 1; i < ORDER.length; i++) this.u.push(this.u[i - 1] + Math.max(0.3, Math.log(ORDER[i].R / ORDER[i - 1].R)));
     this.sunIdx = ORDER.findIndex(s => s.id === 'sun');
     this.pos = this.u[this.sunIdx]; this.goal = this.pos; this.anim = null; this.tour = null; this.idle = 0; this.touching = false; this.fi = -1;
-    this.running = false; this.last = 0; this.ft = []; this.w = 0; this.h = 0;
+    this.running = false; this.nf = 0; this.x0 = 0; this.last = 0; this.ft = []; this.w = 0; this.h = 0;
     this.bindInput();
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); }
     window.addEventListener('resize', () => this.resize());
@@ -109,11 +130,28 @@ export class SunsView {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return;
     this.w = w; this.h = h; this.renderer.setSize(w, h, false); const c = this.renderer.domElement; c.style.width = '100%'; c.style.height = '100%';
     this.camera.aspect = this.bgCam.aspect = w / h; this.camera.updateProjectionMatrix(); this.bgCam.updateProjectionMatrix();
-    // Aufteilung: Stern links, Namensspalte rechts daneben (schmal hochkant: Knöpfe unten, Spalte schmaler)
-    const narrow = w < 600, cw = narrow ? 126 : 200, btn = narrow && h > w ? 0 : 64, gap = narrow ? 20 : 40;
-    const rF = Math.max(30, Math.min(0.28 * Math.min(w, h), (w - btn - cw - gap - 20) / 2.15)), total = 2 * rF + gap + cw, left = Math.max(10, (w - btn - total) / 2);
-    this.L = { rF, cx: left + rF, cy: h * 0.48, colX: left + 2 * rF + gap, cw };
-    this.labelsEl.style.setProperty('--cw', cw + 'px');
+    this.layout();
+  }
+  // Aufteilung rechts der Symbolleiste (die Darstellung läuft unter ihr weiter). Quer/breit: Stern links, Namensspalte rechts
+  // daneben. Hochkant schmal: Stern oben mittig, Namen darunter als Treppe, kleinster oben; je eine senkrechte Fall-Linie vom Ring.
+  layout() {
+    const w = this.w, h = this.h, x0 = this.x0 = this.dockX(), uw = w - x0, top = this.ui.top || 56;
+    if (uw < 600 && h > uw * 1.2) {
+      const rowH = 32, listH = 5 * rowH + 42, bottom = 96, avail = h - top - bottom;
+      const rF = Math.max(40, Math.min(0.4 * uw, (avail - listH - 44) / 2)), used = 2 * rF + 44 + listH, y0 = top + Math.max(6, (avail - used) / 2);
+      const cx = x0 + uw / 2, cy = y0 + rF + 14;
+      this.L = { mode: 'below', rF, cx, cy, colX: cx, cw: w - cx - 14, listY: cy + rF + 34, rowH, max: 6 };
+    } else {
+      const narrow = uw < 600, cw = narrow ? 126 : 200, btn = narrow && h > uw ? 0 : 64, gap = narrow ? 20 : 40;
+      const rF = Math.max(30, Math.min(0.28 * Math.min(uw, h), (uw - btn - cw - gap - 20) / 2.15)), total = 2 * rF + gap + cw, left = x0 + Math.max(10, (uw - btn - total) / 2);
+      this.L = { mode: 'col', rF, cx: left + rF, cy: h * 0.48, colX: left + 2 * rF + gap, cw, rowH: 34, max: 7 };
+    }
+    this.labelsEl.style.setProperty('--cw', this.L.cw + 'px');
+  }
+  // rechter Rand der Symbolleiste über der Bühne (0, wenn keine da ist)
+  dockX() {
+    const d = document.getElementById('dock'); if (!d || !d.offsetWidth) return 0;
+    const r = d.getBoundingClientRect(), hr = this.host.getBoundingClientRect(); return r.right > hr.left && r.left < hr.left + 120 ? Math.max(0, r.right - hr.left + 4) : 0;
   }
   // Kamera für Stern i: Scheibe mit Radius rF; dazwischen logarithmisch (gleichmäßiges Zoomen)
   rpx() { return this.L.rF; }
@@ -175,6 +213,7 @@ export class SunsView {
   stop() { this.running = false; this.stopTour(); }
   frame() {
     this.resize(); if (!this.w) return;
+    if (++this.nf % 60 === 0 && Math.abs(this.dockX() - this.x0) > 1) this.layout();
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
     // Bildrate: bei schwacher Grafik die Auflösung senken
     this.ft.push(dt); if (this.ft.length > 50) { const avg = this.ft.reduce((a, b) => a + b) / this.ft.length; this.ft = []; if (avg > 0.03 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.renderer.setPixelRatio(this.dpr); this.w = 0; this.resize(); } }
@@ -221,42 +260,50 @@ export class SunsView {
   // Namensspalte rechts: Einträge nach Größe, oben der größte; Leitlinie waagerecht vom Ring (sonst mit Knick).
   // Die Spalte bleibt beim Zoomen stehen, nur wechselnde Einträge gleiten an ihren Platz. Dazu Fokusrahmen und Maßstab.
   overlay(fi, dt, now) {
-    const W = this.w, H = this.h, Lo = this.L, dpr = this.dpr, U = this.hud.material.uniforms, X = x => x * dpr, Y = y => (H - y) * dpr;
-    let nr = 0, ns = 0, nd = 0;
-    const seg = (x0, y0, x1, y1, a, c) => { if (ns >= NSEG || a < 0.01) return; U.uS.value[ns].set(X(x0), Y(y0), X(x1), Y(y1)); U.uSA.value[ns++].set(a, c); };
-    const dot = (x, y, r, a, c) => { if (nd >= ND || a < 0.01) return; U.uD.value[nd].set(X(x), Y(y), r, 0); U.uDA.value[nd++].set(a, c); };
+    const H = this.h, Lo = this.L, dpr = this.dpr, hd = this.hud, X = x => x * dpr, Y = y => (H - y) * dpr;
+    hd.begin(this.w * dpr, H * dpr, dpr);
+    const seg = (x0, y0, x1, y1, a, c) => { if (a >= 0.01) hd.seg(X(x0), Y(y0), X(x1), Y(y1), [a, c, 0, 0], 8 * dpr); };
+    const dot = (x, y, r, a, c) => { if (a >= 0.01) hd.dot(X(x), Y(y), r * dpr, [a, c, 0, 0], 6 * dpr); };
     const col = t => t.i === fi ? 2 : t.s.id === 'sun' ? 1 : 0;
     // Ringe
-    for (let k = this.stars.length - 1; k >= 0 && nr < NR; k--) {
+    for (let k = this.stars.length - 1; k >= 0; k--) {
       const t = this.stars[k]; if (t.ro < 0.02) continue;
       const rx = t.tiny ? 4.5 : t.pr, ry = t.tiny ? 4.5 : t.ry;
-      U.uR.value[nr].set(X(t.sx), Y(t.sy), rx * dpr, ry * dpr); U.uRA.value[nr++].set(t.prog >= 0.999 ? 1 : t.prog, t.ro, col(t), t.tiny ? 1.4 : 1.15);
+      hd.ring(X(t.sx), Y(t.sy), rx * dpr, ry * dpr, [t.prog >= 0.999 ? 1 : t.prog, t.ro, col(t), t.tiny ? 1.4 : 1.15], 12 * dpr);
     }
-    // Einträge: sichtbare Sterne, größte zuerst; höchstens 7 (Fokus und Sonne immer)
+    // Einträge: sichtbare Sterne, größte zuerst; höchstens Lo.max (Fokus und Sonne immer)
+    const below = Lo.mode === 'below', ord = below ? (a, b) => a.s.R - b.s.R : (a, b) => b.s.R - a.s.R;
     let ent = this.stars.filter(t => t.op > 0.12).sort((a, b) => b.s.R - a.s.R);
-    if (ent.length > 7) { const keep = ent.filter(t => t.i === fi || t.s.id === 'sun'); ent = ent.filter(t => !keep.includes(t)).slice(0, 7 - keep.length).concat(keep).sort((a, b) => b.s.R - a.s.R); }
-    const hs = ent.map(t => t.i === fi ? 44 : 34), B = hs.reduce((a, b) => a + b, 0);
-    let y = Math.max(8 + (this.ui.top || 56), Math.min(H - B - 46, Lo.cy - B / 2));
+    if (ent.length > Lo.max) { const keep = ent.filter(t => t.i === fi || t.s.id === 'sun'); ent = ent.filter(t => !keep.includes(t)).slice(0, Lo.max - keep.length).concat(keep); }
+    ent.sort(ord);
+    // Treppe (hochkant): Fall-Linie je Eintrag, je größer der Ring, desto weiter links (10 px Abstand, innerhalb des Rings)
+    if (below) { let x = Lo.cx + 6; for (const t of ent) { const rx = t.tiny ? 4.5 : t.pr; x = Math.max(Lo.cx - 0.8 * rx, x - 10); t.dx = x; } }
+    const hs = ent.map(t => t.i === fi ? Lo.rowH + 10 : Lo.rowH), B = hs.reduce((a, b) => a + b, 0);
+    let y = Lo.mode === 'below' ? Lo.listY : Math.max(8 + (this.ui.top || 56), Math.min(H - B - 46, Lo.cy - B / 2));
     const slot = hs.map(h => { const c = y + h / 2; y += h; return c; }), k = 1 - Math.exp(-dt * 9);
     for (const t of this.stars) {
       const j = ent.indexOf(t), el = t.el;
       if (j < 0) { t.lo = Math.max(0, t.lo - dt * 5); if (t.lo <= 0) { if (!el.hidden) el.hidden = true; t.ly = null; } else el.style.opacity = t.lo.toFixed(2); continue; }
       const ty = slot[j];
+      const tx = below ? t.dx : Lo.colX; t.lx = t.ly == null ? tx : t.lx + (tx - t.lx) * k;
       t.ly = t.ly == null ? ty : t.ly + (ty - t.ly) * k; t.lo = Math.min(1, t.lo + dt * 5);
       if (el.hidden) { el.hidden = false; }
       const a = Math.min(1, t.op * 1.3) * t.lo, foc = t.i === fi;
       el.classList.toggle('focus', foc);
-      el.style.transform = `translate(${(Lo.colX + 6).toFixed(2)}px,${t.ly.toFixed(2)}px) translateY(-50%)`; el.style.opacity = a.toFixed(3);
-      // Leitlinie: waagerecht vom Ring, wenn er auf dieser Höhe liegt, sonst vom rechten Rand mit Knick
+      el.style.transform = `translate(${(t.lx + (below ? 3 : 6)).toFixed(2)}px,${t.ly.toFixed(2)}px) translateY(-50%)`; el.style.maxWidth = below ? Math.max(90, this.w - t.lx - 12).toFixed(0) + 'px' : ''; el.style.opacity = a.toFixed(3);
       const rx = t.tiny ? 4.5 : t.pr, ry = t.tiny ? 4.5 : t.ry, dy = (t.ly - t.sy) / ry, c = col(t), la = a * (foc ? 0.9 : 0.6);
-      if (Math.abs(dy) <= 0.9) { const ax = t.sx + rx * Math.sqrt(1 - dy * dy); seg(ax, t.ly, Lo.colX, t.ly, la, c); dot(ax, t.ly, 2, a, c); }
+      if (below) {
+        // senkrecht vom unteren Rand des eigenen Rings zum Namen; größere Ringe weiter links, so kreuzt keine Linie einen Namen
+        const u = (t.lx - t.sx) / rx, ay = t.sy + ry * Math.sqrt(Math.max(0, 1 - u * u));
+        seg(t.lx, ay, t.lx, t.ly - 6, la, c); dot(t.lx, ay, 2, a, c); dot(t.lx, t.ly - 6, 1.3, la, c); continue;
+      } else if (Math.abs(dy) <= 0.9) { const ax = t.sx + rx * Math.sqrt(1 - dy * dy); seg(ax, t.ly, Lo.colX, t.ly, la, c); dot(ax, t.ly, 2, a, c); }
       else { const e = Math.sign(dy) * 0.9, ax = t.sx + rx * Math.sqrt(1 - e * e), ay = t.sy + e * ry, bx = Math.max(ax + 8, Lo.colX - 26); seg(ax, ay, bx, t.ly, la, c); seg(bx, t.ly, Lo.colX, t.ly, la, c); dot(ax, ay, 2, a, c); }
       dot(Lo.colX, t.ly, 1.3, la, c);
     }
     // Fokusrahmen: vier Winkel in Bernstein, fahren beim Wechsel von außen heran
     const F = this.stars[fi], lk = Math.min(1, (now - (this.lockT || 0)) / 700), off = 16 * Math.pow(1 - lk, 3), m = Math.max(F.pr * 1.07 + 10, 14) + off, L = Math.min(18, m * 0.35), fa = 0.85 * Math.min(1, 0.3 + lk);
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = F.sx + sx * m, yy = F.sy + sy * m; seg(x, yy, x - sx * L, yy, fa, 2); seg(x, yy, x, yy - sy * L, fa, 2); }
-    U.uNR.value = nr; U.uNS.value = ns; U.uND.value = nd; U.uDpr.value = dpr;
+    hd.end();
     const S = this.ui.scale;
     if (S) {
       // runde Länge (km bis 100 Mio. km, darüber AE) mit 60–150 Bildpunkten

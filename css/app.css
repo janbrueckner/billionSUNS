@@ -581,6 +581,14 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 @media (max-height:560px) and (min-height:431px){#dock button{width:40px;height:40px}#dock{gap:3px}}
 /* Sonnen: Größenvergleich (js/suns.js) */
 #sunStage{flex:1;position:relative;overflow:hidden;background:#02060b}
+/* die Bühne läuft unter der Symbolleiste weiter; Leiste, Chips, Maßstab und Fuß rücken um ihre Breite ein */
+#suns{left:0;border-left:0;--dl:calc(var(--safe-l) + var(--dockw))}
+body.dock3d:has(#suns:not([hidden]))::before{display:none}
+#suns>.bar{padding-left:calc(var(--dl) + var(--edge))}
+#suns #sunFoot{padding-left:calc(var(--dl) + 12px)}
+#suns #sunChips{left:calc(var(--dl) + var(--edge))}
+#suns #sunScale{left:calc(var(--dl) + 12px)}
+body.saver #suns{--dl:0px}
 #sunStage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.45))}
 #sunHost{position:absolute;inset:0;touch-action:none}
 #sunHost canvas{display:block}
