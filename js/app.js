@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.66.0';
+export const APP_VERSION = '1.66.1';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1684,7 +1684,7 @@ function loadSuns() {
     const v = new m.SunsView($('sunHost'), $('sunLabels'), { frame: $('sunFrame'), scale: $('sunScale'), scaleText: b => {
       const t = b.au ? `${fmtNum(b.au, 0)} ${tl('AE', 'au')}` : b.km >= 1e6 ? `${fmtNum(b.km / 1e6, 0)} ${tl('Mio. km', 'million km')}` : `${fmtNum(b.km, 0)} km`;
       const r = b.km / 695700; $('sunScale').firstChild.innerHTML = `<b>${esc(t)}</b> · ${esc(fmtNum(+r.toPrecision(r < 1 ? 2 : 3), r < 0.01 ? 4 : r < 1 ? 2 : 0))} R☉`; } });
-    v.setLabels(s => [sunName(s), sunR(s.R)]);
+    v.setLabels(s => [sunName(s), sunR(s.R) + (s.q ? tl(' · abgeplattet', ' · flattened') : '')]);
     $('sunChips').innerHTML = m.ORDER.map(s => `<button data-sf="${esc(s.id)}">${esc(sunName(s))}</button>`).join('');
     v.onFocus = (s, i) => {
       renderSunInfo(s, i);
@@ -1724,8 +1724,8 @@ function renderSunInfo(s, i) {
   facts.push([tl('Entfernung', 'Distance'), s.d ? `${ly < 10 ? fmtNum(ly, 2) : fmtNum(+ly.toPrecision(3), 0)} ${tl('Lichtjahre', 'light-years')}` : tl('8,3 Lichtminuten', '8.3 light-minutes')]);
   const note = s.id === 'sun' ? tl('Unser Stern, ein gelber Zwerg, und Ausgangspunkt des Vergleichs. Herauszoomen zeigt die größeren Sterne, hineinzoomen die kleineren.', 'Our star, a yellow dwarf, and the starting point of the comparison. Zoom out for the larger stars, zoom in for the smaller ones.')
     : (sunMod.STAR_NOTES[s.id] || [])[EN ? 1 : 0] || '';
-  const src = tl('Kenndaten: englischsprachige Wikipedia, Infoboxen der Sterne (Stand 1.1.2027, dort mit Primärquellen). Alle Sterne im richtigen Größenverhältnis um einen gemeinsamen Mittelpunkt, kleinere davor; ist ein Stern fast so groß wie der dahinter, erscheint er als gestrichelter Umriss. Das zeigt nur die Größe, nicht die Lage der Sterne im All. Die Oberflächen sind eine eigene Darstellung, keine Aufnahmen; Drehung und Zellbewegung sind gestaltet und stark beschleunigt. Sterne kleiner als ein Bildpunkt erscheinen als Lichtpunkt. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark.',
-    'Data: English Wikipedia, the stars’ infoboxes (as of 1 Jan 2027, with primary sources there). All stars are shown at the correct relative size around a common center, smaller ones in front; a star almost as large as the one behind it appears as a dashed outline. This shows only size, not where the stars are in space. The surfaces are our own rendering, not images; rotation and cell motion are styled and strongly sped up. Stars smaller than a pixel appear as a point of light. For pulsating giants without a sharp surface the radius varies strongly.');
+  const src = tl('Kenndaten: englischsprachige Wikipedia, Infoboxen der Sterne (Stand 1.1.2027, dort mit Primärquellen). Alle Sterne im richtigen Größenverhältnis um einen gemeinsamen Mittelpunkt. Als Kugel erscheint nur der aktuelle Stern; beim Herauszoomen löst er sich in seinen Umriss auf, die kleineren bleiben als verblassende Ringe stehen, die Sonne als goldener Ring oder Zielmarke. Schnell rotierende Sterne sind abgeplattet und haben einen elliptischen Umriss (z. B. Altair: Äquator 2,01, Pole 1,57 Sonnenradien). Das zeigt nur die Größe, nicht die Lage der Sterne im All. Die Oberflächen sind eine eigene Darstellung, keine Aufnahmen; Drehung und Zellbewegung sind gestaltet und stark beschleunigt. Sterne kleiner als ein Bildpunkt erscheinen als Lichtpunkt. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark.',
+    'Data: English Wikipedia, the stars’ infoboxes (as of 1 Jan 2027, with primary sources there). All stars are shown at the correct relative size around a common center. Only the current star appears as a sphere; when zooming out it dissolves into its outline, the smaller ones remain as fading rings, the Sun as a golden ring or target mark. Fast rotators are flattened and have an elliptical outline (e.g. Altair: equator 2.01, poles 1.57 solar radii). This shows only size, not where the stars are in space. The surfaces are our own rendering, not images; rotation and cell motion are styled and strongly sped up. Stars smaller than a pixel appear as a point of light. For pulsating giants without a sharp surface the radius varies strongly.');
   const open = !!S.suns.infoOpen;
   $('snInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(sunName(s))}</h4><span>${esc(tl(`Stern · ${i + 1} von ${N} nach Größe`, `Star · ${i + 1} of ${N} by size`))}</span><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
     `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +

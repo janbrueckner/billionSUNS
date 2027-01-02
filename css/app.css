@@ -591,9 +591,13 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 .sunLab.focus b{color:var(--accent2);font-size:14px}
 .sunLab.focus span{color:var(--ink)}
 .sunLab.ref b{color:#ffe3a3}
-.sunLab:not(.focus){background:rgba(2,6,11,.55);padding:1px 6px 2px;border-radius:2px}
+.sunLab:not(.focus){background:rgba(2,6,11,.62);padding:1px 7px 2px;border-left:1px solid rgba(70,214,230,.6)}
+.sunLab.ref{border-left-color:rgba(255,227,163,.7)}
+.sunLab:not(.focus) b{font-size:11px}
 .sunRings{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-.sunRing{fill:none;stroke:#46d6e6;stroke-width:1.2;stroke-dasharray:5 4;filter:drop-shadow(0 0 3px rgba(70,214,230,.6))}
+.sunRing{fill:none;stroke:#46d6e6;stroke-width:1.1;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(70,214,230,.7))}
+.sunRing.sun{stroke:#ffe3a3;filter:drop-shadow(0 0 3px rgba(255,200,120,.7))}
+.sunRing.mark{stroke-width:1.4}
 #sunFrame{position:absolute;left:0;top:0;width:20px;height:20px}
 #sunFrame i{position:absolute;width:14px;height:14px;border:0 solid var(--accent2);filter:drop-shadow(0 0 4px rgba(255,181,71,.55))}
 #sunFrame i:nth-child(1){left:0;top:0;border-width:1.5px 0 0 1.5px;--dx:-14px;--dy:-14px}

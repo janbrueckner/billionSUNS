@@ -1,8 +1,9 @@
 // Sonnen: Größenvergleich der Sterne aus js/stars.js durch Zoomen. Alle Sterne liegen um denselben Mittelpunkt, im richtigen
 // Größenverhältnis (1 Welteinheit = 1 Sonnenradius), kleinere vor größeren. Start ist die Sonne: Herauszoomen lässt den
 // nächstgrößeren Stern hinter dem aktuellen erscheinen, der dabei schrumpft; hineinzoomen führt zu den kleineren.
-// Sichtbar sind der aktuelle Stern, der nächstkleinere davor, beim Zoomen der nächstgrößere dahinter und die Sonne als Bezug.
-// Ein Stern davor, der fast so groß ist wie der dahinter, erscheint als Umriss, damit er ihn nicht verdeckt.
+// Als Kugel gezeigt wird nur der aktuelle Stern (beim Zoomen zusätzlich der nächstgrößere dahinter); der bisherige löst sich
+// dabei in seinen Umriss auf. Die kleineren Sterne bleiben als verblassende Ringe stehen, die Sonne als goldener Bezugsring
+// bzw., wenn sie zu klein wird, als Zielmarke. Abgeplattete Sterne haben einen elliptischen Umriss (Lage der Achse wie im Modell).
 import * as THREE from 'three';
 import { STARS, StarModel, starColor, RSUN_KM, AU_KM } from './stars.js';
 export { STAR_NOTES } from './stars.js';
@@ -45,8 +46,10 @@ export class SunsView {
       this.scene.add(m.mesh);
       const el = document.createElement('div'); el.className = 'sunLab'; el.hidden = true;
       el.innerHTML = `<b></b><span></span>`; labelsEl.appendChild(el);
-      const ring = document.createElementNS(NS, 'circle'); ring.setAttribute('class', 'sunRing'); ring.style.display = 'none'; this.svg.appendChild(ring);
-      return { s, i, m, el, ring, w: 0, sx: 0, sy: 0, pr: 0, op: 0 };
+      const ring = document.createElementNS(NS, 'path'); ring.setAttribute('class', 'sunRing' + (s.id === 'sun' ? ' sun' : '')); ring.setAttribute('pathLength', '100'); ring.style.display = 'none'; this.svg.appendChild(ring);
+      // sichtbare Abplattung: Polradius q · R, um inc gegen die Sichtlinie geneigt
+      const q = s.q || 1, proj = Math.sqrt(q * q * Math.sin(inc) ** 2 + Math.cos(inc) ** 2);
+      return { s, i, m, el, ring, proj, w: 0, sx: 0, sy: 0, pr: 0, op: 0 };
     });
     // Zoomweg: je Schritt der Logarithmus des Radienverhältnisses, mindestens 0,3 (fast gleich große Sterne)
     this.u = [0]; for (let i = 1; i < ORDER.length; i++) this.u.push(this.u[i - 1] + Math.max(0.3, Math.log(ORDER[i].R / ORDER[i - 1].R)));
@@ -141,25 +144,31 @@ export class SunsView {
     const Z = this.at(this.pos), H = Z.R * this.h / this.rpx(), cam = this.camera, dist = H / (2 * TAN);
     cam.position.set(0, -0.05 * H, dist); cam.near = dist * 1e-3; cam.far = dist * 1e3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const fi = this.idx(); if (fi !== this.fi) { this.fi = fi; this.onFocus && this.onFocus(this.stars[fi].s, fi); }
-    // sichtbar: aktueller Stern i, der nächstgrößere (blendet beim Herauszoomen ein, erst wenn die Kamera außerhalb ist),
-    // der nächstkleinere (blendet aus) und die Sonne. Umriss statt Kugel, wenn der Stern davor über 60 % so groß ist.
-    const { i, f } = Z, St = this.stars, sr = x => Math.min(1, Math.max(0, (x - 0.5) / 0.2)), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const Dn = dist / ORDER[i + 1].R, opN = sm(0.04, 0.5, f) * Math.min(1, Math.max(0, (Dn - 1.3) / 0.7));
-    const opP = i > 0 ? 1 - sm(0.1, 0.6, f) : 0, ringI = opN * sr(ORDER[i].R / ORDER[i + 1].R);
-    const ringP = i > 0 ? sr(ORDER[i - 1].R / ORDER[i].R) : 0, mP = opP * (1 - ringP);
-    const show = new Map([[i + 1, [opN, 0]], [i, [1, ringI]]]); if (i > 0) show.set(i - 1, [opP, ringP]);
-    const si = this.sunIdx;
-    if (si < i - 1 || (si === i - 1)) { const w = mP * sr(ORDER[si].R / ORDER[i - 1].R) + (1 - mP) * sr(ORDER[si].R / ORDER[i].R); show.set(si, [1, si === i - 1 ? ringP : w]); }
-    const tS = now / 1000 % 10000, dpr = this.dpr, pxA = 2 * TAN / (this.h * dpr), mk = [1.6 * dpr, 1.6 * dpr], kpx = this.h / H, W = this.w, Hh = this.h;
-    for (const t of St) {
-      const v = show.get(t.i), op = v ? v[0] : 0, rg = v ? v[1] : 0;
-      t.op = op; t.sx = W / 2; t.sy = Hh / 2 + cam.position.y * kpx; t.pr = t.s.R * kpx;
-      const mo = op * (1 - rg); t.m.mesh.visible = mo > 0.004;
-      // Schein der Sterne davor gedämpft: vor einer hellen Sternscheibe fiele er kaum auf
-      if (t.m.mesh.visible) { t.m.uni.uOp.value = mo; t.m.uni.uGlow.value = t.i > i ? 1 : t.i === i ? 1 - 0.7 * opN : 0.3; t.m.update(cam, tS, pxA, mk); }
-      const ro = op * rg, on = ro > 0.02 && t.pr > 2;
-      if (on) { t.ring.setAttribute('cx', t.sx.toFixed(1)); t.ring.setAttribute('cy', t.sy.toFixed(1)); t.ring.setAttribute('r', t.pr.toFixed(1)); t.ring.style.opacity = ro.toFixed(3); }
+    // Kugeln: der Stern i und der nächstgrößere (blendet beim Herauszoomen ein, sobald die Kamera außerhalb von ihm ist).
+    // Der Stern i löst sich dabei in seinen Umriss auf, der im Uhrzeigersinn nachgezogen wird; die kleineren verblassen
+    // über dreieinhalb Stufen, die Sonne bleibt.
+    const { i, f } = Z, St = this.stars, L = i + f, cl = x => Math.min(1, Math.max(0, x)), sm = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+    const Dn = dist / ORDER[i + 1].R, opN = sm(0.05, 0.55, f) * cl((Dn - 1.3) / 0.7), opI = 1 - sm(0.35, 0.85, f), trace = sm(0.3, 0.8, f);
+    const tS = now / 1000 % 10000, dpr = this.dpr, pxA = 2 * TAN / (this.h * dpr), mk = [1.6 * dpr, 1.6 * dpr], kpx = this.h / H, W = this.w, Hh = this.h, cy = Hh / 2 + cam.position.y * kpx;
+    let lastR = 1e9;
+    for (let k = St.length - 1; k >= 0; k--) {
+      const t = St[k], mo = k === i + 1 ? opN : k === i ? opI : 0;
+      let ro = 0, pr = 1;
+      if (k === i) { ro = trace > 0.001 ? 1 : 0; pr = trace; } else if (k < i) ro = cl(1 - (L - 1 - k) / 3.5);
+      if (t.s.id === 'sun' && k < L) ro = 1;
+      t.sx = W / 2; t.sy = cy; t.pr = t.s.R * kpx; t.ry = t.pr * t.proj;
+      t.m.mesh.visible = mo > 0.004;
+      if (t.m.mesh.visible) { t.m.uni.uOp.value = mo; t.m.uni.uGlow.value = k === i ? 1 - 0.6 * opN : 1; t.m.update(cam, tS, pxA, mk); }
+      // Ringe: nicht kleiner als 4 Bildpunkte (Sonne dann als Zielmarke), nicht dichter als 5 Bildpunkte am nächstgrößeren Ring
+      const sun = t.s.id === 'sun', tiny = t.pr < 4;
+      let on = ro > 0.02 && (sun || (!tiny && lastR - t.pr > 5));
+      if (on) {
+        const rx = tiny ? 4.5 : t.pr, ry = tiny ? 4.5 : t.ry, x = t.sx.toFixed(1), y0 = (cy - ry).toFixed(1), y1 = (cy + ry).toFixed(1), a = `${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 1`;
+        t.ring.setAttribute('d', `M${x} ${y0}A${a} ${x} ${y1}A${a} ${x} ${y0}`); t.ring.style.strokeDasharray = `${(pr * 100).toFixed(2)} 100`; t.ring.style.opacity = (ro * (k === i ? 1 : 0.55 + 0.45 * ro)).toFixed(3);
+        t.ring.classList.toggle('mark', tiny); if (!tiny) lastR = t.pr;
+      }
       if ((t.ring.style.display !== 'none') !== on) t.ring.style.display = on ? '' : 'none';
+      t.op = Math.max(mo, on ? ro * pr : 0);
     }
     const bgu = this.bg.material.uniforms.uDpr; bgu.value = dpr;
     const r = this.renderer; r.clear(); r.render(this.bgScene, this.bgCam); r.render(this.scene, cam);
@@ -167,13 +176,13 @@ export class SunsView {
   }
   // Beschriftung (wichtigste zuerst, ohne Überlappung), Fokusrahmen und Maßstab
   overlay(fi) {
-    const W = this.w, H = this.h, placed = [], order = this.stars.filter(t => t.op > 0.15).sort((a, b) => (b.i === fi) - (a.i === fi) || b.pr - a.pr);
+    const W = this.w, H = this.h, placed = [], order = this.stars.filter(t => t.op > 0.15).sort((a, b) => (b.i === fi) - (a.i === fi) || (b.s.id === 'sun') - (a.s.id === 'sun') || b.pr - a.pr);
     for (const t of this.stars) {
       const el = t.el; let ok = order.includes(t);
       if (ok) {
         if (!t.w) { el.hidden = false; t.w = el.offsetWidth || 80; t.hh = el.offsetHeight || 28; }
-        // Fokus darunter, die kleineren davor über ihrem oberen Rand
-        const x = t.sx - t.w / 2, y = t.i === fi ? t.sy + Math.max(t.pr, 3) + 8 : t.sy - Math.max(t.pr, 3) - 5 - t.hh, rc = [x - 4, y - 2, x + t.w + 4, y + t.hh + 2];
+        // Fokus darunter; Ringe innen unter ihrer oberen Linie, kleine Ringe und Zielmarken darunter
+        const x = t.sx - t.w / 2, y = t.i === fi ? t.sy + Math.max(t.ry, 3) + 8 : t.ry > 40 ? t.sy - t.ry + 6 : t.sy + Math.max(t.ry, 4.5) + 5, rc = [x - 4, y - 2, x + t.w + 4, y + t.hh + 2];
         ok = y < H - 8 && y > 0;
         if (ok) { el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; el.style.opacity = Math.min(1, t.op * 1.4).toFixed(2); el.classList.toggle('focus', t.i === fi); el.classList.toggle('ref', t.s.id === 'sun' && t.i !== fi); t.rc = rc; }
       }
