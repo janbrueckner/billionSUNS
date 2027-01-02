@@ -161,7 +161,7 @@ const FRAG = `precision highp float;
   varying vec3 vP, vC; varying vec2 vQ; varying float vM, vA, vB, vDp;
   uniform vec3 uMkCol;
   uniform float uCell, uPlume, uDust, uTorus, uExt, uR, uQ, uLd, uFine, uGiant, uConv, uEnv, uCorona, uWind, uSpots, uFlare, uGd, uTime, uOp, uPx, uSeed, uGlow;
-  uniform vec3 uCol, uHot, uCold, uColP, uAxis; uniform mat3 uCamRot;
+  uniform vec3 uCol, uHot, uCold, uColP, uAxis, uAxisW; uniform float uSpin; uniform mat3 uCamRot;
   vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(h33(i).x, h33(i + vec3(1,0,0)).x, f.x), mix(h33(i + vec3(0,1,0)).x, h33(i + vec3(1,1,0)).x, f.x), f.y),
@@ -193,6 +193,7 @@ const FRAG = `precision highp float;
       vec3 n = normalize(s + k * dot(s, uAxis) * uAxis);                  // Normale des Ellipsoids
       float mu = max(0.0, dot(n, -dir));
       vec3 sw = uCamRot * s;                                               // Lage auf dem Stern (Weltraum) für das Muster
+      if (uSpin != 0.0) { float a = -uSpin * t, ca = cos(a), sa = sin(a); sw = sw * ca + cross(uAxisW, sw) * sa + uAxisW * dot(uAxisW, sw) * (1.0 - ca); }   // Drehung (gestaltet)
       float lat = dot(s, uAxis);
       float ld = 1.0 - uLd * (1.0 - mu);
       // Konvektion: Granulation nach Skalenhöhe, bei Riesen zusätzlich wenige große Zellen
@@ -250,9 +251,9 @@ export class StarModel {
       uEnv: { value: L.env }, uCell: { value: L.cell }, uPlume: { value: L.plume }, uDust: { value: L.dust }, uTorus: { value: L.torus }, uCorona: { value: L.corona }, uWind: { value: L.wind }, uSpots: { value: L.spots }, uFlare: { value: L.flare }, uGd: { value: L.gd },
       uTime: { value: 0 }, uOp: { value: 1 }, uPx: { value: 0.001 }, uMkS: { value: opt.mkSize ?? 0 }, uMk: { value: new THREE.Vector2(...(opt.mkPx || [0, 0])) }, uMkCol: { value: V(L.col.map(x => x * 0.9)) }, uSeed: { value: (s.id.length * 7.31 + s.id.charCodeAt(0)) % 17 }, uGlow: { value: opt.glow ?? 1 },
       uCol: { value: V(L.col) }, uHot: { value: V(L.hot) }, uCold: { value: V(L.cold) }, uColP: { value: V(L.colP) },
-      uAxis: { value: new THREE.Vector3(0, 0, 1) }, uCamRot: { value: new THREE.Matrix3() },
+      uAxis: { value: new THREE.Vector3(0, 0, 1) }, uAxisW: { value: new THREE.Vector3(0, 0, 1) }, uSpin: { value: opt.spin || 0 }, uCamRot: { value: new THREE.Matrix3() },
     };
-    this.axisW = (opt.axis || new THREE.Vector3(0, 0, 1)).clone().normalize();
+    this.axisW = (opt.axis || new THREE.Vector3(0, 0, 1)).clone().normalize(); this.uni.uAxisW.value.copy(this.axisW);
     this.mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;

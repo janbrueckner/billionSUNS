@@ -14,20 +14,20 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.65.0';
+export const APP_VERSION = '1.66.0';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
   lat: null, lon: null, opts: { lines: true, names: true, dso: true, planets: true, grid: false, equator: false },
   magLimit: 5.2, compassOffset: 0, sources: Object.fromEntries(SOURCES.map(s => [s.id, s.on])), nasaKey: '',
-  night: false, track: true, music: { v: 3, sound: false, on: true, vol: .7, mode: 'music', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, cos: { mw: true, arms: true, gcs: true, exo: true, stars: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
+  night: false, track: true, music: { v: 3, sound: false, on: true, vol: .7, mode: 'music', hum: true }, open3d: true, or: { orbits: true, labels: true, boost: false, sats: true }, sol: { orbits: true, moonOrbits: true, moons: true, minor: true, belts: true, helio: true, labels: true, sats: true }, suns: { infoOpen: false }, cos: { mw: true, arms: true, gcs: true, exo: true, stars: true, galaxies: true, web: true, rings: true, flow: true, xray: true, scale: true, cmb: true, labels: true }, filter: Object.fromEntries(CATS.map(c => [c.id, true])), autoScope: true, scopeLayer: 'auto', scan: { upAxis: 'y', unit: 1, north: 0, eye: 1.6, origin: null }, horizon: null,
 };
 let S;
 // Einstellungen unter dem App-Namen; bis v1.30.1 lagen sie unter dem früheren Projektnamen und werden einmal übernommen
 const STORE = 'billionSUNS', OLD_STORE = 'sternenhimmel';
 try { const old = localStorage.getItem(OLD_STORE); if (old != null) { if (localStorage.getItem(STORE) == null) localStorage.setItem(STORE, old); localStorage.removeItem(OLD_STORE); } } catch (e) { /* privat */ }
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
-S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.sol = { ...DEFAULTS.sol, ...S.sol }; S.or = { ...DEFAULTS.or, ...S.or }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
+S.opts = { ...DEFAULTS.opts, ...S.opts }; S.filter = { ...DEFAULTS.filter, ...S.filter }; S.sources = { ...DEFAULTS.sources, ...S.sources }; S.scan = { ...DEFAULTS.scan, ...S.scan }; S.cos = { ...DEFAULTS.cos, ...S.cos }; S.suns = { ...DEFAULTS.suns, ...S.suns }; S.sol = { ...DEFAULTS.sol, ...S.sol }; S.or = { ...DEFAULTS.or, ...S.or }; // Bis v1.16: ein Schalter für alles, Modus 'hum' = nur Brummen. Seit v1.17: Ton (mit Brummen) und Musikstücke getrennt.
 if (S.music.v !== 2 && S.music.v !== 3) S.music = { ...DEFAULTS.music, vol: S.music.vol ?? DEFAULTS.music.vol, on: S.music.mode !== 'hum' };
 // v3: Das Rauschen ist kein Stück mehr – Ruhephasen (nur Rauschen zwischen den Stücken) sind nicht mehr voreingestellt
 if (S.music.v === 2) S.music = { ...S.music, v: 3, mode: 'music' };
@@ -220,7 +220,7 @@ function bindSky() {
     if (k && hold) { const a = sky.view.fov / 60 * Math.PI / 180; hold = panBasis(hold, -k[0] * a, k[1] * a); applyHold(); }
     else if (k && !arOn) { sky.view.az = (sky.view.az + k[0] * sky.view.fov / 60 + 360) % 360; sky.view.alt = Math.max(-89, Math.min(89, sky.view.alt + k[1] * sky.view.fov / 60)); dirty = true; }
     if (e.key === '+') setFov(sky.view.fov / 1.25); if (e.key === '-') setFov(sky.view.fov * 1.25);
-    if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); if (!$('solar').hidden) return closeSolar(); if (!$('cosmos').hidden) return closeCosmos(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
+    if (e.key === 'Escape') { if (!$('web').hidden) return closeWeb(); if (!$('wiki').hidden) return closeWiki(); if (!$('orrery').hidden) return closeOrrery(); if (!$('solar').hidden) return closeSolar(); if (!$('cosmos').hidden) return closeCosmos(); if (!$('suns').hidden) return closeSuns(); ['info', 'explore', 'settings', 'filter', 'lightbox'].forEach(closeSheet); }
   });
 }
 let minFov = 0.05;
@@ -645,7 +645,7 @@ function closeSheet(id) {
   if (id === 'info') { selected = null; sky.selected = null; sky.track = null; dirty = true; }
   syncDock();
 }
-const VIEWS = ['orrery', 'solar', 'cosmos', 'scope'];
+const VIEWS = ['orrery', 'solar', 'cosmos', 'suns', 'scope'];
 const anyView = () => VIEWS.some(v => !$(v).hidden);
 function syncViews() {
   const open = VIEWS.filter(v => !$(v).hidden);
@@ -653,6 +653,7 @@ function syncViews() {
   $('btnSky').classList.toggle('on', !open.length && $('scene3d').hidden);
   $('btnSolar').classList.toggle('on', open.includes('solar') || open.includes('orrery'));   // Planetenmodell gehört zum Sonnensystem
   $('btnCosmos').classList.toggle('on', open.includes('cosmos'));
+  $('btnSuns').classList.toggle('on', open.includes('suns'));
   $('btnScope').classList.toggle('on', open.includes('scope'));
 }
 // alle Vollbild-Ansichten außer „keep“ schließen
@@ -660,6 +661,7 @@ function closeViews(keep) {
   if (keep !== 'orrery' && !$('orrery').hidden) closeOrrery();
   if (keep !== 'solar' && !$('solar').hidden) closeSolar();
   if (keep !== 'cosmos' && !$('cosmos').hidden) closeCosmos();
+  if (keep !== 'suns' && !$('suns').hidden) closeSuns();
   if (keep !== 'scope' && !$('scope').hidden) closeScope();
 }
 // ---------- Ton und Musik ----------
@@ -791,7 +793,7 @@ function syncTimeInputs() {
 function setTime(d) { live = false; simTime = d; recompute(); syncTimeInputs(); }
 
 function bindUI() {
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'web') return closeWeb(); if (c.dataset.close === 'orrery') return closeOrrery(); if (c.dataset.close === 'solar') return closeSolar(); if (c.dataset.close === 'cosmos') return closeCosmos(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'wiki') return closeWiki(); if (c.dataset.close === 'web') return closeWeb(); if (c.dataset.close === 'orrery') return closeOrrery(); if (c.dataset.close === 'solar') return closeSolar(); if (c.dataset.close === 'cosmos') return closeCosmos(); if (c.dataset.close === 'suns') return closeSuns(); closeSheet(c.dataset.close); if (c.dataset.close === 'scope') closeScope(); } });
   $('btnLoc').onclick = () => locate(false);
   $('btnTime').onclick = () => { $('timebar').hidden = !$('timebar').hidden; syncTimeInputs(); syncDock(); };
   document.querySelectorAll('#timebar [data-step]').forEach(b => b.onclick = () => setTime(new Date(now().getTime() + +b.dataset.step * 1000)));
@@ -825,11 +827,12 @@ function bindUI() {
     const w = e.target.closest('[data-wiki]'); if (w) { e.preventDefault(); openWiki(w.dataset.wiki, !w.closest('#wikiBody')); return; }
     const x = e.target.closest('[data-web]'); if (x) { e.preventDefault(); openWeb(x.dataset.web, x.dataset.title || ''); }
   });
-  bindOrrery(); bindSolar(); bindCosmos(); bindMusic();
+  bindOrrery(); bindSolar(); bindCosmos(); bindSuns(); bindMusic();
   $('btnSaver').onclick = () => startSaver();
 // Reise-Modul im Leerlauf vorab laden: der erste Druck auf den Knopf reagiert dann sofort
 (window.requestIdleCallback || (f => setTimeout(f, 4000)))(() => import('./saver.js').catch(() => {}), { timeout: 8000 });
   $('btnCosmos').onclick = () => $('cosmos').hidden ? openCosmos() : closeCosmos();
+  $('btnSuns').onclick = () => $('suns').hidden ? openSuns() : closeSuns();
   $('btnSolar').onclick = () => $('solar').hidden ? openSolar(selected && selected.ref.kind === 'body' ? selected.ref.id : null) : closeSolar();
   $('freezeChip').onclick = () => { setHold(false); setFrozen(false); };
   $('btnHold').onclick = () => setHold(!hold);
@@ -904,6 +907,7 @@ function endSaver() {
   closeViews(); dirty = true; recompute();
   if (p.view === 'solar') openSolar();
   else if (p.view === 'cosmos') openCosmos();
+  else if (p.view === 'suns') openSuns();
   else if (p.view === 'orrery' && p.orId) openOrrery(p.orId);
 }
 
@@ -1215,7 +1219,7 @@ async function openSolar(focusId) {
   if (focusId && solar.byId.has(focusId)) solar.focus(focusId);
   solar.start(); renderSolInfo(solar.byId.get(solar.focusId));
 }
-if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, openCosmos, getSolar: () => solar, getSky: () => sky, getSel: () => selected, getOrrery: () => orrery, pickMoon,
+if (/[?&]debug\b/.test(location.search)) Object.assign(window, { openOrrery, openSolar, openCosmos, openSuns, getSolar: () => solar, getSky: () => sky, getSel: () => selected, getOrrery: () => orrery, pickMoon,
   selectByName: n => { const i = catalog.stars.findIndex(s => s[7] === n || s[4] === n); if (i >= 0) return select({ kind: 'star', idx: i }, true); if (catalog.dso.some(d => d.id === n)) return select({ kind: 'dso', id: n }, true); } });   // nur für Tests
 // Test: zu jedem Objekt aller Ansichten den verlinkten Wikipedia-Artikel so auslesen, wie die Info-Tafel ihn zeigt
 if (/[?&]debug\b/.test(location.search)) window.wikiAudit = async () => {
@@ -1667,6 +1671,77 @@ function bindCosmos() {
     const a = e.target.closest('[data-ca]');
     if (!a) { if (e.target.closest('[data-ci]')) { S.cos = { ...S.cos, infoOpen: !S.cos.infoOpen }; save(); renderCosInfo(cosmos && cosmos.byId.get($('cosInfo').dataset.id)); $('cosInfo').scrollTop = 0; } return; }
     if (a.dataset.ca === 'sky') { closeCosmos(); select({ kind: 'dso', id: a.dataset.dso }, true); }
+  };
+}
+// ---------- Sonnen: Größenvergleich der Sterne (js/suns.js) ----------
+let sunMod = null, suns = null, sunLoading = null;
+const sunName = s => EN ? s.en : s.de;
+const sunR = R => fmtNum(R, R < 0.1 ? 4 : R < 10 ? 2 : R < 100 ? 1 : 0) + ' R☉';
+const PLAY_I = '<svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg>', PAUSE_I = '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>';
+function loadSuns() {
+  if (!sunLoading) sunLoading = (async () => {
+    const m = sunMod || (sunMod = await import('./suns.js'));
+    const v = new m.SunsView($('sunHost'), $('sunLabels'), { frame: $('sunFrame'), scale: $('sunScale'), scaleText: b => {
+      const t = b.au ? `${fmtNum(b.au, 0)} ${tl('AE', 'au')}` : b.km >= 1e6 ? `${fmtNum(b.km / 1e6, 0)} ${tl('Mio. km', 'million km')}` : `${fmtNum(b.km, 0)} km`;
+      const r = b.km / 695700; $('sunScale').firstChild.innerHTML = `<b>${esc(t)}</b> · ${esc(fmtNum(+r.toPrecision(r < 1 ? 2 : 3), r < 0.01 ? 4 : r < 1 ? 2 : 0))} R☉`; } });
+    v.setLabels(s => [sunName(s), sunR(s.R)]);
+    $('sunChips').innerHTML = m.ORDER.map(s => `<button data-sf="${esc(s.id)}">${esc(sunName(s))}</button>`).join('');
+    v.onFocus = (s, i) => {
+      renderSunInfo(s, i);
+      document.querySelectorAll('#sunChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === s.id));
+      const b = document.querySelector(`#sunChips [data-sf="${CSS.escape(s.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      const F = $('sunFrame'); F.classList.remove('lock'); void F.offsetWidth; F.classList.add('lock');
+    };
+    v.onTour = on => { $('sunPlay').classList.toggle('on', on); $('sunPlay').innerHTML = on ? PAUSE_I : PLAY_I; $('sunPlay').title = on ? tl('Rundflug anhalten', 'Pause tour') : tl('Rundflug', 'Tour'); };
+    suns = v; return v;
+  })().catch(e => { sunLoading = null; throw e; });
+  return sunLoading;
+}
+async function openSuns(id) {
+  closeViews('suns');
+  $('suns').hidden = false; $('btnSuns').classList.add('on');
+  try { await loadSuns(); } catch (e) { console.error(e); toast(tl('Die Sonnen-Ansicht konnte nicht geladen werden.', 'Could not load the Suns view.')); closeSuns(); return; }
+  if ($('suns').hidden) return;
+  if (id) suns.goId(id);
+  suns.start();
+  if (/[?&]debug\b/.test(location.search)) window.sunsView = suns;   // nur für Tests
+}
+function closeSuns() { $('suns').hidden = true; $('btnSuns').classList.remove('on'); if (suns) suns.stop(); }
+function renderSunInfo(s, i) {
+  const n = (x, d) => fmtNum(x, d ?? (x < 0.1 ? 4 : x < 10 ? 2 : x < 100 ? 1 : 0)), km = s.R * 695700, rAu = km / 149597870.7, N = sunMod.ORDER.length;
+  const big = x => x >= 1e9 ? fmtNum(x / 1e9, 1) + tl(' Mrd.', ' billion') : x >= 1e6 ? fmtNum(x / 1e6, x < 1e7 ? 1 : 0) + tl(' Mio.', ' million') : fmtNum(+x.toPrecision(3), 0);
+  const facts = [[tl('Radius', 'Radius'), `${n(s.R)}${s.Rlo && s.Rhi ? ` (${n(s.Rlo)}–${n(s.Rhi)})` : ''} R☉` + (s.q ? tl(' (Äquator)', ' (equator)') : '')],
+    [tl('In Kilometern', 'In kilometres'), km >= 1e7 ? `${fmtNum(km / 1e6, km < 1e8 ? 1 : 0)} ${tl('Mio. km', 'million km')}` : `${fmtNum(+km.toPrecision(3), 0)} km`]];
+  if (s.R >= 1.5) facts.push([tl('Volumen', 'Volume'), tl(`${big(s.R ** 3)} Sonnen`, `${big(s.R ** 3)} Suns`)]);
+  else if (s.R < 0.7) facts.push([tl('Sonne im Vergleich', 'Sun by comparison'), tl(`${n(1 / s.R, 1)}-facher Radius`, `${n(1 / s.R, 1)} × the radius`)]);
+  if (s.R < 0.05) facts.push([tl('In Erdradien', 'In Earth radii'), `${fmtNum(km / 6371, 2)} R⊕`]);
+  const reach = starReach(rAu); if (reach) facts.push([tl('An Stelle der Sonne', 'In place of the Sun'), reach]);
+  facts.push([tl('Temperatur', 'Temperature'), s.Tp ? tl(`Pol ${fmtNum(s.Tp, 0)} K, Äquator ${fmtNum(s.T, 0)} K`, `pole ${fmtNum(s.Tp, 0)} K, equator ${fmtNum(s.T, 0)} K`) : s.Tlo ? `${fmtNum(s.Tlo, 0)}–${fmtNum(s.Thi, 0)} K` : `${fmtNum(s.T, 0)} K`]);
+  facts.push([tl('Spektraltyp', 'Spectral type'), s.sp]);
+  if (s.M) facts.push([tl('Masse', 'Mass'), `${n(s.M)} M☉`]);
+  if (s.L) facts.push([tl('Leuchtkraft', 'Luminosity'), `${n(s.L, s.L < 0.1 ? 4 : s.L < 100 ? 1 : 0)} L☉`]);
+  const ly = s.d * 3.26156;
+  facts.push([tl('Entfernung', 'Distance'), s.d ? `${ly < 10 ? fmtNum(ly, 2) : fmtNum(+ly.toPrecision(3), 0)} ${tl('Lichtjahre', 'light-years')}` : tl('8,3 Lichtminuten', '8.3 light-minutes')]);
+  const note = s.id === 'sun' ? tl('Unser Stern, ein gelber Zwerg, und Ausgangspunkt des Vergleichs. Herauszoomen zeigt die größeren Sterne, hineinzoomen die kleineren.', 'Our star, a yellow dwarf, and the starting point of the comparison. Zoom out for the larger stars, zoom in for the smaller ones.')
+    : (sunMod.STAR_NOTES[s.id] || [])[EN ? 1 : 0] || '';
+  const src = tl('Kenndaten: englischsprachige Wikipedia, Infoboxen der Sterne (Stand 1.1.2027, dort mit Primärquellen). Alle Sterne im richtigen Größenverhältnis um einen gemeinsamen Mittelpunkt, kleinere davor; ist ein Stern fast so groß wie der dahinter, erscheint er als gestrichelter Umriss. Das zeigt nur die Größe, nicht die Lage der Sterne im All. Die Oberflächen sind eine eigene Darstellung, keine Aufnahmen; Drehung und Zellbewegung sind gestaltet und stark beschleunigt. Sterne kleiner als ein Bildpunkt erscheinen als Lichtpunkt. Bei pulsierenden Riesen ohne scharfe Oberfläche schwankt der Radius stark.',
+    'Data: English Wikipedia, the stars’ infoboxes (as of 1 Jan 2027, with primary sources there). All stars are shown at the correct relative size around a common center, smaller ones in front; a star almost as large as the one behind it appears as a dashed outline. This shows only size, not where the stars are in space. The surfaces are our own rendering, not images; rotation and cell motion are styled and strongly sped up. Stars smaller than a pixel appear as a point of light. For pulsating giants without a sharp surface the radius varies strongly.');
+  const open = !!S.suns.infoOpen;
+  $('snInfo').innerHTML = `<div class="solHead cosHead" data-ci role="button" aria-expanded="${open}"><h4>${esc(sunName(s))}</h4><span>${esc(tl(`Stern · ${i + 1} von ${N} nach Größe`, `Star · ${i + 1} of ${N} by size`))}</span><b class="cosMore">${open ? tl('Weniger ▾', 'Less ▾') : tl('Mehr ▴', 'More ▴')}</b></div>` +
+    `<div class="solFacts">${facts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+    `<div class="cosBody"><p class="orText">${esc(note)} <a data-wiki="${esc(s.wde)}" role="link">Wikipedia</a></p>` +
+    `<p class="muted small">${esc(src)} ${tl('Herauszoomen (zwei Finger, Mausrad, Wischen nach oben oder −) zeigt den nächstgrößeren Stern, hineinzoomen den nächstkleineren; ▶ startet den Rundflug bis zum größten.', 'Zoom out (pinch, mouse wheel, swipe up or −) for the next larger star, zoom in for the next smaller one; ▶ starts a tour up to the largest.')}</p></div>`;
+  $('snInfo').dataset.id = s.id; $('snInfo').classList.toggle('open', open);
+}
+function bindSuns() {
+  $('sunChips').onclick = e => { const b = e.target.closest('[data-sf]'); if (b && suns) suns.goId(b.dataset.sf); };
+  $('sunIn').onclick = () => suns && suns.step(-1);
+  $('sunOut').onclick = () => suns && suns.step(1);
+  $('sunPlay').onclick = () => suns && suns.toggleTour();
+  $('snInfo').onclick = e => {
+    if (!e.target.closest('[data-ci]') || !suns) return;
+    S.suns = { ...S.suns, infoOpen: !S.suns.infoOpen }; save();
+    const i = suns.idx(); renderSunInfo(sunMod.ORDER[i], i); $('snInfo').scrollTop = 0;
   };
 }
 // Teleskopbild der Planeten in der Himmelskarte

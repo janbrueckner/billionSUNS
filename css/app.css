@@ -169,8 +169,8 @@ dd{margin:0;font-family:var(--mono);font-size:12.5px}
 .full{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}
 /* v1.13: Die linke Leiste bleibt in Planetenmodell, Sonnensystem, Kosmos und Teleskop-Ansicht sichtbar */
 :root{--dockw:58px}
-#orrery,#solar,#cosmos,#scope{left:calc(var(--safe-l) + var(--dockw));border-left:1px solid var(--line)}
-#orrery>*,#solar>*,#cosmos>*,#scope>*{--safe-l:0px}
+#orrery,#solar,#cosmos,#suns,#scope{left:calc(var(--safe-l) + var(--dockw));border-left:1px solid var(--line)}
+#orrery>*,#solar>*,#cosmos>*,#suns>*,#scope>*{--safe-l:0px}
 body.dock3d::before{content:"";position:fixed;left:0;top:0;bottom:0;width:calc(var(--safe-l) + var(--dockw));background:var(--bg);z-index:11}
 body.dock3d #dock{z-index:12;transform:translateY(-50%);opacity:1;pointer-events:auto}
 body.dock3d #settings,body.dock3d #explore{z-index:10}
@@ -479,7 +479,7 @@ a.btn:hover{background:rgba(70,214,230,.14);border-color:var(--line2)}
    Oben rechts in allen Ansichten, in den 3D-Ansichten links neben dem Schließen-Kreuz, in der Reise neben dem neonroten X.
    Schmale Bildschirme: nur das Notensymbol; die Zeile klappt darunter auf. */
 #player{position:fixed;z-index:19;top:calc(var(--safe-t) + var(--edge));right:calc(var(--safe-r) + var(--edge));height:var(--ctl);display:flex}
-body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope:not([hidden])) #player{right:calc(var(--safe-r) + var(--ctl) + 2 * var(--edge))}
+body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#suns:not([hidden]),#scope:not([hidden])) #player{right:calc(var(--safe-r) + var(--ctl) + 2 * var(--edge))}
 .plRow{display:flex;align-items:stretch;height:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);
   clip-path:polygon(0 0,100% 0,100% 100%,9px 100%,0 calc(100% - 9px));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #player button{min-height:0;height:100%;width:34px;padding:0;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:var(--ink)}
@@ -497,10 +497,10 @@ body:has(#orrery:not([hidden]),#solar:not([hidden]),#cosmos:not([hidden]),#scope
 #player #plHum.on{color:var(--accent);background:rgba(70,214,230,.12)}
 #player #plToggle{display:none}
 #top{padding-right:calc(var(--safe-r) + 334px)}
-#orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 380px)}
+#orrery .bar,#solar .bar,#cosmos .bar,#suns .bar,#scope .bar{padding-right:calc(var(--safe-r) + 380px)}
 @media(max-width:719px){
   #top{padding-right:calc(var(--safe-r) + 50px)}
-  #orrery .bar,#solar .bar,#cosmos .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
+  #orrery .bar,#solar .bar,#cosmos .bar,#suns .bar,#scope .bar{padding-right:calc(var(--safe-r) + 100px)}
   #player #plToggle{display:grid;width:var(--ctl);border:1px solid var(--line);background:var(--panel);color:var(--muted)}
   #player.playing #plToggle{color:var(--accent)}
   #player.open #plToggle{color:var(--accent);border-color:var(--accent);background:rgba(70,214,230,.14)}
@@ -578,6 +578,48 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 @media (max-height:430px){#dock button{width:36px;height:35px}#dock{gap:2px}}
 @media (max-height:380px){#dock button{width:34px;height:31px}#dock{gap:2px}}
 @media (max-height:340px){#dock button{width:32px;height:26px}#dock button svg{width:17px;height:17px}#dock{gap:2px}}
+@media (max-height:560px) and (min-height:431px){#dock button{width:40px;height:40px}#dock{gap:3px}}
+/* Sonnen: Größenvergleich (js/suns.js) */
+#sunStage{flex:1;position:relative;overflow:hidden;background:#02060b}
+#sunStage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.45))}
+#sunHost{position:absolute;inset:0;touch-action:none}
+#sunHost canvas{display:block}
+#sunLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.sunLab{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000}
+.sunLab b{font:600 12px var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.sunLab span{font:10px var(--mono);letter-spacing:.06em;color:var(--muted)}
+.sunLab.focus b{color:var(--accent2);font-size:14px}
+.sunLab.focus span{color:var(--ink)}
+.sunLab.ref b{color:#ffe3a3}
+.sunLab:not(.focus){background:rgba(2,6,11,.55);padding:1px 6px 2px;border-radius:2px}
+.sunRings{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.sunRing{fill:none;stroke:#46d6e6;stroke-width:1.2;stroke-dasharray:5 4;filter:drop-shadow(0 0 3px rgba(70,214,230,.6))}
+#sunFrame{position:absolute;left:0;top:0;width:20px;height:20px}
+#sunFrame i{position:absolute;width:14px;height:14px;border:0 solid var(--accent2);filter:drop-shadow(0 0 4px rgba(255,181,71,.55))}
+#sunFrame i:nth-child(1){left:0;top:0;border-width:1.5px 0 0 1.5px;--dx:-14px;--dy:-14px}
+#sunFrame i:nth-child(2){right:0;top:0;border-width:1.5px 1.5px 0 0;--dx:14px;--dy:-14px}
+#sunFrame i:nth-child(3){left:0;bottom:0;border-width:0 0 1.5px 1.5px;--dx:-14px;--dy:14px}
+#sunFrame i:nth-child(4){right:0;bottom:0;border-width:0 1.5px 1.5px 0;--dx:14px;--dy:14px}
+#sunFrame.lock i{animation:sunLock .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes sunLock{0%{transform:translate(var(--dx),var(--dy));opacity:0}60%{opacity:1}100%{transform:none}}
+#sunChips{position:absolute;top:var(--edge);left:calc(var(--safe-l) + var(--edge));right:calc(var(--safe-r) + var(--edge));height:var(--ctl2);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;z-index:2}
+#sunChips::-webkit-scrollbar{display:none}
+#sunChips button{flex:none;background:var(--panel);min-height:0;height:100%;box-sizing:border-box;padding:4px 9px;font-size:11px}
+#sunChips button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 10px rgba(255,181,71,.25)}
+#sunBtns{position:absolute;right:calc(var(--safe-r) + var(--edge));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:2}
+#sunBtns button{width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);color:var(--accent);font:400 22px/1 var(--mono);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#sunBtns svg{width:18px;height:18px;fill:currentColor}
+#sunBtns button.on{background:rgba(70,214,230,.25);border-color:var(--accent);box-shadow:0 0 12px rgba(70,214,230,.35)}
+#sunScale{position:absolute;left:calc(var(--safe-l) + 12px);bottom:10px;pointer-events:none;z-index:2;font:10px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-shadow:0 1px 2px #000}
+#sunScale b{color:var(--accent);font-weight:500}
+#sunScale i{display:block;width:var(--w,100px);height:6px;margin-top:3px;border:1px solid var(--accent);border-top:0;box-shadow:0 1px 6px rgba(70,214,230,.3)}
+#sunFoot{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px calc(var(--safe-b) + 6px)}
+#snInfo{max-height:30vh;overflow:auto}
+#snInfo a{color:var(--accent)}
+#snInfo [data-wiki]{color:var(--accent);text-decoration:underline}
+@media (max-height:500px){#snInfo{max-height:24vh}#sunBtns button{width:38px;height:38px}}
+body.saver #suns{left:0;border-left:0}
+body.saver #sunFoot,body.saver #sunChips,body.saver #sunBtns,body.saver #sunScale,body.saver #sunLabels{display:none!important}
 /* Sendebetrieb (?stream): Senderkennung oben rechts */
 .svBrand{display:none;position:absolute;top:20px;right:26px;align-items:center;font:600 22px/1 var(--cond);letter-spacing:.015em;color:var(--ink);opacity:.82;pointer-events:none}
 .svBrand img{width:38px;height:38px;margin-right:9px}
