@@ -14,7 +14,7 @@ import { Music, PIECES } from './music.js';
 const $ = id => document.getElementById(id);
 // Sendebetrieb für die Dauersendung: index.html?stream startet die Reise sofort und ohne Ende (tools/stream)
 const STREAM = new URLSearchParams(location.search).has('stream');
-export const APP_VERSION = '1.66.1';
+export const APP_VERSION = '1.66.2';
 
 // ---------- Einstellungen ----------
 const DEFAULTS = {
@@ -1681,7 +1681,7 @@ const PLAY_I = '<svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg>', PAU
 function loadSuns() {
   if (!sunLoading) sunLoading = (async () => {
     const m = sunMod || (sunMod = await import('./suns.js'));
-    const v = new m.SunsView($('sunHost'), $('sunLabels'), { frame: $('sunFrame'), scale: $('sunScale'), scaleText: b => {
+    const v = new m.SunsView($('sunHost'), $('sunLabels'), { scale: $('sunScale'), scaleText: b => {
       const t = b.au ? `${fmtNum(b.au, 0)} ${tl('AE', 'au')}` : b.km >= 1e6 ? `${fmtNum(b.km / 1e6, 0)} ${tl('Mio. km', 'million km')}` : `${fmtNum(b.km, 0)} km`;
       const r = b.km / 695700; $('sunScale').firstChild.innerHTML = `<b>${esc(t)}</b> · ${esc(fmtNum(+r.toPrecision(r < 1 ? 2 : 3), r < 0.01 ? 4 : r < 1 ? 2 : 0))} R☉`; } });
     v.setLabels(s => [sunName(s), sunR(s.R) + (s.q ? tl(' · abgeplattet', ' · flattened') : '')]);
@@ -1690,7 +1690,6 @@ function loadSuns() {
       renderSunInfo(s, i);
       document.querySelectorAll('#sunChips [data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === s.id));
       const b = document.querySelector(`#sunChips [data-sf="${CSS.escape(s.id)}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-      const F = $('sunFrame'); F.classList.remove('lock'); void F.offsetWidth; F.classList.add('lock');
     };
     v.onTour = on => { $('sunPlay').classList.toggle('on', on); $('sunPlay').innerHTML = on ? PAUSE_I : PLAY_I; $('sunPlay').title = on ? tl('Rundflug anhalten', 'Pause tour') : tl('Rundflug', 'Tour'); };
     suns = v; return v;

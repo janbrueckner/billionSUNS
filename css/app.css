@@ -585,27 +585,14 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 #sunHost{position:absolute;inset:0;touch-action:none}
 #sunHost canvas{display:block}
 #sunLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-.sunLab{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000}
-.sunLab b{font:600 12px var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-.sunLab span{font:10px var(--mono);letter-spacing:.06em;color:var(--muted)}
-.sunLab.focus b{color:var(--accent2);font-size:14px}
-.sunLab.focus span{color:var(--ink)}
+.sunLab{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:var(--cw,200px);padding:2px 10px 3px 6px;white-space:nowrap;pointer-events:auto;cursor:pointer;
+  background:linear-gradient(90deg,rgba(2,6,11,.6),rgba(2,6,11,0));text-shadow:0 1px 3px #000,0 0 8px #000;transition:color .3s}
+.sunLab b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font:600 11.5px var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.sunLab span{font:9.5px var(--mono);letter-spacing:.05em;color:var(--muted)}
 .sunLab.ref b{color:#ffe3a3}
-.sunLab:not(.focus){background:rgba(2,6,11,.62);padding:1px 7px 2px;border-left:1px solid rgba(70,214,230,.6)}
-.sunLab.ref{border-left-color:rgba(255,227,163,.7)}
-.sunLab:not(.focus) b{font-size:11px}
-.sunRings{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-.sunRing{fill:none;stroke:#46d6e6;stroke-width:1.1;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(70,214,230,.7))}
-.sunRing.sun{stroke:#ffe3a3;filter:drop-shadow(0 0 3px rgba(255,200,120,.7))}
-.sunRing.mark{stroke-width:1.4}
-#sunFrame{position:absolute;left:0;top:0;width:20px;height:20px}
-#sunFrame i{position:absolute;width:14px;height:14px;border:0 solid var(--accent2);filter:drop-shadow(0 0 4px rgba(255,181,71,.55))}
-#sunFrame i:nth-child(1){left:0;top:0;border-width:1.5px 0 0 1.5px;--dx:-14px;--dy:-14px}
-#sunFrame i:nth-child(2){right:0;top:0;border-width:1.5px 1.5px 0 0;--dx:14px;--dy:-14px}
-#sunFrame i:nth-child(3){left:0;bottom:0;border-width:0 0 1.5px 1.5px;--dx:-14px;--dy:14px}
-#sunFrame i:nth-child(4){right:0;bottom:0;border-width:0 1.5px 1.5px 0;--dx:14px;--dy:14px}
-#sunFrame.lock i{animation:sunLock .7s cubic-bezier(.2,.8,.2,1)}
-@keyframes sunLock{0%{transform:translate(var(--dx),var(--dy));opacity:0}60%{opacity:1}100%{transform:none}}
+.sunLab.focus b{color:var(--accent2);font-size:15px;letter-spacing:.16em}
+.sunLab.focus span{color:var(--ink);font-size:10.5px}
+@media (max-width:600px){.sunLab b{font-size:10.5px;letter-spacing:.1em}.sunLab.focus b{font-size:13px}}
 #sunChips{position:absolute;top:var(--edge);left:calc(var(--safe-l) + var(--edge));right:calc(var(--safe-r) + var(--edge));height:var(--ctl2);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;z-index:2}
 #sunChips::-webkit-scrollbar{display:none}
 #sunChips button{flex:none;background:var(--panel);min-height:0;height:100%;box-sizing:border-box;padding:4px 9px;font-size:11px}
@@ -613,6 +600,7 @@ body.saver #orrery,body.saver #solar,body.saver #cosmos{left:0;border-left:0}
 #sunBtns{position:absolute;right:calc(var(--safe-r) + var(--edge));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:2}
 #sunBtns button{width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);color:var(--accent);font:400 22px/1 var(--mono);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #sunBtns svg{width:18px;height:18px;fill:currentColor}
+@media (max-width:600px) and (orientation:portrait){#sunBtns{top:auto;bottom:40px;transform:none;flex-direction:row}}
 #sunBtns button.on{background:rgba(70,214,230,.25);border-color:var(--accent);box-shadow:0 0 12px rgba(70,214,230,.35)}
 #sunScale{position:absolute;left:calc(var(--safe-l) + 12px);bottom:10px;pointer-events:none;z-index:2;font:10px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-shadow:0 1px 2px #000}
 #sunScale b{color:var(--accent);font-weight:500}
